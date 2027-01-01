@@ -42,6 +42,7 @@ public sealed class DevicePlatform {
         supportsCollapsibleToolbar: false,
         supportsSpaceManager: true,
         supportsLayoutEditor: true,
+        hostsAppearancePreview: true,
         drawsWindowLayout: true,
         arrangesByTouch: false,
         windowButtons: WindowButtonsRule.Leading,
@@ -175,6 +176,7 @@ public sealed class DevicePlatform {
         supportsCollapsibleToolbar: true,
         supportsSpaceManager: false,
         supportsLayoutEditor: false,
+        hostsAppearancePreview: false,
         drawsWindowLayout: false,
         arrangesByTouch: true,
         windowButtons: WindowButtonsRule.System,
@@ -303,6 +305,7 @@ public sealed class DevicePlatform {
         supportsCollapsibleToolbar: false,
         supportsSpaceManager: true,
         supportsLayoutEditor: true,
+        hostsAppearancePreview: false,
         drawsWindowLayout: true,
         arrangesByTouch: false,
         windowButtons: WindowButtonsRule.Caption,
@@ -509,6 +512,9 @@ public sealed class DevicePlatform {
     /// describes it, so what only a layout stands somewhere can show there.
     internal bool DrawsWindowLayout { get; }
 
+    /// The window supplies a live preview outside the form.
+    internal bool HostsAppearancePreview { get; }
+
     /// Whether a person arranges this platform's bar and window by touch.
     internal bool ArrangesByTouch { get; }
 
@@ -655,6 +661,7 @@ public sealed class DevicePlatform {
         bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar,
         bool supportsSpaceManager,
         bool supportsLayoutEditor,
+        bool hostsAppearancePreview,
         bool drawsWindowLayout,
         bool arrangesByTouch,
         WindowButtonsRule windowButtons,
@@ -710,6 +717,7 @@ public sealed class DevicePlatform {
         SupportsCollapsibleToolbar = supportsCollapsibleToolbar;
         SupportsSpaceManager = supportsSpaceManager;
         SupportsLayoutEditor = supportsLayoutEditor;
+        HostsAppearancePreview = hostsAppearancePreview;
         DrawsWindowLayout = drawsWindowLayout;
         ArrangesByTouch = arrangesByTouch;
         WindowButtons = windowButtons;

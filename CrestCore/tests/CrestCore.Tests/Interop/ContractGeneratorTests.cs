@@ -171,6 +171,14 @@ public sealed class ContractGeneratorTests {
               "strings": {
                 "Pin %lld Tabs": {
                   "localizations": {
+                    "ar": {
+                      "variations": {
+                        "plural": {
+                          "one": { "stringUnit": { "state": "needs_review", "value": "Draft" } },
+                          "other": { "stringUnit": { "state": "translated", "value": "تثبيت %lld علامة تبويب" } }
+                        }
+                      }
+                    },
                     "en": {
                       "variations": {
                         "plural": {
@@ -224,6 +232,9 @@ public sealed class ContractGeneratorTests {
             }
             """);
 
+        var translated = originalCatalog.Languages["ar"].Plurals["Pin %lld Tabs"];
+        Assert.Equal("تثبيت %lld علامة تبويب", translated["other"]);
+        Assert.False(translated.ContainsKey("one"));
         var subPlurals = originalCatalog.EnglishPlurals("Delete “%@” and its %lld Sub-Spaces?");
         Assert.NotNull(subPlurals);
         Assert.Equal("Delete “%1$@” and its Sub-Space?", subPlurals["one"]);

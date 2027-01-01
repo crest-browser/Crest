@@ -1,5 +1,6 @@
 import { mount } from "svelte";
 
+import { Catalog } from "@crest/contracts";
 import { ShellChannel } from "@crest/core-client";
 import { DesignStylesheet } from "@crest/design";
 
@@ -21,6 +22,7 @@ if (ShellChannel.isAvailable()) {
     );
 }
 
+Catalog.apply(document.documentElement);
 DesignStylesheet.shared.install();
 
 const root = document.getElementById("root");

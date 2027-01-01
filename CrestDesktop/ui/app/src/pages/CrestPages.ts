@@ -1,5 +1,6 @@
 import { mount, unmount } from "svelte";
 
+import { Catalog } from "@crest/contracts";
 import { DesignStylesheet } from "@crest/design";
 
 import DesktopSettingsView from "./DesktopSettingsView.svelte";
@@ -22,6 +23,7 @@ export default class CrestPages {
     // #region Actions - Presenting
 
     public static mount(): void {
+        Catalog.apply(document.documentElement);
         DesignStylesheet.shared.install();
         const scheme = matchMedia("(prefers-color-scheme: dark)");
         const apply = (): void => {

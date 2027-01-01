@@ -60,7 +60,7 @@ struct BrowserSettingsAppearanceGroups: View {
 
     private var primarySections: [SettingsPageSection] {
         var sections = (primary.content?.sections ?? []).filter {
-            ![SettingsSection.lookAndFeelPreview, .lookAndFeelReset].contains($0.section)
+            ![SettingsSection.lookAndFeelPreview, .lookAndFeelReset, .addressBar].contains($0.section)
         }
         if !usesLiveSidebar,
             let pageIndex = sections.firstIndex(where: { $0.section == .page }),
@@ -79,8 +79,6 @@ struct BrowserSettingsAppearanceGroups: View {
     @ViewBuilder
     private func primaryGroup(_ section: SettingsPageSection) -> some View {
         switch section.section {
-        case .addressBar:
-            BrowserPlatformAddressBarSettingsSection()
         case .tabsAndPins:
             BrowserPlatformOpenTabsSettingsSection(paint: space?.look.paint)
             group(section, presenter: primary)

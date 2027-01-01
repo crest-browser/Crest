@@ -107,12 +107,7 @@ extension BrowserSettingsControlView {
 
     @ViewBuilder
     func settingsActionControl(_ value: SettingsActionControl) -> some View {
-        if row.item == .testPeek {
-            if let testPeek = surfaces.testPeek {
-                Button(value.title, systemImage: "rectangle.on.rectangle", action: testPeek)
-                    .buttonStyle(.bordered)
-            }
-        } else if let label = surfaces.actionLabel?(row.item, value.title) {
+        if let label = surfaces.actionLabel?(row.item, value.title) {
             label
         } else if row.item == .archiveCurrentTabsNow,
             let browser = surfaces.browser, browser.isTemporaryWorkspace, let space = surfaces.space

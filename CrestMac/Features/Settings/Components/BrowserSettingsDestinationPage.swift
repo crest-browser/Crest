@@ -15,31 +15,18 @@ struct BrowserSettingsDestinationPage: View {
     /// Shows another destination, for a page that leads to one.
     let select: (BrowserSettingsDestination) -> Void
 
-    @Environment(\.browserSettingsTabState) private var tab
-    @Environment(\.browserSettingsUsesLiveSidebar) private var liveSidebar
-    @State private var failed = false
     @State private var passwordSearchText = ""
 
     var body: some View {
         BrowserSettingsPage(destination: destination, back: back) {
-            if !failed, let tab, let assets = BrowserInternalPage.assets, destination.usesDesktopForm,
-                canRender
-            {
+            if destination.usesDesktopForm {
                 BrowserDesktopSettingsPage(
-                    browser: browser, destination: destination, assets: assets,
-                    scroll: tab.scroll(for: destination), select: select, peek: testPeek, failed: $failed)
+                    browser: browser, destination: destination, spaceAccess: spaceAccess,
+                    select: select, peek: testPeek)
             } else {
-                nativePage.id(destination)
+                nativePage
             }
         }
-    }
-
-    private var canRender: Bool {
-        if destination == .lookAndFeel { return liveSidebar }
-        if destination == .links {
-            return browser.lockedRouteDestinationSpaces.isEmpty
-        }
-        return true
     }
 
     private var nativePage: some View {
@@ -60,8 +47,7 @@ struct BrowserSettingsDestinationPage: View {
             requestedSpaceID: requestedSpaceID,
             requestRevision: acceptsExternalRoute ? spaceSettingsPresentation.revision : 0,
             featureFlagsSpace: featureFlagsSpace,
-            openFeatureFlags: openFeatureFlags,
-            testPeek: testPeek
+            openFeatureFlags: openFeatureFlags
         )
     }
 

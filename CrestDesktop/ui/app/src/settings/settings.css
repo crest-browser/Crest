@@ -415,6 +415,11 @@
     color: var(--settings-secondary);
 }
 
+.settings-row-chevron:dir(rtl),
+.forge-artwork-button:dir(rtl) > svg:last-child {
+    scale: -1 1;
+}
+
 .settings-switch {
     position: relative;
     display: flex;
@@ -456,7 +461,8 @@
     min-width: 0;
     max-width: min(260px, 38vw);
     height: 26px;
-    padding: 0 28px 0 6px;
+    padding-block: 0;
+    padding-inline: 6px 28px;
     border: 0;
     border-radius: 6px;
     background: transparent;
@@ -480,7 +486,8 @@
     min-width: 0;
     max-width: min(260px, 38vw);
     height: 26px;
-    padding: 0 28px 0 6px;
+    padding-block: 0;
+    padding-inline: 6px 28px;
     border: 0;
     border-radius: 6px;
     background: transparent;
@@ -502,7 +509,7 @@
 
 .settings-select-glyph {
     position: absolute;
-    right: 2px;
+    inset-inline-end: 2px;
     box-sizing: content-box;
     padding: 3px;
     border-radius: 50%;
@@ -754,6 +761,11 @@
     background: transparent;
     color: var(--settings-ink);
     font: inherit;
+}
+
+.settings-text-field input[type="url"],
+.settings-route-pattern {
+    direction: ltr;
 }
 
 .settings-truncates-middle {
@@ -1112,7 +1124,7 @@
 .space-palette-accent {
     position: absolute;
     top: 7px;
-    left: 7px;
+    inset-inline-start: 7px;
     display: flex;
 }
 
@@ -1356,11 +1368,15 @@
         background: transparent;
     }
 
+    .settings-appearance-slider:dir(rtl) {
+        --track-direction: to left;
+    }
+
     .settings-appearance-slider::-webkit-slider-runnable-track {
         height: 6px;
         border-radius: 3px;
         background: linear-gradient(
-            to right,
+            var(--track-direction, to right),
             var(--settings-accent) var(--filled),
             rgb(var(--settings-primary) / 0.12) var(--filled)
         );
@@ -1392,7 +1408,7 @@
 .forge-readout {
     min-width: 76px;
     font-size: 12px;
-    text-align: right;
+    text-align: end;
     color: var(--settings-secondary);
 }
 
@@ -1576,11 +1592,11 @@ button.forge-swatch.selected {
 }
 
 .color-popover-leading {
-    left: 0;
+    inset-inline-start: 0;
 }
 
 .color-popover-trailing {
-    right: 0;
+    inset-inline-end: 0;
 }
 
 .color-popover-button,

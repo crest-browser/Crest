@@ -284,6 +284,11 @@
       "id": "setup-space-groups-in-core",
       "category": "internal",
       "message": "Build the setup list from Space identities and groups without copying tabs or history."
+    },
+    {
+      "id": "localized-shared-desktop-forms",
+      "category": "improved",
+      "message": "More of Settings and setup is available in Arabic, with right-to-left controls on desktop."
     }
   ]
 }

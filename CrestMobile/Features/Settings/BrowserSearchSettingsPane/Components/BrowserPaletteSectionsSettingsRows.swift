@@ -7,8 +7,6 @@ import SwiftUI
 struct BrowserPaletteSectionsSettingsRows: View {
     @Bindable var preferences: BrowserAppPreferenceStore
 
-    /// The section a person is dragging, while they drag one.
-    @State private var dragged: PaletteSource?
     /// Whether the rows are too narrow for a name beside its number.
     @State private var isNarrow = false
 
@@ -58,11 +56,6 @@ struct BrowserPaletteSectionsSettingsRows: View {
             isNarrow = $0
         }
         .contentShape(.rect)
-        .modifier(
-            BrowserPlatformPaletteSectionDrag(source: choice.source, dragged: $dragged) { moving, target in
-                preferences.palette = preferences.palette.moving(moving, to: target)
-            }
-        )
         .accessibilityActions {
             Button("Move Up") { move(choice, by: -1) }
             Button("Move Down") { move(choice, by: 1) }

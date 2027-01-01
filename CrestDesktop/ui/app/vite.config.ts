@@ -70,6 +70,11 @@ export default defineConfig(({ mode }) => ({
         mode === "pages"
             ? {
                   target: "safari18",
+                  rollupOptions: {
+                      treeshake: {
+                          moduleSideEffects: (id) => !id.endsWith("/index.ts") || id.includes("/node_modules/"),
+                      },
+                  },
                   lib: {
                       entry: "src/pages/CrestPages.ts",
                       name: "CrestPages",

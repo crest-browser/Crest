@@ -37,15 +37,11 @@ struct BrowserSettingsSurfaceViews {
     var space: SpaceModel?
     var dismissKeyboard: (@MainActor () -> Void)?
     var contentBlockingErrorDescription: String?
-    var searchProvidersView: BrowserSearchProvidersSettingsSection?
     var linkLabel: ((SettingsItem, String) -> BrowserAboutSettingsPane.SupportLinkRow?)?
     var actionLabel: ((SettingsItem, String) -> BrowserAdvancedSetupActionButton?)?
-    var testPeek: (() -> Void)?
-    var linkRoutesView: BrowserLinkRoutingSettingsSection?
     var appIdentityView: BrowserAboutSettingsPane.AppIdentity?
     var releaseNotesView: BrowserAboutSettingsPane.ReleaseNotes?
     var dataPortabilityView: BrowserDataPortabilitySection?
-    var appearanceAccentView: BrowserAppearanceAccentRow?
     var downloadSettings: BrowserSpaceDownloadSettings?
     var spaceLockView: BrowserSpaceAccessPolicySection?
     var savedSitePermissionsView: BrowserSavedSitePermissionSection?
@@ -55,6 +51,10 @@ struct BrowserSettingsSurfaceViews {
     #if os(macOS)
         var shortcutsView: BrowserShortcutSettingsView?
         var systemPermissionsView: BrowserSystemPermissionSettingsSection?
+    #else
+        var searchProvidersView: BrowserSearchProvidersSettingsSection?
+        var spaceAccess: BrowserSpaceAccessController?
+        var appearanceAccentView: BrowserAppearanceAccentRow?
     #endif
 
     // MARK: - Actions - Surfaces
@@ -71,10 +71,6 @@ struct BrowserSettingsSurfaceViews {
         #endif
     }
 
-    func tabTidying() -> some View { BrowserTidySettingsSection() }
-
-    func linkRoutes() -> some View { linkRoutesView }
-
     func appIdentity() -> some View { appIdentityView }
 
     func softwareUpdates() -> some View {
@@ -88,10 +84,6 @@ struct BrowserSettingsSurfaceViews {
     func releaseNotes() -> some View { releaseNotesView }
 
     func dataPortability() -> some View { dataPortabilityView }
-
-    func paletteSections() -> some View { BrowserPaletteSectionsSettingsRows(preferences: .shared) }
-
-    func searchProviders() -> some View { searchProvidersView }
 
     func adsAndTrackersFilterLists() -> some View { filterLists(.ads) }
 
@@ -146,8 +138,6 @@ struct BrowserSettingsSurfaceViews {
 
     func spaceIconDisplay() -> EmptyView { EmptyView() }
 
-    func appearanceAccent() -> some View { appearanceAccentView }
-
     func appIcon() -> EmptyView { EmptyView() }
 
     @ViewBuilder
@@ -190,19 +180,30 @@ struct BrowserSettingsSurfaceViews {
 }
 
 extension SettingsSurface {
-    @MainActor @ViewBuilder func drawn(by drawer: BrowserSettingsSurfaceViews) -> some View {
+    @MainActor @ViewBuilder func drawn(
+        by drawer: BrowserSettingsSurfaceViews, routing: SettingsLinkRoutes? = nil
+    ) -> some View {
         switch visit(with: SettingsSurfaceDrawingMemberVisitor()) {
         case .defaultBrowser: drawer.defaultBrowser()
         case .translationLanguages: drawer.translationLanguages()
         case .pictureInPicturePreview: drawer.pictureInPicturePreview()
-        case .tabTidying: drawer.tabTidying()
-        case .linkRoutes: drawer.linkRoutes()
+        #if os(macOS)
+            case .tabTidying, .linkRoutes, .paletteSections, .searchProviders, .appearanceAccent:
+                EmptyView()
+        #else
+            case .tabTidying: BrowserTidySettingsSection()
+            case .linkRoutes:
+                if let browser = drawer.browser, let spaceAccess = drawer.spaceAccess {
+                    BrowserLinkRoutingSettingsSection(browser: browser, spaceAccess: spaceAccess, routing: routing)
+                }
+            case .paletteSections: BrowserPaletteSectionsSettingsRows(preferences: .shared)
+            case .searchProviders: drawer.searchProvidersView
+            case .appearanceAccent: drawer.appearanceAccentView
+        #endif
         case .appIdentity: drawer.appIdentity()
         case .softwareUpdates: drawer.softwareUpdates()
         case .releaseNotes: drawer.releaseNotes()
         case .dataPortability: drawer.dataPortability()
-        case .paletteSections: drawer.paletteSections()
-        case .searchProviders: drawer.searchProviders()
         case .adsAndTrackersFilterLists: drawer.adsAndTrackersFilterLists()
         case .regionalFilterLists: drawer.regionalFilterLists()
         case .annoyancesFilterLists: drawer.annoyancesFilterLists()
@@ -215,7 +216,6 @@ extension SettingsSurface {
         case .lookAndFeelPreview: drawer.lookAndFeelPreview()
         case .addressBarPlacement: drawer.addressBarPlacement()
         case .spaceIconDisplay: drawer.spaceIconDisplay()
-        case .appearanceAccent: drawer.appearanceAccent()
         case .appIcon: drawer.appIcon()
         case .downloadLocation: drawer.downloadLocation()
         case .spaceLock: drawer.spaceLock()

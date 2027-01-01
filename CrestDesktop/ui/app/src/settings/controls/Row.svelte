@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
 
+    import { SettingsLabel } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
     import { Timed } from "../../animation/Timed";
@@ -63,10 +64,10 @@
                     class:shown={onReset}
                     inert={!onReset}
                     style:transition={Timed.transitionStyle("opacity", tokens.surface)}
-                    aria-label="Reset to Default"
+                    aria-label={SettingsLabel.resetToDefault.text}
                     onclick={onReset}
                     {@attach ChromeButtonPress.surface}
-                    {@attach CommandTooltip.of(() => ({ title: "Reset to Default" }))}
+                    {@attach CommandTooltip.of(() => ({ title: SettingsLabel.resetToDefault.text }))}
                 >
                     <SymbolIcon name="arrow.counterclockwise" size={10} strokeWidth={2.75} />
                 </button>

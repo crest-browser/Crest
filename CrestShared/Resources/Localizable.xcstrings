@@ -21,7 +21,14 @@
 
     },
     "@ Filters" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عوامل التصفية باستخدام @"
+          }
+        }
+      }
     },
     "%@" : {
       "localizations" : {
@@ -792,7 +799,14 @@
       "comment" : "How many of a browser's profiles or Spaces an import cannot bring, shown in the import review."
     },
     "%lld ms" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld مللي ثانية"
+          }
+        }
+      }
     },
     "%lld new downloads" : {
       "localizations" : {
@@ -981,7 +995,14 @@
       }
     },
     "%lld pt" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld نقطة"
+          }
+        }
+      }
     },
     "%lld pt · ^[%lld column](inflect: true)" : {
       "localizations" : {
@@ -1385,7 +1406,14 @@
 
     },
     "A Sub-Space shares its Space’s sign-ins and history, with tabs and a look of its own." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشارك المساحة الفرعية تسجيلات الدخول والسجل مع مساحتها الرئيسية، ولها علامات تبويب ومظهر خاصان بها."
+          }
+        }
+      }
     },
     "A tab names a folder in another Space." : {
 
@@ -1403,13 +1431,34 @@
 
     },
     "Accent" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لون التمييز"
+          }
+        }
+      }
     },
     "Accent outline on selected tabs" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحديد علامات التبويب المختارة بلون التمييز"
+          }
+        }
+      }
     },
     "Accent outline while editing" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إطار بلون التمييز أثناء التحرير"
+          }
+        }
+      }
     },
     "Accent While Editing" : {
 
@@ -1479,7 +1528,14 @@
       }
     },
     "Ad Blocking" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حظر الإعلانات"
+          }
+        }
+      }
     },
     "Add" : {
 
@@ -1488,7 +1544,14 @@
 
     },
     "Add a Sub-Space to %@" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة مساحة فرعية إلى %@"
+          }
+        }
+      }
     },
     "Add Accent Color" : {
 
@@ -1549,10 +1612,24 @@
 
     },
     "Add Provider" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة موفر"
+          }
+        }
+      }
     },
     "Add Provider…" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة موفر…"
+          }
+        }
+      }
     },
     "Add site" : {
       "extractionState" : "stale",
@@ -1576,7 +1653,14 @@
       }
     },
     "Add Sub-Space" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة مساحة فرعية"
+          }
+        }
+      }
     },
     "Add to Current Tabs Folder" : {
 
@@ -1642,7 +1726,14 @@
 
     },
     "Address field" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حقل العنوان"
+          }
+        }
+      }
     },
     "Address Field" : {
 
@@ -1741,28 +1832,84 @@
 
     },
     "After $ and a shortcut" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد علامة $ واختصار"
+          }
+        }
+      }
     },
     "After 1 Hour" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد ساعة"
+          }
+        }
+      }
     },
     "After 6 Hours" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد ٦ ساعات"
+          }
+        }
+      }
     },
     "After 7 Days" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد ٧ أيام"
+          }
+        }
+      }
     },
     "After 12 Hours" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد ١٢ ساعة"
+          }
+        }
+      }
     },
     "After 24 Hours" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد ٢٤ ساعة"
+          }
+        }
+      }
     },
     "After 30 Days" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد ٣٠ يومًا"
+          }
+        }
+      }
     },
     "After a shortcut" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد اختصار"
+          }
+        }
+      }
     },
     "After content started loading" : {
       "localizations" : {
@@ -1775,7 +1922,14 @@
       }
     },
     "After current tab" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد علامة التبويب الحالية"
+          }
+        }
+      }
     },
     "Agents" : {
 
@@ -1802,10 +1956,24 @@
 
     },
     "AI Assistant" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مساعد ذكاء اصطناعي"
+          }
+        }
+      }
     },
     "AI Assistants" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مساعدو الذكاء الاصطناعي"
+          }
+        }
+      }
     },
     "Albums" : {
 
@@ -1836,7 +2004,14 @@
 
     },
     "All tabs" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جميع علامات التبويب"
+          }
+        }
+      }
     },
     "All Time" : {
 
@@ -1951,7 +2126,14 @@
       "comment" : "Screen sharing picker option to include the shared tab's sound."
     },
     "Also show" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار أيضًا"
+          }
+        }
+      }
     },
     "alt" : {
 
@@ -1969,10 +2151,24 @@
 
     },
     "Always show folder highlights" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار تمييز المجلدات دائمًا"
+          }
+        }
+      }
     },
     "Always show group highlights" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار تمييز المجموعات دائمًا"
+          }
+        }
+      }
     },
     "Always shown" : {
 
@@ -2007,13 +2203,34 @@
 
     },
     "Animate into command palette" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحريك الانتقال إلى لوحة الأوامر"
+          }
+        }
+      }
     },
     "Animate pages when switching Spaces" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحريك الصفحات عند تبديل المساحات"
+          }
+        }
+      }
     },
     "Animate the highlight when switching tabs" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحريك التمييز عند تبديل علامات التبويب"
+          }
+        }
+      }
     },
     "Animation" : {
 
@@ -2022,7 +2239,14 @@
 
     },
     "Another browser" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متصفح آخر"
+          }
+        }
+      }
     },
     "Another copy of Crest is already open to agents. Quit it, then turn agents off and on again." : {
 
@@ -2043,7 +2267,14 @@
 
     },
     "Answers arithmetic such as 24 * 7. Return copies the answer." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحسب عمليات مثل ‎24 * 7. اضغط على مفتاح الإرجاع لنسخ النتيجة."
+          }
+        }
+      }
     },
     "Antique Gold" : {
 
@@ -2055,7 +2286,14 @@
 
     },
     "App icon" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أيقونة التطبيق"
+          }
+        }
+      }
     },
     "Appearance" : {
       "localizations" : {
@@ -2092,7 +2330,14 @@
 
     },
     "Applies to every Space on this device. Doesn’t sync." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ينطبق على جميع المساحات على هذا الجهاز ولا تتم مزامنته."
+          }
+        }
+      }
     },
     "Apply Custom Viewport" : {
 
@@ -2172,7 +2417,14 @@
 
     },
     "Archived Tabs" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "علامات التبويب المؤرشفة"
+          }
+        }
+      }
     },
     "Archived tabs: %lld" : {
 
@@ -2247,7 +2499,14 @@
 
     },
     "Audio visualizer" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض مرئي للصوت"
+          }
+        }
+      }
     },
     "Authenticate to commit the password import into %@." : {
 
@@ -2382,7 +2641,14 @@
 
     },
     "Automatic" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تلقائي"
+          }
+        }
+      }
     },
     "Automatic download blocked. Use Allow Download to retry, or change Automatic Downloads in this site’s permissions." : {
 
@@ -2522,10 +2788,25 @@
 
     },
     "Badge" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شارة"
+          }
+        }
+      }
     },
     "Balanced" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متوازن"
+          }
+        }
+      }
     },
     "Balanced rows" : {
 
@@ -2668,7 +2949,14 @@
 
     },
     "Blended" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مدمجة"
+          }
+        }
+      }
     },
     "Block" : {
       "localizations" : {
@@ -2696,7 +2984,14 @@
 
     },
     "Blocking" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحظر"
+          }
+        }
+      }
     },
     "Blocking Level" : {
 
@@ -2705,13 +3000,27 @@
 
     },
     "Blocks ads and trackers while keeping sites working." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحظر الإعلانات وأدوات التتبع مع الحفاظ على عمل المواقع."
+          }
+        }
+      }
     },
     "Blood" : {
 
     },
     "Blossom" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أزهار"
+          }
+        }
+      }
     },
     "Blue" : {
 
@@ -2791,7 +3100,14 @@
 
     },
     "Bottom" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأسفل"
+          }
+        }
+      }
     },
     "Bottom Bar" : {
 
@@ -2823,16 +3139,44 @@
 
     },
     "Bring Tabs" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استيراد علامات التبويب"
+          }
+        }
+      }
     },
     "Bring tabs from %@" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استيراد علامات التبويب من %@"
+          }
+        }
+      }
     },
     "Bring tabs in with Crest on your Mac" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استورد علامات التبويب باستخدام Crest على جهاز Mac"
+          }
+        }
+      }
     },
     "Bring your tabs over, then set up your Spaces." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استورد علامات تبويبك، ثم أعدّ مساحاتك."
+          }
+        }
+      }
     },
     "Browse all emblems (%lld)" : {
 
@@ -2922,7 +3266,14 @@
 
     },
     "Calculator" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحاسبة"
+          }
+        }
+      }
     },
     "Camera" : {
 
@@ -3363,7 +3714,14 @@
 
     },
     "Citrus" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حمضيات"
+          }
+        }
+      }
     },
     "City" : {
 
@@ -3456,7 +3814,14 @@
 
     },
     "Clear Learned Choices…" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسح الاختيارات المتعلّمة…"
+          }
+        }
+      }
     },
     "Clear open tabs" : {
 
@@ -3492,7 +3857,14 @@
 
     },
     "Click the favicon to return to the saved URL" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النقر على أيقونة الموقع للعودة إلى العنوان المحفوظ"
+          }
+        }
+      }
     },
     "Click the name to rename" : {
 
@@ -3766,13 +4138,34 @@
       }
     },
     "Color borders" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حدود ملونة"
+          }
+        }
+      }
     },
     "Color fill" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعبئة لونية"
+          }
+        }
+      }
     },
     "Colors" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الألوان"
+          }
+        }
+      }
     },
     "Columns" : {
 
@@ -3822,7 +4215,14 @@
 
     },
     "Command-click opens a new tab, or Option-click when Command opens Peek. Hold Option to drag the link itself." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انقر مع الضغط على Command لفتح علامة تبويب جديدة، أو مع الضغط على Option إذا كان Command يفتح Peek. استمر في الضغط على Option لسحب الرابط نفسه."
+          }
+        }
+      }
     },
     "Comments" : {
 
@@ -3840,7 +4240,14 @@
 
     },
     "Compact splits" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض منقسم مضغوط"
+          }
+        }
+      }
     },
     "Companies" : {
 
@@ -3857,7 +4264,14 @@
       }
     },
     "Complete addresses inline" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إكمال العناوين أثناء الكتابة"
+          }
+        }
+      }
     },
     "Complete or Search Site" : {
 
@@ -3919,7 +4333,14 @@
 
     },
     "Contains" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتوي على"
+          }
+        }
+      }
     },
     "Content blocking" : {
       "extractionState" : "stale",
@@ -3946,7 +4367,14 @@
 
     },
     "Continue" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متابعة"
+          }
+        }
+      }
     },
     "control" : {
       "localizations" : {
@@ -4731,7 +5159,14 @@
       }
     },
     "Crest Setup" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعداد Crest"
+          }
+        }
+      }
     },
     "Crest software update" : {
 
@@ -4932,7 +5367,14 @@
 
     },
     "Dark" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "داكن"
+          }
+        }
+      }
     },
     "Data Detectors" : {
 
@@ -4991,10 +5433,24 @@
 
     },
     "Default page zoom" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تكبير الصفحة الافتراضي"
+          }
+        }
+      }
     },
     "Default search" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث الافتراضي"
+          }
+        }
+      }
     },
     "Default Size" : {
 
@@ -5025,6 +5481,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "حذف"
+          }
+        }
+      }
+    },
+    "Delete route" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف المسار"
           }
         }
       }
@@ -5434,13 +5901,34 @@
       }
     },
     "Dim Space colors in dark" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعتيم ألوان المساحة في الوضع الداكن"
+          }
+        }
+      }
     },
     "Dim the page behind Peek" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعتيم الصفحة خلف Peek"
+          }
+        }
+      }
     },
     "Dim unloaded tabs" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعتيم علامات التبويب المفرغة من الذاكرة"
+          }
+        }
+      }
     },
     "Diners Club" : {
       "comment" : "The name of a payment card network, shown beside a saved card. Keep brand names as they are; “Card” names a card of no known network."
@@ -5769,7 +6257,14 @@
 
     },
     "Drag links to Peek" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سحب الروابط إلى Peek"
+          }
+        }
+      }
     },
     "Drag one tab at a time to pin it." : {
 
@@ -5784,7 +6279,14 @@
 
     },
     "Drag to change the order." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسحب لتغيير الترتيب."
+          }
+        }
+      }
     },
     "Drag to move the window or open Space actions" : {
 
@@ -5906,7 +6408,14 @@
       }
     },
     "Each device keeps its own default search. Search suggestions send what you type to the search engine." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لكل جهاز محرك بحث افتراضي خاص به. ترسل اقتراحات البحث ما تكتبه إلى محرك البحث."
+          }
+        }
+      }
     },
     "Each Space gets an independent copy with the permissions you choose. Extension data stays separate." : {
 
@@ -5987,10 +6496,24 @@
 
     },
     "Edit Provider" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعديل الموفر"
+          }
+        }
+      }
     },
     "Edit Shortcuts…" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعديل الاختصارات…"
+          }
+        }
+      }
     },
     "Edit Space name" : {
 
@@ -6047,7 +6570,14 @@
       }
     },
     "Ember" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جمر"
+          }
+        }
+      }
     },
     "Emblem" : {
       "localizations" : {
@@ -6066,7 +6596,14 @@
       "extractionState" : "manual"
     },
     "Emoji" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رموز تعبيرية"
+          }
+        }
+      }
     },
     "Empty Quick Window using %@" : {
 
@@ -6079,6 +6616,17 @@
     },
     "Enable Extension" : {
 
+    },
+    "Enable route" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تفعيل المسار"
+          }
+        }
+      }
     },
     "Enabled" : {
       "localizations" : {
@@ -6610,7 +7158,14 @@
 
     },
     "Finds Settings pages by name." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يبحث عن صفحات الإعدادات بالاسم."
+          }
+        }
+      }
     },
     "Finds the QR code on %@" : {
 
@@ -6675,7 +7230,14 @@
 
     },
     "Fit Space icons to sidebar" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ضبط أيقونات المساحات لتناسب الشريط الجانبي"
+          }
+        }
+      }
     },
     "Fixed Size" : {
 
@@ -6729,7 +7291,14 @@
       }
     },
     "Focus follows pointer" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التركيز يتبع المؤشر"
+          }
+        }
+      }
     },
     "Focus Next Split Card" : {
       "localizations" : {
@@ -6819,7 +7388,14 @@
       }
     },
     "Folders" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المجلدات"
+          }
+        }
+      }
     },
     "Folders are nested inside each other." : {
 
@@ -6855,10 +7431,24 @@
       }
     },
     "Follow Space accent" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدام لون تمييز المساحة"
+          }
+        }
+      }
     },
     "Follow tabs moved to another Space" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الانتقال مع علامات التبويب المنقولة إلى مساحة أخرى"
+          }
+        }
+      }
     },
     "Food & Drink" : {
 
@@ -6877,7 +7467,14 @@
       }
     },
     "Forest" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غابة"
+          }
+        }
+      }
     },
     "Forever" : {
 
@@ -7089,7 +7686,14 @@
 
     },
     "Groups" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المجموعات"
+          }
+        }
+      }
     },
     "Grow" : {
 
@@ -7144,7 +7748,14 @@
 
     },
     "Heraldic" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شعارات النبالة"
+          }
+        }
+      }
     },
     "Heraldic (Full)" : {
 
@@ -7326,7 +7937,14 @@
       }
     },
     "Hold Shift as you open a link to do the opposite." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط مطولًا على Shift أثناء فتح الرابط لعكس هذا السلوك."
+          }
+        }
+      }
     },
     "Holds ^[%lld pin](inflect: true)." : {
       "comment" : "How many pinned tabs the piece has room for."
@@ -7402,7 +8020,14 @@
       }
     },
     "Hover tint" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لون تمرير المؤشر"
+          }
+        }
+      }
     },
     "HTTP" : {
 
@@ -7515,7 +8140,14 @@
       }
     },
     "Icon Only Folders" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض أيقونات المجلدات فقط"
+          }
+        }
+      }
     },
     "Icon Size" : {
 
@@ -7737,7 +8369,14 @@
 
     },
     "Include internal links" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تضمين الروابط الداخلية"
+          }
+        }
+      }
     },
     "Included" : {
 
@@ -7930,7 +8569,14 @@
 
     },
     "Keep saved tabs after unloading" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاحتفاظ بعلامات التبويب المحفوظة بعد تفريغها من الذاكرة"
+          }
+        }
+      }
     },
     "Keeps its whole size in a Space that pins fewer." : {
 
@@ -7987,7 +8633,14 @@
 
     },
     "Kind" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النوع"
+          }
+        }
+      }
     },
     "Kraken" : {
       "extractionState" : "manual",
@@ -8007,7 +8660,14 @@
 
     },
     "Lagoon" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بحيرة"
+          }
+        }
+      }
     },
     "Language" : {
 
@@ -8115,7 +8775,14 @@
       }
     },
     "Layout" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التخطيط"
+          }
+        }
+      }
     },
     "layout edit arrange toolbar sidebar side address bar top tab strip buttons pins corners spacing customize chrome rearrange" : {
 
@@ -8135,10 +8802,24 @@
       }
     },
     "Learn from my choices" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التعلّم من اختياراتي"
+          }
+        }
+      }
     },
     "Learned choices stay on this device." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى الاختيارات التي يتعلّمها المتصفح على هذا الجهاز."
+          }
+        }
+      }
     },
     "Leave Page" : {
 
@@ -8222,7 +8903,14 @@
       "extractionState" : "manual"
     },
     "Light" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فاتح"
+          }
+        }
+      }
     },
     "Lightning" : {
       "extractionState" : "stale",
@@ -8236,7 +8924,14 @@
       }
     },
     "Lilac" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ليلك"
+          }
+        }
+      }
     },
     "Lime" : {
 
@@ -8248,7 +8943,14 @@
 
     },
     "Linen" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كتان"
+          }
+        }
+      }
     },
     "Link Colors" : {
 
@@ -8407,7 +9109,14 @@
 
     },
     "Look for Other Browsers" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث عن متصفحات أخرى"
+          }
+        }
+      }
     },
     "look interface" : {
 
@@ -8451,10 +9160,24 @@
 
     },
     "Make Default" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعيين كمتصفح افتراضي"
+          }
+        }
+      }
     },
     "Make It Home" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تخصيص المتصفح"
+          }
+        }
+      }
     },
     "Make Lower Case" : {
 
@@ -8579,10 +9302,24 @@
 
     },
     "Material" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الخامة"
+          }
+        }
+      }
     },
     "Material color" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لون الخامة"
+          }
+        }
+      }
     },
     "Meadow" : {
       "extractionState" : "stale",
@@ -8617,7 +9354,14 @@
 
     },
     "Midnight" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "منتصف الليل"
+          }
+        }
+      }
     },
     "Minimal" : {
 
@@ -8667,7 +9411,14 @@
 
     },
     "More Customization" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزيد من خيارات التخصيص"
+          }
+        }
+      }
     },
     "More for %@" : {
 
@@ -8753,6 +9504,28 @@
     },
     "Move Right" : {
 
+    },
+    "Move route down" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل المسار إلى أسفل"
+          }
+        }
+      }
+    },
+    "Move route up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل المسار إلى أعلى"
+          }
+        }
+      }
     },
     "Move selected folders into saved or current tabs, or another folder. Use a folder’s own menu for other folder actions." : {
 
@@ -8947,7 +9720,14 @@
 
     },
     "Neutral" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "محايد"
+          }
+        }
+      }
     },
     "Never" : {
       "localizations" : {
@@ -9082,7 +9862,14 @@
 
     },
     "New tabs" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "علامات التبويب الجديدة"
+          }
+        }
+      }
     },
     "New Window" : {
       "localizations" : {
@@ -9329,7 +10116,14 @@
       }
     },
     "No routes yet." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد مسارات بعد."
+          }
+        }
+      }
     },
     "No saved passwords" : {
 
@@ -9465,7 +10259,14 @@
 
     },
     "Notes why each result is there, such as “Often visited” or “Already open”." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يوضّح سبب ظهور كل نتيجة، مثل «تتم زيارته كثيرًا» أو «مفتوح بالفعل»."
+          }
+        }
+      }
     },
     "Nothing" : {
 
@@ -9489,7 +10290,14 @@
 
     },
     "Now Playing" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قيد التشغيل الآن"
+          }
+        }
+      }
     },
     "Now Playing, %@" : {
 
@@ -9521,7 +10329,14 @@
 
     },
     "Ocean" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "محيط"
+          }
+        }
+      }
     },
     "Octagon" : {
       "extractionState" : "manual"
@@ -9562,7 +10377,14 @@
       }
     },
     "Offer Tidy for open tabs" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقتراح ترتيب علامات التبويب المفتوحة"
+          }
+        }
+      }
     },
     "Offer to Translate" : {
 
@@ -9571,7 +10393,14 @@
 
     },
     "Offers the address you copied when the palette opens." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يقترح العنوان الذي نسخته عند فتح لوحة الأوامر."
+          }
+        }
+      }
     },
     "Often visited" : {
 
@@ -9625,7 +10454,14 @@
 
     },
     "One line" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سطر واحد"
+          }
+        }
+      }
     },
     "One or two letters" : {
 
@@ -9805,7 +10641,14 @@
 
     },
     "Open in Space" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح في مساحة"
+          }
+        }
+      }
     },
     "Open in Split View" : {
 
@@ -9849,7 +10692,14 @@
       }
     },
     "Open links at" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "موضع فتح الروابط"
+          }
+        }
+      }
     },
     "open local file document html pdf archive webarchive mhtml" : {
 
@@ -9868,10 +10718,24 @@
 
     },
     "Open new tabs at" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "موضع علامات التبويب الجديدة"
+          }
+        }
+      }
     },
     "Open new tabs in the current folder" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح علامات التبويب الجديدة في المجلد الحالي"
+          }
+        }
+      }
     },
     "Open Next Extension" : {
 
@@ -10132,7 +10996,14 @@
 
     },
     "Optional" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختياري"
+          }
+        }
+      }
     },
     "Or" : {
 
@@ -10147,7 +11018,14 @@
 
     },
     "Orchid" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أوركيد"
+          }
+        }
+      }
     },
     "Order" : {
 
@@ -10456,7 +11334,14 @@
 
     },
     "Paste and Go" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لصق وانتقال"
+          }
+        }
+      }
     },
     "Paste and Match Style" : {
 
@@ -10526,6 +11411,17 @@
         }
       }
     },
+    "Peek animation time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مدة حركة Peek"
+          }
+        }
+      }
+    },
     "Peek from %@" : {
       "localizations" : {
         "ar" : {
@@ -10547,7 +11443,14 @@
       }
     },
     "Peek size" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حجم Peek"
+          }
+        }
+      }
     },
     "Peek Unavailable" : {
 
@@ -10805,7 +11708,14 @@
       }
     },
     "Pinned and saved tabs" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "علامات التبويب المثبتة والمحفوظة"
+          }
+        }
+      }
     },
     "Pinned apps stay at the top, saved tabs above the line, and open tabs below it." : {
 
@@ -10814,16 +11724,37 @@
 
     },
     "Pinned fill" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعبئة العناصر المثبتة"
+          }
+        }
+      }
     },
     "Pinned or saved" : {
 
     },
     "Pinned Tabs" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "علامات التبويب المثبتة"
+          }
+        }
+      }
     },
     "Pinned tabs after closing" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "علامات التبويب المثبتة بعد الإغلاق"
+          }
+        }
+      }
     },
     "Pinned tabs cannot join a drag with saved or current tabs. Start the drag again." : {
 
@@ -10838,7 +11769,14 @@
 
     },
     "Pins" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العناصر المثبتة"
+          }
+        }
+      }
     },
     "Pins per Row" : {
 
@@ -10870,7 +11808,14 @@
 
     },
     "Plum" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "برقوق"
+          }
+        }
+      }
     },
     "plus" : {
 
@@ -10924,7 +11869,14 @@
 
     },
     "Prefer open tabs" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تفضيل علامات التبويب المفتوحة"
+          }
+        }
+      }
     },
     "Prefer Website" : {
 
@@ -11008,7 +11960,14 @@
 
     },
     "Preview hover" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المعاينة عند تمرير المؤشر"
+          }
+        }
+      }
     },
     "Preview of %@ in a Crest window" : {
 
@@ -11170,7 +12129,14 @@
 
     },
     "Private windows" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النوافذ الخاصة"
+          }
+        }
+      }
     },
     "Private windows can't be locked." : {
 
@@ -11524,7 +12490,14 @@
 
     },
     "Recent Tabs" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "علامات التبويب الأخيرة"
+          }
+        }
+      }
     },
     "Recently Closed" : {
 
@@ -11576,7 +12549,15 @@
 
     },
     "Regular" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عادي"
+          }
+        }
+      }
     },
     "Rejected rows" : {
 
@@ -11817,7 +12798,14 @@
 
     },
     "Remove Provider" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة الموفر"
+          }
+        }
+      }
     },
     "Remove Rule" : {
 
@@ -11953,7 +12941,14 @@
       }
     },
     "Replace Icon" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استبدال الأيقونة"
+          }
+        }
+      }
     },
     "Replace it with the default layout?" : {
 
@@ -12071,7 +13066,14 @@
 
     },
     "Reset" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة تعيين"
+          }
+        }
+      }
     },
     "Reset %@ to default" : {
 
@@ -12099,7 +13101,14 @@
 
     },
     "Reset All…" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة تعيين الكل…"
+          }
+        }
+      }
     },
     "Reset Appearance" : {
 
@@ -12123,7 +13132,14 @@
 
     },
     "Reset Order" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة تعيين الترتيب"
+          }
+        }
+      }
     },
     "Reset practice" : {
 
@@ -12205,7 +13221,14 @@
 
     },
     "Restore Defaults…" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استعادة الإعدادات الافتراضية…"
+          }
+        }
+      }
     },
     "Restore the built-in providers?" : {
 
@@ -12223,7 +13246,14 @@
 
     },
     "Results" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النتائج"
+          }
+        }
+      }
     },
     "Results shown" : {
 
@@ -12232,7 +13262,14 @@
 
     },
     "Resume last location" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العودة إلى آخر موضع"
+          }
+        }
+      }
     },
     "Retries the failed address" : {
       "localizations" : {
@@ -12441,7 +13478,14 @@
       "extractionState" : "manual"
     },
     "Route actions" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إجراءات المسار"
+          }
+        }
+      }
     },
     "Routing" : {
       "localizations" : {
@@ -12531,7 +13575,14 @@
 
     },
     "Save" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ"
+          }
+        }
+      }
     },
     "Save & Offer to Passwords" : {
       "localizations" : {
@@ -12776,7 +13827,14 @@
       }
     },
     "Saved tabs after closing" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "علامات التبويب المحفوظة بعد الإغلاق"
+          }
+        }
+      }
     },
     "saved tabs keep bookmark unsave current" : {
 
@@ -12878,7 +13936,14 @@
       }
     },
     "Search" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث"
+          }
+        }
+      }
     },
     "Search %@" : {
 
@@ -12935,7 +14000,14 @@
       }
     },
     "Search Engine" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "محرك بحث"
+          }
+        }
+      }
     },
     "search engine Google suggestions command palette address bar results order top hit blended sections complete addresses inline autocomplete learn choices clear site searches shortcuts Tab YouTube Wikipedia scopes calculator paste and go reasons" : {
 
@@ -12956,7 +14028,14 @@
 
     },
     "Search Engines" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "محركات البحث"
+          }
+        }
+      }
     },
     "Search feature flags" : {
 
@@ -13038,7 +14117,14 @@
 
     },
     "Search suggestions" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقتراحات البحث"
+          }
+        }
+      }
     },
     "Search Suggestions" : {
 
@@ -13066,13 +14152,27 @@
       }
     },
     "Search URL" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عنوان URL للبحث"
+          }
+        }
+      }
     },
     "Search Websites" : {
 
     },
     "Search with" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث باستخدام"
+          }
+        }
+      }
     },
     "Search with %@" : {
 
@@ -13092,7 +14192,14 @@
 
     },
     "Sections" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأقسام"
+          }
+        }
+      }
     },
     "Secure" : {
 
@@ -13195,13 +14302,34 @@
 
     },
     "Selected tab" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "علامة التبويب المحددة"
+          }
+        }
+      }
     },
     "Selected tab glow" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توهج علامة التبويب المحددة"
+          }
+        }
+      }
     },
     "Selected tab opacity" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عتامة علامة التبويب المحددة"
+          }
+        }
+      }
     },
     "Selected tabs, pins, the address field and the Space picker" : {
 
@@ -13264,7 +14392,14 @@
 
     },
     "Separate shortcuts with commas." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افصل بين الاختصارات بفواصل."
+          }
+        }
+      }
     },
     "Serif" : {
       "extractionState" : "manual"
@@ -13316,7 +14451,14 @@
       }
     },
     "Settings Pages" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صفحات الإعدادات"
+          }
+        }
+      }
     },
     "Settings unavailable" : {
       "extractionState" : "manual"
@@ -13347,7 +14489,14 @@
 
     },
     "Setup steps" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خطوات الإعداد"
+          }
+        }
+      }
     },
     "SF Symbol" : {
       "extractionState" : "manual",
@@ -13577,19 +14726,47 @@
 
     },
     "Show folder color borders" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار حدود المجلدات الملونة"
+          }
+        }
+      }
     },
     "Show folder tab counts" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار عدد علامات التبويب في المجلدات"
+          }
+        }
+      }
     },
     "Show Full History" : {
 
     },
     "Show group color borders" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار حدود المجموعات الملونة"
+          }
+        }
+      }
     },
     "Show group tab counts" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار عدد علامات التبويب في المجموعات"
+          }
+        }
+      }
     },
     "Show History" : {
       "localizations" : {
@@ -13612,7 +14789,14 @@
       }
     },
     "Show match reasons" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار أسباب التطابق"
+          }
+        }
+      }
     },
     "Show more tabs" : {
 
@@ -13669,7 +14853,14 @@
       }
     },
     "Show recent tabs while switching" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار علامات التبويب الأخيرة أثناء التبديل"
+          }
+        }
+      }
     },
     "Show Saved Files" : {
 
@@ -13694,13 +14885,27 @@
       }
     },
     "Show sidebar on hover in full screen" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار الشريط الجانبي عند تمرير المؤشر في وضع ملء الشاشة"
+          }
+        }
+      }
     },
     "Show Sidebar Temporarily" : {
 
     },
     "Show sidebar when switching Spaces with shortcuts" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار الشريط الجانبي عند تبديل المساحات بالاختصارات"
+          }
+        }
+      }
     },
     "Show Spaces" : {
 
@@ -13780,7 +14985,14 @@
 
     },
     "Sidebar" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الشريط الجانبي"
+          }
+        }
+      }
     },
     "Sidebar background" : {
 
@@ -13789,10 +15001,24 @@
 
     },
     "Sidebar hover area" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "منطقة تمرير المؤشر للشريط الجانبي"
+          }
+        }
+      }
     },
     "Sidebar hover delay" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مهلة تمرير المؤشر فوق الشريط الجانبي"
+          }
+        }
+      }
     },
     "Sidebar on left" : {
 
@@ -13801,10 +15027,24 @@
 
     },
     "Sidebar slide time" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مدة انزلاق الشريط الجانبي"
+          }
+        }
+      }
     },
     "Sidebar widgets" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدوات الشريط الجانبي"
+          }
+        }
+      }
     },
     "Sidebar Widgets" : {
 
@@ -13840,7 +15080,14 @@
 
     },
     "Simple" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بسيط"
+          }
+        }
+      }
     },
     "Site" : {
 
@@ -13868,7 +15115,14 @@
 
     },
     "Site only" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الموقع فقط"
+          }
+        }
+      }
     },
     "Site permissions" : {
 
@@ -13880,7 +15134,14 @@
 
     },
     "Sites before search" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المواقع قبل البحث"
+          }
+        }
+      }
     },
     "Sites with Blocking Off" : {
 
@@ -14025,7 +15286,14 @@
 
     },
     "Sorts open tabs into Groups by topic, on this device. Turning it on downloads a 30 MB word list." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يرتّب علامات التبويب المفتوحة في مجموعات حسب الموضوع على هذا الجهاز. عند تشغيله يتم تنزيل قائمة كلمات بحجم ٣٠ م.ب."
+          }
+        }
+      }
     },
     "Source" : {
 
@@ -14122,10 +15390,24 @@
       }
     },
     "Space icon size" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حجم أيقونة المساحة"
+          }
+        }
+      }
     },
     "Space icons" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أيقونات المساحات"
+          }
+        }
+      }
     },
     "Space Locked" : {
 
@@ -14165,7 +15447,14 @@
 
     },
     "Space to search providers" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث لدى موفر باستخدام مفتاح المسافة"
+          }
+        }
+      }
     },
     "Space Unavailable" : {
 
@@ -14446,7 +15735,14 @@
 
     },
     "Start Browsing" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بدء التصفح"
+          }
+        }
+      }
     },
     "Start Crest with your Spaces from iCloud, without setting it up" : {
 
@@ -14633,7 +15929,14 @@
 
     },
     "Strict" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صارم"
+          }
+        }
+      }
     },
     "Strict SafeSearch" : {
 
@@ -14693,7 +15996,14 @@
 
     },
     "Suggestions URL" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عنوان URL للاقتراحات"
+          }
+        }
+      }
     },
     "Sun" : {
       "extractionState" : "stale",
@@ -14718,7 +16028,14 @@
       }
     },
     "Sunset" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غروب"
+          }
+        }
+      }
     },
     "Sunset Red" : {
 
@@ -14786,13 +16103,27 @@
       }
     },
     "Switch to tabs opened from links" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الانتقال إلى علامات التبويب المفتوحة من الروابط"
+          }
+        }
+      }
     },
     "switch toggle turn enable disable" : {
 
     },
     "Switching" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التبديل"
+          }
+        }
+      }
     },
     "Sword" : {
       "extractionState" : "manual",
@@ -14900,7 +16231,14 @@
 
     },
     "System" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النظام"
+          }
+        }
+      }
     },
     "System passkeys" : {
       "localizations" : {
@@ -14961,16 +16299,37 @@
       }
     },
     "Tab size" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حجم علامة التبويب"
+          }
+        }
+      }
     },
     "Tab status" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حالة علامة التبويب"
+          }
+        }
+      }
     },
     "Tab Strip" : {
 
     },
     "Tab to search providers" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث لدى موفر باستخدام مفتاح Tab"
+          }
+        }
+      }
     },
     "Tabs" : {
       "localizations" : {
@@ -14989,7 +16348,14 @@
 
     },
     "Tabs and pins" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "علامات التبويب والعناصر المثبتة"
+          }
+        }
+      }
     },
     "Tabs below the line close automatically on your Space’s cleanup schedule. Clear archives all but the tab you’re on, and Clear All Tabs in the Space’s ••• menu archives every one. Pinned and saved tabs stay." : {
 
@@ -15065,7 +16431,14 @@
 
     },
     "Test Peek" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تجربة Peek"
+          }
+        }
+      }
     },
     "Text" : {
 
@@ -15252,7 +16625,14 @@
 
     },
     "The first matching route wins. Internal routing covers the palette and Chromium link clicks." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُستخدم أول مسار مطابق. يشمل التوجيه الداخلي لوحة الأوامر والروابط التي تنقر عليها في Chromium."
+          }
+        }
+      }
     },
     "The folder is empty." : {
 
@@ -16067,7 +17447,14 @@
 
     },
     "Tidy" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الترتيب"
+          }
+        }
+      }
     },
     "Tidy Open Tabs" : {
 
@@ -16079,13 +17466,34 @@
 
     },
     "Tint Folder Title" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تلوين عنوان المجلد"
+          }
+        }
+      }
     },
     "Tint Group Name" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تلوين اسم المجموعة"
+          }
+        }
+      }
     },
     "Tint selected pins" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تلوين العناصر المثبتة المحددة"
+          }
+        }
+      }
     },
     "Tint the Palette" : {
 
@@ -16167,13 +17575,27 @@
 
     },
     "Top" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأعلى"
+          }
+        }
+      }
     },
     "Top Bar" : {
 
     },
     "Top Hit" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أفضل تطابق"
+          }
+        }
+      }
     },
     "Top Level" : {
       "localizations" : {
@@ -16470,7 +17892,14 @@
       }
     },
     "Two lines" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سطران"
+          }
+        }
+      }
     },
     "Two pieces in the layout are the same piece." : {
 
@@ -16492,22 +17921,57 @@
       }
     },
     "Type @tabs, @saved, @history, @actions or @spaces, then a space or Tab, to show only that kind." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب ‎@tabs أو ‎@saved أو ‎@history أو ‎@actions أو ‎@spaces، ثم اضغط على مفتاح المسافة أو Tab لعرض نتائج من هذا النوع فقط."
+          }
+        }
+      }
     },
     "Type $yt and a space to search YouTube." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب ‎$yt ثم مسافة للبحث في YouTube."
+          }
+        }
+      }
     },
     "Type a provider’s name or shortcut and press Tab." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب اسم موفر البحث أو اختصاره واضغط على Tab."
+          }
+        }
+      }
     },
     "Type a space after a word to search it." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب مسافة بعد الكلمة للبحث عنها."
+          }
+        }
+      }
     },
     "Type yt or $yt and a space to search YouTube." : {
 
     },
     "Typing" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الكتابة"
+          }
+        }
+      }
     },
     "uBlock filters" : {
 
@@ -16769,13 +18233,27 @@
 
     },
     "Up to %lld" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حتى %lld"
+          }
+        }
+      }
     },
     "Up to %lld characters" : {
 
     },
     "Up to %lld per row" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حتى %lld في كل صف"
+          }
+        }
+      }
     },
     "Up to date" : {
 
@@ -16912,7 +18390,14 @@
 
     },
     "URL" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عنوان URL"
+          }
+        }
+      }
     },
     "Use %@" : {
       "localizations" : {
@@ -16925,7 +18410,14 @@
       }
     },
     "Use %@ where the search words go." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ضع %@ في موضع كلمات البحث."
+          }
+        }
+      }
     },
     "Use a function key, or a key with Command, Option, Control, or Shift." : {
 
@@ -16946,7 +18438,14 @@
 
     },
     "Use Built-In Shortcuts" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدام الاختصارات المضمّنة"
+          }
+        }
+      }
     },
     "Use Clear on the line in the practice sidebar." : {
 
@@ -17279,7 +18778,14 @@
       }
     },
     "Website colors for pins" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدام ألوان المواقع للعناصر المثبتة"
+          }
+        }
+      }
     },
     "Website data" : {
 
@@ -17291,7 +18797,14 @@
 
     },
     "Websites" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مواقع الويب"
+          }
+        }
+      }
     },
     "Wedges" : {
       "extractionState" : "manual"
@@ -17375,7 +18888,14 @@
 
     },
     "White" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أبيض"
+          }
+        }
+      }
     },
     "Wide Desktop" : {
 
@@ -17420,10 +18940,24 @@
 
     },
     "Window" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النافذة"
+          }
+        }
+      }
     },
     "Window border" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إطار النافذة"
+          }
+        }
+      }
     },
     "Window Buttons" : {
 

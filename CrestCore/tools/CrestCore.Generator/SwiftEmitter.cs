@@ -589,22 +589,20 @@ internal static class SwiftEmitter {
         code.Append("    /// SHA-256 of the engine contract alone, which an engine binding registers with.\n");
         code.Append("    static let engineFingerprint: [UInt8] = [\n        ");
         code.Append(string.Join(", ", schema.EngineFingerprint.Select(value => $"0x{value:x2}"))).Append("\n    ]\n");
-        foreach (var root in schema.Roots.Where(root => root.PlatformSends)) {
-            code.Append('\n').Append($"    static func decode{root}(from reader: inout WireReader) throws(WireError) -> any {root} {{\n");
+        void Decoder(string name, string result, IReadOnlyList<ContractMember> members) {
+            code.Append('\n').Append($"    static func decode{name}(from reader: inout WireReader) throws(WireError) -> any {result} {{\n");
             code.Append("        let tag = try reader.readTag()\n        switch tag {\n");
-            foreach (var member in schema.Members(root))
+            foreach (var member in members)
                 code.Append($"        case {member.Tag}: return try {member.Name}(from: &reader)\n");
-            code.Append($"        default: throw WireError.malformed(\"Unknown {root} tag \\(tag)\")\n        }}\n    }}\n");
+            code.Append($"        default: throw WireError.malformed(\"Unknown {name} tag \\(tag)\")\n        }}\n    }}\n");
         }
+        foreach (var root in schema.Roots.Where(root => root.PlatformSends))
+            Decoder(root.Name, root.Name, schema.Members(root));
+        if (schema.Roots.Contains(ContractRoot.Query) && schema.LookEditorQueries is { Count: > 0 } queries)
+            Decoder("LookEditorQuery", ContractRoot.Query.Name, queries);
         foreach (var root in schema.Roots.Where(root => root.ResolvesToText)) EmitTextDecoder(code, schema, root);
-        foreach (var narrowed in schema.Bases) {
-            string name = narrowed.Base!.Name;
-            code.Append('\n').Append($"    static func decode{name}(from reader: inout WireReader) throws(WireError) -> any {name} {{\n");
-            code.Append("        let tag = try reader.readTag()\n        switch tag {\n");
-            foreach (var member in schema.Members(narrowed))
-                code.Append($"        case {member.Tag}: return try {member.Name}(from: &reader)\n");
-            code.Append($"        default: throw WireError.malformed(\"{narrowed.Root} tag \\(tag) is not a {name}\")\n        }}\n    }}\n");
-        }
+        foreach (var narrowed in schema.Bases)
+            Decoder(narrowed.Base!.Name, narrowed.Base.Name, schema.Members(narrowed));
         code.Append("}\n");
 
         foreach (var root in schema.Roots.Where(root => !root.PlatformSends && !root.ResolvesToText)) {

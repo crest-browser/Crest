@@ -26,7 +26,9 @@ import type { WindowRole } from "./WindowRole";
 
 /** What a question to the core goes through: the core, and in Crest's Chromium the shell that hosts it. */
 export interface QueryConnection {
-    readonly core: Pick<CrestCore, "query"> & { readonly state?: Partial<Pick<CoreState, "subscribe">> };
+    readonly core: Pick<CrestCore, "query" | "prepareQuery"> & {
+        readonly state?: Partial<Pick<CoreState, "subscribe">>;
+    };
     readonly shell?: ShellTransport | null;
 }
 

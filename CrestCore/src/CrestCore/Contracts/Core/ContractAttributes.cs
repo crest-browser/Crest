@@ -163,6 +163,10 @@ public sealed class HasVisitorAttribute : Attribute;
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class ResolvedAttribute : Attribute;
 
+/// A standalone question the isolated setup editor may ask about its draft.
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class LookEditorQueryAttribute : Attribute;
+
 /// Declares the concrete `Change` types that can alter a query's answer when
 /// the query's own arguments stay the same. A query without this attribute is
 /// refreshed by every change.

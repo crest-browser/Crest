@@ -83,6 +83,11 @@ struct BrowserSettingsSidebar: View {
                     isSelected: picked == .destination(destination)
                 )
                 .accessibilityIdentifier("settings-\(destination.name)")
+                .onHover { over in
+                    if destination.usesDesktopForm, case .destination(let current) = picked, !current.usesDesktopForm {
+                        tabState.preparation.hover(over)
+                    }
+                }
             }
         }
     }

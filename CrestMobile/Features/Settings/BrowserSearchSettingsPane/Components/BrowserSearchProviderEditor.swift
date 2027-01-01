@@ -62,9 +62,7 @@ struct BrowserSearchProviderEditor: View {
                 "Shortcuts", text: $draft.shortcuts, prompt: Text(verbatim: builtIn.shortcuts.joined(separator: ", "))
             )
             .autocorrectionDisabled()
-            #if os(iOS)
-                .textInputAutocapitalization(.never)
-            #endif
+            .textInputAutocapitalization(.never)
             .accessibilityIdentifier("search-provider-shortcuts")
             Button("Use Built-In Shortcuts") {
                 draft.shortcuts = builtIn.shortcuts.joined(separator: ", ")
@@ -89,9 +87,7 @@ struct BrowserSearchProviderEditor: View {
                 .accessibilityIdentifier("search-provider-name")
             TextField("Shortcuts", text: $draft.shortcuts, prompt: Text(verbatim: "docs, d"))
                 .autocorrectionDisabled()
-                #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                #endif
+                .textInputAutocapitalization(.never)
                 .accessibilityIdentifier("search-provider-shortcuts")
             TextField("Search URL", text: $draft.template, prompt: Text(verbatim: "https://example.com/search?q=%s"))
                 .urlField()
@@ -181,12 +177,8 @@ extension View {
     /// A field that takes a web address: no autocorrection, and on iPhone and
     /// iPad the URL keyboard without capitals.
     fileprivate func urlField() -> some View {
-        #if os(iOS)
-            keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-        #else
-            autocorrectionDisabled()
-        #endif
+        keyboardType(.URL)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
     }
 }

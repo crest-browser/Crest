@@ -31,34 +31,30 @@ struct BrowserSettingsDestinationRouter: View {
     var featureFlagsSpace: SpaceModel? = nil
     /// Opens Feature Flags from Advanced, for a shell that lists it there.
     var openFeatureFlags: (() -> Void)? = nil
-    /// Opens a sample Peek over Settings, for a shell whose Settings is a tab
-    /// Peek can float over.
-    var testPeek: (() -> Void)? = nil
 
     @ViewBuilder
     var body: some View {
         switch destination {
         case .general:
             BrowserGeneralSettingsRoute(browser: browser, spaceAccess: spaceAccess)
-        case .tabs:
-            BrowserSettingsCoreDestination(destination: .tabs, browser: browser)
-        case .search:
-            BrowserSearchSettingsPane(browser: browser)
+        #if os(iOS)
+            case .tabs, .moreCustomization:
+                BrowserSettingsCoreDestination(destination: destination, browser: browser)
+            case .search:
+                BrowserSearchSettingsPane(browser: browser)
+            case .lookAndFeel:
+                BrowserLookAndFeelSettingsPane(
+                    browser: browser, space: browser.shownSpace.map(BrowserSpaceAppearance.init(space:)))
+            case .links:
+                BrowserSettingsCoreDestination(
+                    destination: destination, browser: browser,
+                    surfaces: BrowserSettingsSurfaceViews(spaceAccess: spaceAccess)
+                )
+        #endif
         case .engines:
             #if os(macOS)
                 BrowserEngineSettingsPane(core: browser.core)
             #endif
-        case .moreCustomization:
-            BrowserSettingsCoreDestination(destination: .moreCustomization, browser: browser)
-        case .lookAndFeel:
-            BrowserLookAndFeelSettingsPane(
-                browser: browser, space: browser.shownSpace.map(BrowserSpaceAppearance.init(space:)))
-        case .links:
-            BrowserLinkSettingsPane(
-                browser: browser,
-                spaceAccess: spaceAccess,
-                testPeek: testPeek
-            )
         case .shortcuts:
             #if os(macOS)
                 shortcuts.map { shortcuts in

@@ -87,8 +87,9 @@ export class PageConnection {
         return new WireReader(Uint8Array.from(atob(payload), (byte) => byte.charCodeAt(0)));
     }
 
-    protected encode(writer: WireWriter): string {
-        return btoa(writer.toBytes().reduce((text, byte) => text + String.fromCharCode(byte), ""));
+    protected encode(source: WireWriter | Uint8Array): string {
+        const bytes = source instanceof WireWriter ? source.toBytes() : source;
+        return btoa(bytes.reduce((text, byte) => text + String.fromCharCode(byte), ""));
     }
 
     // #endregion

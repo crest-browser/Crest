@@ -7,8 +7,6 @@ import {
     isQueryRefreshedBy,
     type Query,
     type Rejection,
-    WireWriter,
-    writeQuery,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
@@ -35,6 +33,7 @@ export class CoreAnswer<Q extends Query> {
     private readonly refreshScope: ChangeResponder<Q, boolean | null> | null;
     private readonly refreshCheck: AnswerRefreshCheck;
     private latest = $state.raw<AnswerOfQuery<Q> | null>(null);
+    private answeredBytes = $state.raw<Uint8Array | null>(null);
     private answered = $state.raw<Q | null>(null);
     private pending = $state(false);
     private refused = $state.raw<Rejection | null>(null);
@@ -95,7 +94,9 @@ export class CoreAnswer<Q extends Query> {
 
     /** The latest accepted answer if it answers this exact question. */
     public currentFor(question: Q): AnswerOfQuery<Q> | null {
-        return this.answered && this.sameBytes(this.encode(question), this.encode(this.answered)) ? this.latest : null;
+        return this.answeredBytes && this.sameBytes(this.session.core.prepareQuery(question).bytes, this.answeredBytes)
+            ? this.latest
+            : null;
     }
 
     /** The answer for this question only while its latest request has succeeded and no refresh is due. */
@@ -117,7 +118,8 @@ export class CoreAnswer<Q extends Query> {
         this.latest = prepared.answer;
         this.answered = prepared.question;
         this.askedQuestion = prepared.question;
-        this.askedBytes = prepared.isStale ? null : this.encode(prepared.question);
+        this.answeredBytes = this.session.core.prepareQuery(prepared.question).bytes;
+        this.askedBytes = prepared.isStale ? null : this.answeredBytes;
         this.askedRevision = this.revision;
         this.answerRevision = prepared.isStale ? null : this.revision;
     }
@@ -138,13 +140,14 @@ export class CoreAnswer<Q extends Query> {
     }
 
     private reconcile(question: Q | null, revision: number): void {
-        const encoded = question === null ? null : this.encode(question);
+        const request = question && this.session.core.prepareQuery(question);
+        const encoded = request?.bytes ?? null;
         if (revision === this.askedRevision && this.sameBytes(encoded, this.askedBytes)) return;
         this.askedQuestion = question;
         this.askedBytes = encoded;
         this.askedRevision = revision;
         this.refreshCheck.invalidate();
-        this.ask(question);
+        this.ask(question, request?.ask);
     }
 
     private onBatch(changes: readonly Change[]): void {
@@ -177,10 +180,11 @@ export class CoreAnswer<Q extends Query> {
         this.refreshCheck.verify(question, this.latest, this.refused, changes);
     }
 
-    private ask(question: Q | null): void {
+    private ask(question: Q | null, ask?: () => Promise<AnswerOfQuery<Q>>): void {
         const requestId = ++this.generation;
         this.answerRevision = null;
-        if (question === null) {
+        if (!question || !ask) {
+            this.answeredBytes = null;
             this.latest = null;
             this.answered = null;
             this.refused = null;
@@ -188,7 +192,7 @@ export class CoreAnswer<Q extends Query> {
             return;
         }
         this.pending = true;
-        void this.session.core.query(question).then(
+        void ask().then(
             (answer) => this.accept(requestId, question, answer),
             (error: unknown) => this.reject(requestId, error),
         );
@@ -198,6 +202,7 @@ export class CoreAnswer<Q extends Query> {
         if (requestId !== this.generation) return;
         this.latest = answer;
         this.answered = question;
+        this.answeredBytes = this.askedBytes;
         this.refused = null;
         this.pending = false;
         this.answerRevision = this.askedRevision;
@@ -211,12 +216,6 @@ export class CoreAnswer<Q extends Query> {
             return;
         }
         throw error;
-    }
-
-    private encode(question: Q): Uint8Array {
-        const writer = new WireWriter();
-        writeQuery(writer, question);
-        return writer.toBytes();
     }
 
     private sameBytes(left: Uint8Array | null, right: Uint8Array | null): boolean {

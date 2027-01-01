@@ -119,8 +119,7 @@ final class BrowserOnboardingFlowTests: XCTestCase {
                         sessionPath: nil
                     )
                 ]
-            ),
-            icon: NSImage(size: NSSize(width: 64, height: 64))
+            )
         )
     }
 
@@ -158,7 +157,7 @@ private final class RecordingSourceDiscovery: BrowserInstalledImportSourceDiscov
 
     func installedSources() -> [BrowserInstalledImportSource] {
         read.map {
-            BrowserInstalledImportSource(application: $0.application, applicationURL: $0.applicationURL, icon: $0.icon)
+            BrowserInstalledImportSource(application: $0.application, applicationURL: $0.applicationURL)
         }
     }
 

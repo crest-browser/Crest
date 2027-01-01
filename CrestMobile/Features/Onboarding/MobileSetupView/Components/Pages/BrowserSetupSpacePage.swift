@@ -10,9 +10,7 @@ import SwiftUI
 struct BrowserSetupSpacePage: View {
     // MARK: - Variables
 
-    /// Where the page's edits go, or nil when setup holds no such Space.
-    let editor: BrowserSetupSpaceEditor?
-    let spaceID: UUID
+    @Binding var customization: SpaceCustomization
     /// The page's name, or nil to name it after the Space.
     var title: LocalizedStringResource?
     /// The Space as its icon shows it, large above its name, for a page with
@@ -25,46 +23,42 @@ struct BrowserSetupSpacePage: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
-        if let editor {
-            Form {
-                Section {
-                    TextField("Name", text: editor.name)
-                        .accessibilityIdentifier("setup-space-name")
-                } header: {
-                    heading(editor)
-                }
-                .browserSetupRaisedRows()
-                Section {
-                    BrowserSpaceTemplatePicker(branding: editor.branding)
-                } header: {
-                    CrestSettingsSectionHeading(title: "Templates")
-                } footer: {
-                    Text("A template sets the icon and colors together.")
-                }
-                .browserSetupRaisedRows()
-                Section {
-                    BrowserSpaceColorWells(branding: editor.branding)
-                    BrowserSpacePalettePicker(branding: editor.branding)
-                } header: {
-                    CrestSettingsSectionHeading(title: "Colors")
-                }
-                .browserSetupRaisedRows()
-                Section {
-                    BrowserSpaceIconPicker(branding: editor.branding, symbol: editor.symbol)
-                } header: {
-                    CrestSettingsSectionHeading(title: "Icon")
-                }
-                .browserSetupRaisedRows()
+        Form {
+            Section {
+                TextField("Name", text: $customization.name)
+                    .accessibilityIdentifier("setup-space-name")
+            } header: {
+                heading
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-        } else {
-            ContentUnavailableView("No Space to Edit", systemImage: "square.grid.2x2")
+            .browserSetupRaisedRows()
+            Section {
+                BrowserSpaceTemplatePicker(branding: $customization.branding)
+            } header: {
+                CrestSettingsSectionHeading(title: "Templates")
+            } footer: {
+                Text("A template sets the icon and colors together.")
+            }
+            .browserSetupRaisedRows()
+            Section {
+                BrowserSpaceColorWells(branding: $customization.branding)
+                BrowserSpacePalettePicker(branding: $customization.branding)
+            } header: {
+                CrestSettingsSectionHeading(title: "Colors")
+            }
+            .browserSetupRaisedRows()
+            Section {
+                BrowserSpaceIconPicker(branding: $customization.branding, symbol: $customization.symbol)
+            } header: {
+                CrestSettingsSectionHeading(title: "Icon")
+            }
+            .browserSetupRaisedRows()
         }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 
     @ViewBuilder
-    private func heading(_ editor: BrowserSetupSpaceEditor) -> some View {
+    private var heading: some View {
         if let icon {
             VStack(alignment: .leading, spacing: CrestSpacing.medium) {
                 HStack(alignment: .center) {
@@ -76,22 +70,22 @@ struct BrowserSetupSpacePage: View {
                             .accessibilityIdentifier("setup-preview")
                     }
                 }
-                name(editor)
+                name
             }
         } else {
-            name(editor)
+            name
         }
     }
 
     /// The page's name over the Space's name field.
     @ViewBuilder
-    private func name(_ editor: BrowserSetupSpaceEditor) -> some View {
+    private var name: some View {
         if let title {
             BrowserSetupPageHeading(title)
         } else {
             BrowserSetupPageHeading(
-                verbatim: editor.name.wrappedValue.isEmpty
-                    ? String(localized: "Untitled Space") : editor.name.wrappedValue)
+                verbatim: customization.name.isEmpty
+                    ? String(localized: "Untitled Space") : customization.name)
         }
     }
 }

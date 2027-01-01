@@ -15,7 +15,6 @@ import {
     type SettingsCommit,
     SettingsDestination,
     type SettingsPageContentAnswer,
-    SettingsSection,
     SettingsSurface,
     WireWriter,
     writeSearchProviderPreview,
@@ -77,16 +76,7 @@ export class DesktopSettingsPage extends PageConnection implements SettingsPageM
                 this.tidy = { checked: reader.readBool(), enabled: reader.readBool(), text: reader.readString() };
             }
             const first = !this.content;
-            const content = readSettingsPageContentAnswer(reader);
-            this.content =
-                destination === SettingsDestination.lookAndFeel
-                    ? {
-                          ...content,
-                          sections: content.sections.filter(
-                              (section) => section.section !== SettingsSection.lookAndFeelPreview,
-                          ),
-                      }
-                    : content;
+            this.content = readSettingsPageContentAnswer(reader);
             if (first) requestAnimationFrame(() => this.scroll?.scrollTo(0, top));
         });
     }

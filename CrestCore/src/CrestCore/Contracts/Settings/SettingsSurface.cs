@@ -34,7 +34,7 @@ public sealed class SettingsSurface {
     /// The routes that send matching links from other apps to a Space, each
     /// edited in place, moved or removed, and the way to add one.
     public static readonly SettingsSurface LinkRoutes = new(name: "linkRoutes", permits: (context, edit) =>
-        LinksSettingsPage.CanShowRoutes(context) && (edit is MoveLinkRoute { Offset: 1 or -1 } or RemoveLinkRoute or EditLinkRoute { DestinationSpaceId: null }
+        context.CanShowRoutes && (edit is MoveLinkRoute { Offset: 1 or -1 } or RemoveLinkRoute or EditLinkRoute { DestinationSpaceId: null }
         || edit is EditLinkRoute { DestinationSpaceId: { } target } && context.Spaces.Any(space => space.Id == target)
         || edit is AddLinkRoute add && context.Spaces.Any(space => space.Id == add.DestinationSpaceId)));
 

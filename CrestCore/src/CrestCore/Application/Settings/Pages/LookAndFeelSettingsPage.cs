@@ -2,7 +2,7 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// Appearance settings, as the Mac's `BrowserLookAndFeelSettingsPane` shows
+/// Appearance settings, as the desktop form shows
 /// them: the preview where Settings has no live sidebar beside it, where the
 /// address bar sits and how the Space switcher shows Spaces, then the choices
 /// that change how Crest reads and behaves in each group, the app icon, the
@@ -77,7 +77,7 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
         new(SettingsSection.LookAndFeelPreview, [
             new SurfaceRowDescription(SettingsItem.LookAndFeelPreview, SettingsSurface.LookAndFeelPreview)
-        ]),
+        ], offered: context => !context.Platform.HostsAppearancePreview),
         // The layout editor holds where the address field and the sidebar
         // stand, and how the Space Switcher looks, where it has one. Settings
         // offers the starting layouts beside it where there is no menu bar.

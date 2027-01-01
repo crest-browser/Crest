@@ -1,16 +1,16 @@
 import { untrack } from "svelte";
 
-import { type BrandColor, ColorEditorLabel, ColorFillStatics } from "@crest/contracts";
+import { type BrandColor, ColorEditorLabel, TextFormat } from "@crest/contracts";
 import { motion as tokens, type Spring } from "@crest/design";
 
 import type { Timing } from "../animation/MotionTypes";
 import { Timed } from "../animation/Timed";
 import { ColorWheelPoint } from "../spaces/ColorWheelPoint";
 import { metrics } from "./color-popover";
-import { ColorEditorArrow } from "./ColorEditorArrow";
 import type { ColorFillDraft } from "./ColorFillDraft.svelte";
 import { ColorWheelHandleTravel, type WheelPosition } from "./ColorWheelHandleTravel";
 import { ColorWheelSurface } from "./ColorWheelSurface";
+import { ControlArrow } from "./controls/ControlArrow";
 
 // #region Types
 
@@ -26,14 +26,6 @@ type WheelPointer = PointerEvent & { currentTarget: HTMLDivElement };
 
 /** CrestColorWheel's pointer and keyboard gestures, surface size and handles for the popover's draft. */
 export class ColorWheelModel {
-    // #region Static Variables
-
-    private static readonly labels = Array.from({ length: ColorFillStatics.maximumColors }, (_, index) =>
-        ColorEditorLabel.colorNumber.text.replace("%lld", String(index + 1)),
-    );
-
-    // #endregion
-
     // #region Variables
 
     private readonly draft: ColorFillDraft;
@@ -122,7 +114,7 @@ export class ColorWheelModel {
 
     /** The numbered accessible name of a handle. */
     public label(index: number): string {
-        return ColorWheelModel.labels[index] ?? ColorEditorLabel.colorNumber.text.replace("%lld", String(index + 1));
+        return TextFormat.shared.format(ColorEditorLabel.colorNumber.text, [index + 1]);
     }
 
     /** The handle's hue as whole degrees for its accessible value. */
@@ -193,11 +185,11 @@ export class ColorWheelModel {
 
     /** Turns the focused handle by one hue step in the arrow's direction. */
     public key(index: number, event: KeyboardEvent): void {
-        const arrow = ColorEditorArrow.named(event.key);
+        const arrow = ControlArrow.pressedBy(event);
         if (!arrow) return;
         event.preventDefault();
         const point = ColorWheelPoint.of(this.draft.fill.colors[index]);
-        const by = arrow.direction * metrics.turnStep;
+        const by = arrow.colorStep * metrics.turnStep;
         this.choose(index);
         this.draft.move(new ColorWheelPoint(point.hue + by + 1, point.vibrancy, point.lightness).color, index, false);
     }

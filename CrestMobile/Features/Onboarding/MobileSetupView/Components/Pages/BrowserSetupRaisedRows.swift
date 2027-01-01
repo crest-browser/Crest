@@ -13,3 +13,11 @@ struct BrowserSetupRaisedRows: ViewModifier {
         content.listRowBackground(liesOnPaper ? BrowserSetupPaper.raisedFill : nil)
     }
 }
+
+extension View {
+    /// Raises a setup form's rows on setup's paper, where they lie on it,
+    /// and leaves them as the platform draws them elsewhere.
+    func browserSetupRaisedRows() -> some View {
+        modifier(BrowserSetupRaisedRows())
+    }
+}

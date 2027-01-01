@@ -3,12 +3,11 @@ import {
     type LookTilesAnswer,
     type Query,
     readLookTilesAnswer,
-    readQueryAnswer,
     readSpaceCustomization,
     SetupWalkStep,
     type SpaceCustomization,
     WireWriter,
-    writeQuery,
+    writeLookEditorQuery,
 } from "@crest/contracts";
 
 import type { DraftSession } from "../setup/SetupSpaceDraft.svelte";
@@ -47,12 +46,24 @@ export class SpacePageConnection extends PageConnection implements DraftSession 
     // #region Actions - Paint
 
     public async query<Q extends Query>(question: Q): Promise<AnswerOfQuery<Q>> {
+        return this.prepareQuery(question).ask();
+    }
+
+    public prepareQuery<Q extends Query>(
+        question: Q,
+    ): { readonly bytes: Uint8Array; ask(): Promise<AnswerOfQuery<Q>> } {
         const writer = new WireWriter();
-        writeQuery(writer, question);
-        const reader = this.reader(await this.post(this.messages.query, this.encode(writer)));
-        const answer = readQueryAnswer(question, reader);
-        reader.ensureEnd();
-        return answer;
+        const decode = writeLookEditorQuery(writer, question);
+        const bytes = writer.toBytes();
+        return {
+            bytes,
+            ask: async () => {
+                const reader = this.reader(await this.post(this.messages.query, this.encode(bytes)));
+                const answer = decode(reader);
+                reader.ensureEnd();
+                return answer;
+            },
+        };
     }
 
     // #endregion

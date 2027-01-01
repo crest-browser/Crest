@@ -32,7 +32,7 @@ extension BrowserPageSession {
 }
 
 /// Bundled UI has a private world and no browser profile, external navigation or site scripts.
-struct BrowserInternalPage: NSViewRepresentable {
+struct BrowserInternalPage: View {
     // MARK: - Types
 
     enum Message: String {
@@ -66,92 +66,143 @@ struct BrowserInternalPage: NSViewRepresentable {
         }
     }
 
-    struct Assets {
-        let script: URL
-        let style: URL
-    }
-
-    // MARK: - Static Variables
-
-    static let assets: Assets? = {
-        let bundle = Bundle(for: Coordinator.self)
-        guard bundle.preferredLocalizations.first?.hasPrefix("en") == true,
-            let script = bundle.url(forResource: "CrestPages", withExtension: "js", subdirectory: "CrestPages"),
-            let style = bundle.url(forResource: "CrestPages", withExtension: "css", subdirectory: "CrestPages")
-        else { return nil }
-        return Assets(script: script, style: style)
-    }()
-
     // MARK: - Variables
 
-    let assets: Assets
     let page: any BrowserPageSession
     var scroll: BrowserNativeScrollState?
-    @Binding var failed: Bool
+    var preparation: Preparation?
+    @State private var failed = false
 
     // MARK: - Actions - Hosting
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    func makeNSView(context: Context) -> WKWebView {
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
-        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
-        let controller = configuration.userContentController
-        for message in page.document.messages {
-            controller.addScriptMessageHandler(
-                context.coordinator, contentWorld: .defaultClient, name: message.rawValue)
+    var body: some View {
+        if failed {
+            ContentUnavailableView {
+                Label("This page couldn’t be opened", systemImage: "exclamationmark.triangle")
+            } actions: {
+                Button("Try Again") { failed = false }
+                    .buttonStyle(.crestSecondary)
+            }
+            .onChange(of: page.document) { failed = false }
+        } else {
+            Renderer(host: self)
         }
-        let view = WKWebView(frame: .zero, configuration: configuration)
-        view.navigationDelegate = context.coordinator
-        do {
-            let script = try String(contentsOf: assets.script, encoding: .utf8)
-            let css = try String(contentsOf: assets.style, encoding: .utf8)
-            controller.addUserScript(
-                WKUserScript(
-                    source: script + "\nCrestPages.mount()", injectionTime: .atDocumentEnd,
-                    forMainFrameOnly: true,
-                    in: .defaultClient))
-            view.loadHTMLString(
-                """
-                <!doctype html><html><head><meta charset="utf-8">
-                <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-                <style>\(css)</style></head><body></body></html>
-                """, baseURL: nil)
-        } catch {
-            Task { @MainActor in failed = true }
-        }
-        return view
     }
 
-    func updateNSView(_ view: WKWebView, context: Context) {
-        context.coordinator.show(self)
+    /// A sidebar hover can start one empty document. No session or message handler exists until selection.
+    @MainActor
+    final class Preparation {
+        private var pending: Shell?
+        private var delay: Task<Void, Never>?
+
+        func hover(_ over: Bool) {
+            guard pending == nil else { return }
+            delay?.cancel()
+            guard over else { return }
+            delay = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(65))
+                guard !Task.isCancelled else { return }
+                self?.pending = Shell()
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { self?.pending = nil }
+            }
+        }
+
+        fileprivate func take() -> Shell? {
+            delay?.cancel()
+            defer { pending = nil }
+            return pending
+        }
     }
 
-    static func dismantleNSView(_ view: WKWebView, coordinator: Coordinator) {
-        view.navigationDelegate = nil
-        view.configuration.userContentController.removeAllScriptMessageHandlers()
-        view.stopLoading()
-        coordinator.view = nil
+    private struct Renderer: NSViewRepresentable {
+        let host: BrowserInternalPage
+
+        func makeCoordinator() -> Shell { host.preparation?.take() ?? Shell() }
+
+        func makeNSView(context: Context) -> WKWebView {
+            let shell = context.coordinator
+            let controller = shell.view.configuration.userContentController
+            for message in host.page.document.messages {
+                controller.addScriptMessageHandler(
+                    shell.bridge, contentWorld: .defaultClient, name: message.rawValue)
+            }
+            return shell.view
+        }
+
+        func updateNSView(_ view: WKWebView, context: Context) {
+            context.coordinator.bridge.show(host)
+        }
+
+        static func dismantleNSView(_ view: WKWebView, coordinator: Shell) {
+            if let responder = view.window?.firstResponder as? NSView, responder.isDescendant(of: view) {
+                view.window?.makeFirstResponder(nil)
+            }
+            if let input = NSTextInputContext.current, input.client as AnyObject === view { input.deactivate() }
+            view.navigationDelegate = nil
+            view.configuration.userContentController.removeAllScriptMessageHandlers()
+            view.stopLoading()
+            coordinator.bridge.view = nil
+        }
+    }
+
+    @MainActor
+    fileprivate struct Shell {
+        let bridge = Coordinator()
+        let view: WKWebView
+
+        init() {
+            let configuration = WKWebViewConfiguration()
+            configuration.websiteDataStore = .nonPersistent()
+            configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+            let controller = configuration.userContentController
+            view = WKWebView(frame: .zero, configuration: configuration)
+            view.navigationDelegate = bridge
+            do {
+                let bundle = Bundle(for: Coordinator.self)
+                let language = bundle.preferredLocalizations.first ?? "en"
+                let script = try Self.asset("js", in: bundle)
+                let css = try Self.asset("css", in: bundle)
+                controller.addUserScript(
+                    WKUserScript(
+                        source: script + "\nCrestPages.mount()", injectionTime: .atDocumentEnd,
+                        forMainFrameOnly: true, in: .defaultClient))
+                view.loadHTMLString(
+                    """
+                    <!doctype html><html lang="\(language)"><head><meta charset="utf-8">
+                    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+                    <style>\(css)</style></head><body></body></html>
+                    """, baseURL: nil)
+            } catch {
+                bridge.fail()
+            }
+        }
+
+        private static func asset(_ type: String, in bundle: Bundle) throws -> String {
+            guard let url = bundle.url(forResource: "CrestPages", withExtension: type, subdirectory: "CrestPages")
+            else { throw CocoaError(.fileNoSuchFile) }
+            return try String(contentsOf: url, encoding: .utf8)
+        }
+
     }
 
     @MainActor
     final class Coordinator: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
         // MARK: - Variables
 
-        private var host: BrowserInternalPage
-        private var generation = 1
+        private var host: BrowserInternalPage?
+        private var failed = false
+        private var generation = 0
         private var subscription = NSObject()
         fileprivate weak var view: WKWebView?
         private var last: Data?
 
-        // MARK: - Initializers
-
-        init(_ host: BrowserInternalPage) {
-            self.host = host
-        }
-
         // MARK: - Actions - Loading
+
+        fileprivate func fail() {
+            failed = true
+            host?.failed = true
+        }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy
         {
@@ -161,6 +212,7 @@ struct BrowserInternalPage: NSViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            webView.configuration.userContentController.removeAllUserScripts()
             view = webView
             subscribe()
         }
@@ -168,18 +220,22 @@ struct BrowserInternalPage: NSViewRepresentable {
         func webView(
             _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error
         ) {
-            host.failed = true
+            fail()
         }
 
-        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { host.failed = true }
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { fail() }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            host.failed = true
+            fail()
         }
 
         /// Reuse the renderer, retiring the previous subscription and any messages still in flight.
         func show(_ next: BrowserInternalPage) {
-            guard host.page.document != next.page.document else { return }
+            guard host?.page.document != next.page.document else { return }
+            if failed {
+                Task { @MainActor in next.failed = true }
+                return
+            }
             host = next
             last = nil
             generation += 1
@@ -188,6 +244,7 @@ struct BrowserInternalPage: NSViewRepresentable {
         }
 
         private func subscribe() {
+            guard let host else { return }
             host.page.follow(owner: subscription) { [weak self, weak subscription] in
                 if subscription != nil { self?.refresh() }
             }
@@ -195,7 +252,7 @@ struct BrowserInternalPage: NSViewRepresentable {
         }
 
         private func refresh() {
-            guard let view else { return }
+            guard let view, let host else { return }
             do {
                 let data = try host.page.snapshot()
                 guard last != data else { return }
@@ -209,7 +266,7 @@ struct BrowserInternalPage: NSViewRepresentable {
                     ],
                     in: nil, in: .defaultClient
                 ) { [weak self, weak subscription] result in
-                    if subscription != nil, case .failure = result { self?.host.failed = true }
+                    if subscription != nil, case .failure = result { self?.host?.failed = true }
                 }
             } catch {
                 host.failed = true
@@ -222,7 +279,7 @@ struct BrowserInternalPage: NSViewRepresentable {
             _ controller: WKUserContentController, didReceive message: WKScriptMessage,
             replyHandler: @escaping @MainActor (Any?, String?) -> Void
         ) {
-            guard let view, message.webView === view, message.frameInfo.isMainFrame,
+            guard let view, let host, message.webView === view, message.frameInfo.isMainFrame,
                 let body = message.body as? [Any], body.count == 2, body[0] as? Int == generation,
                 let action = Message(rawValue: message.name)
             else {

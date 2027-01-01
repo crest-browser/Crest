@@ -106,10 +106,8 @@ struct BrowserLinkRouteCard: View {
                 .textFieldStyle(.plain)
                 .focused($isPatternFocused)
                 .autocorrectionDisabled()
-                #if !os(macOS)
-                    .textInputAutocapitalization(.never)
-                    .keyboardType(.URL)
-                #endif
+                .textInputAutocapitalization(.never)
+                .keyboardType(.URL)
             }
             .crestFieldSurface(isFocused: isPatternFocused)
         }

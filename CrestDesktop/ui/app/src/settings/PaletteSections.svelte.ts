@@ -1,11 +1,15 @@
 import {
+    Catalog,
     type Intent,
     LimitPaletteSource,
+    MenuLabel,
     MovePaletteSection,
     type PalettePreferences,
     PalettePreferencesStatics,
     type PaletteSourceChoice,
     SetPaletteSourceOffered,
+    TextFormat,
+    TextJoinStyle,
 } from "@crest/contracts";
 
 import { LiftDistance } from "../core/LiftDistance";
@@ -43,8 +47,8 @@ export class PaletteSections implements PointerDragSource {
     public readonly limits: readonly number[] = PalettePreferencesStatics.offeredLimits;
 
     /** What assistive technologies call the arrows that move a section up and down. */
-    public readonly moveUpTitle = "Move Up";
-    public readonly moveDownTitle = "Move Down";
+    public readonly moveUpTitle = MenuLabel.moveUp.text;
+    public readonly moveDownTitle = MenuLabel.moveDown.text;
 
     /** The kinds the person places among the sections, in their order. */
     public get choices(): readonly PaletteSourceChoice[] {
@@ -80,12 +84,12 @@ export class PaletteSections implements PointerDragSource {
 
     /** What the menu calls `limit` rows. */
     public limitTitle(limit: number): string {
-        return `Up to ${limit}`;
+        return Catalog.text("Up to %lld", limit);
     }
 
     /** What assistive technologies call `choice`'s menu of limits. */
     public limitLabel(choice: PaletteSourceChoice): string {
-        return `${choice.source.title} limit`;
+        return TextFormat.shared.join(TextJoinStyle.comma, [choice.source.title, Catalog.text("Results shown")]);
     }
 
     /** Whether `choice` can move `by` places, staying among the sections. */

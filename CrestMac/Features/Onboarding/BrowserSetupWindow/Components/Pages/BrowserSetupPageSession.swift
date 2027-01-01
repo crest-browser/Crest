@@ -83,11 +83,7 @@ final class BrowserSetupPageSession: BrowserPageSession {
         writer.writeBool(flow.isImportSelectionLocked)
         writer.writeBool(flow.hasScanned)
         writer.writeBool(flow.isReading)
-        switch flow.failure?.message {
-        case .verbatim(let text): writer.writeString(text)
-        case .localized(let text): writer.writeString(String(localized: text))
-        case nil: writer.writeString("")
-        }
+        writer.writeString(flow.failure?.message ?? "")
         writer.writeBool(flow.failure != nil && flow.chosenSource != nil)
         let sources = flow.offeredSources
         offered = sources.map(\.id)
@@ -120,10 +116,8 @@ final class BrowserSetupPageSession: BrowserPageSession {
             guard let edit = try decode(data) as? CustomizeSetupSpace, edit.spaceID == id else { throw unavailable }
             return send(edit)
         case (.space, .query):
-            let query = try CoreCodec.decodeQuery(from: &reader)
+            let query = try CoreCodec.decodeLookEditorQuery(from: &reader)
             try reader.finish()
-            guard query is LookChoices || query is LookPaint || query is EditedLook || query is EditedFillDraft
-            else { throw unavailable }
             return Data(try core.encodedAnswer(query))
         case (.spaces, .add):
             let parent = data.isEmpty ? nil : try reader.readUUID()

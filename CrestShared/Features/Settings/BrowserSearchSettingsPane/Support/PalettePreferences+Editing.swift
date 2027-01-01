@@ -46,13 +46,6 @@ extension PalettePreferences {
                 index: from < destination ? destination - 1 : destination))
     }
 
-    /// These preferences with the section `source` moved to where `target`
-    /// stands among the sections, as a drag over `target` moves it.
-    func moving(_ source: PaletteSource, to target: PaletteSource) -> PalettePreferences {
-        guard let to = sections.firstIndex(where: { $0.source == target }) else { return self }
-        return edited(PaletteSectionMove(preferences: self, source: source, index: to))
-    }
-
     /// The preferences the core answers for `edit`, or these unchanged when it
     /// cannot answer.
     private func edited<Edit: Query>(_ edit: Edit) -> PalettePreferences where Edit.Answer == PalettePreferences {

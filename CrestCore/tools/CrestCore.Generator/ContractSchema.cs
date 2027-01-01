@@ -1618,6 +1618,10 @@ internal sealed class ContractSchema {
     /// The root's concrete types in tag order.
     public IReadOnlyList<ContractMember> Members(ContractRoot root) => roots[root];
 
+    /// The isolated editor and its host share one allowlist and the ordinary query tags.
+    public IReadOnlyList<ContractMember> LookEditorQueries =>
+        [.. Members(ContractRoot.Query).Where(query => query.Record.Type.IsDefined(typeof(LookEditorQueryAttribute)))];
+
     /// The concrete types a union field holds, in tag order: every member of
     /// its root, or those that derive from its base.
     public IReadOnlyList<ContractMember> Members(RootField union) =>

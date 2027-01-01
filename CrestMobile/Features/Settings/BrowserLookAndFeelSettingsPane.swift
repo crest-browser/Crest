@@ -19,28 +19,9 @@ struct BrowserLookAndFeelSettingsPane: View {
             form(showsInlinePreviews: false)
                 .frame(maxWidth: .infinity)
         } else {
-            columns
-        }
-    }
-
-    /// The pinned preview beside the form where the pane has room for both,
-    /// or previews in each group where it does not.
-    private var columns: some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            HStack(alignment: .top, spacing: 0) {
-                if let columns = BrowserLookAndFeelColumns(width: width) {
-                    BrowserLookAndFeelPreview(space: space, focus: .window, fillsHeight: true)
-                        .frame(width: columns.preview)
-                        .padding(.leading, BrowserLookAndFeelColumns.previewLeadingPadding)
-                        .padding(.vertical, CrestSpacing.extraLarge)
-                    form(showsInlinePreviews: false)
-                        .frame(width: columns.form)
-                } else {
-                    form(showsInlinePreviews: true)
-                }
+            BrowserLookAndFeelPreviewLayout(space: space) { inline in
+                form(showsInlinePreviews: inline)
             }
-            .frame(width: width, alignment: .leading)
         }
     }
 

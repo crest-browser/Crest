@@ -14,6 +14,7 @@ final class BrowserSettingsTabState {
     /// The Space a person is dragging in Settings, from a group's crest row,
     /// which the crests it passes over may take.
     var draggedSpaceID: UUID?
+    let preparation = BrowserInternalPage.Preparation()
     let sidebarScroll = BrowserNativeScrollState()
     private(set) var consumedRouteRevision = 0
     var requestedSection: BrowserSettingsDestinationRequest.Section?

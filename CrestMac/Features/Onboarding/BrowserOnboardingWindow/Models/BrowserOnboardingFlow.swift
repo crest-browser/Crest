@@ -340,20 +340,6 @@ final class BrowserOnboardingFlow {
         review?.spaces.first { $0.source.id == id && $0.included && $0.destinationID == nil }
     }
 
-    func setPasswordsIncluded(_ included: Bool) {
-        send(IncludeAllImportPasswords(included: included))
-    }
-
-    func setExtensionsIncluded(_ included: Bool) {
-        send(IncludeAllImportExtensions(included: included))
-    }
-
-    /// Gives the reviewed Space `sourceSpaceID` `customization`, which the
-    /// core keeps with its branding rules applied.
-    func customize(_ sourceSpaceID: UUID, as customization: SpaceCustomization) {
-        send(CustomizeImportSpace(sourceSpaceID: sourceSpaceID, customization: customization))
-    }
-
     /// The session the review would leave, or the rule that refused it. The
     /// core answers once each time the review's choices change, and a review
     /// that brings no Space has nothing to preview.

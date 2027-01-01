@@ -36,6 +36,10 @@ internal sealed class SettingsPageContext {
     /// This device's link preferences.
     internal LinkPreferences Links { get; }
 
+    private bool? canShowRoutes;
+    internal bool CanShowRoutes => canShowRoutes ??= !Links.Routes.Any(route =>
+        Session.Space(route.DestinationSpaceId) is { } space && Workspace.IsLocked(space));
+
     /// How Crest looks on this device.
     internal DeviceAppearance Appearance { get; }
 

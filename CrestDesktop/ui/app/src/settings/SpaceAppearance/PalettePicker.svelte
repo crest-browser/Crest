@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { DrawnFill } from "@crest/contracts";
+    import { type DrawnFill, SetupLabel } from "@crest/contracts";
 
     import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import FillDefinition from "../../spaces/FillDefinition.svelte";
@@ -30,7 +30,12 @@
     </span>
 {/snippet}
 
-<div class={`space-palettes ${className}`} role="group" aria-label="Palettes" data-testid="space-palettes">
+<div
+    class={`space-palettes ${className}`}
+    role="group"
+    aria-label={SetupLabel.spaceColors.text}
+    data-testid="space-palettes"
+>
     {#each editor.tiles.palettes as tile (tile.palette.name)}
         {@const worn = editor.choices?.wornPalette === tile.palette}
         <button

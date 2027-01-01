@@ -23,16 +23,6 @@ extension BrowserOnboardingFlow {
         review?.spaces.first(where: \.included).map { $0.destinationID ?? $0.source.id }
     }
 
-    /// The browser setup would leave: the import of the chosen browser when
-    /// there is one, with the manual setup's names and looks on the Spaces it
-    /// holds, or else the manual setup applied.
-    var setupPreview: BrowserSessionPreview? {
-        if hasIncomingSpaces, case .success(let preview) = reviewPreview() {
-            return preview.wearing(manualSetup.draft)
-        }
-        return draftPreview.preview(of: manualSetup, in: browser)
-    }
-
     /// The session setup would leave, as a window of Crest opens over it,
     /// with the images its tabs wear: the chosen browser's import with the
     /// manual setup's names and looks, or else the manual setup applied.

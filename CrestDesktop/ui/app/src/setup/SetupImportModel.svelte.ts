@@ -249,6 +249,11 @@ export class SetupImportModel implements ImportRows {
         return this.counts(SetupLabel.importReady, this.spaces.length, this.review.includedTabCount);
     }
 
+    /** An import option and its count, or a skipped item and the reason. */
+    public static summary(title: string, detail: string | number): string {
+        return TextFormat.shared.format(SetupLabel.importReady.text, [title, detail]);
+    }
+
     public static detail(row: SetupImportRow): string {
         const format = TextFormat.shared;
         const tabs = format.plural(

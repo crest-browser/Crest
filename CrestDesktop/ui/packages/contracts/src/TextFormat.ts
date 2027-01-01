@@ -8,8 +8,9 @@ import type {
 
 // #region Types
 
-/** English plural templates extracted from the string catalog, keyed by CLDR plural category. */
+/** Plural templates extracted from the string catalog, keyed by CLDR plural category. */
 export interface PluralForms {
+    readonly locale?: string;
     readonly zero?: string;
     readonly one?: string;
     readonly two?: string;
@@ -61,7 +62,7 @@ export class TextFormat {
     // #region Variables
 
     private readonly locale: string | undefined;
-    private pluralRules?: Intl.PluralRules;
+    private readonly pluralRules = new Map<string, Intl.PluralRules>();
     private readonly integerFormatter: Intl.NumberFormat;
     private listFormatter?: Intl.ListFormat;
     /** Only the localized clock labels, shared by all days. */
@@ -75,7 +76,7 @@ export class TextFormat {
 
     // #region Constructors
 
-    /** Creates a formatter for `locale` (or the host locale when omitted), using English plural rules for catalog forms. */
+    /** Creates a formatter for `locale` (or the host locale when omitted). */
     public constructor(locale?: string) {
         this.locale = locale;
         this.integerFormatter = new Intl.NumberFormat(this.locale, { maximumFractionDigits: 0 });
@@ -111,9 +112,14 @@ export class TextFormat {
         );
     }
 
-    /** Selects the English plural template in `forms` for `count` and formats it with `args`. */
+    /** Selects the plural template in `forms` for `count` and formats it with `args`. */
     public plural(forms: PluralForms, count: number, args: readonly (string | number)[]): string {
-        const rules = (this.pluralRules ??= new Intl.PluralRules("en"));
+        const locale = forms.locale ?? "en";
+        let rules = this.pluralRules.get(locale);
+        if (!rules) {
+            rules = new Intl.PluralRules(locale);
+            this.pluralRules.set(locale, rules);
+        }
         const category = rules.select(count);
         const template = forms[category] ?? forms.other;
         return this.format(template, args);

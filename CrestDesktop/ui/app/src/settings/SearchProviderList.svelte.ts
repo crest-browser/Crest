@@ -13,6 +13,7 @@ import {
     SetSearchOption,
     SetSearchProviderEnabled,
     SettingsLabel,
+    TextFormat,
 } from "@crest/contracts";
 
 import type { Choice } from "./controls";
@@ -68,10 +69,9 @@ export class SearchProviderList {
     public readonly kindChoices = SearchProviderList.kinds;
 
     /** How the search address takes the words searched for, under the editor's fields. */
-    public readonly placeholderHint = SettingsLabel.searchWordsPlaceholder.text.replace(
-        "%@",
-        () => SearchProviderList.placeholder,
-    );
+    public readonly placeholderHint = TextFormat.shared.format(SettingsLabel.searchWordsPlaceholder.text, [
+        SearchProviderList.placeholder,
+    ]);
 
     /** Every provider as the device searches with it, the built-ins first. */
     private get providers(): readonly SearchProvider[] {
@@ -147,12 +147,13 @@ export class SearchProviderList {
         return [...automatic, ...choices, ...places];
     }
 
-    /** A place as this device names it: its region for a country or store, else its language and region. */
+    /** A place in the interface language: its region for a country or store, else its language and region. */
     private placeTitle(option: SearchProviderOption, locale: string): string {
+        const language = document.documentElement.lang || undefined;
         const region = new Intl.Locale(locale).region;
         if (option.namesRegions && region)
-            return new Intl.DisplayNames(undefined, { type: "region" }).of(region) ?? locale;
-        return new Intl.DisplayNames(undefined, { type: "language" }).of(locale) ?? locale;
+            return new Intl.DisplayNames(language, { type: "region" }).of(region) ?? locale;
+        return new Intl.DisplayNames(language, { type: "language" }).of(locale) ?? locale;
     }
 
     // #endregion

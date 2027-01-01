@@ -43,14 +43,14 @@
                 <div class="settings-card">
                     {#if list.passwordCount}
                         <Toggle
-                            title={`${SetupLabel.importPasswords.text} · ${list.passwordCount}`}
+                            title={SetupImportModel.summary(SetupLabel.importPasswords.text, list.passwordCount)}
                             checked={list.includesPasswords}
                             onChange={(included) => void model.send(IncludeAllImportPasswords({ included }))}
                         />
                     {/if}
                     {#if list.extensionCount}
                         <Toggle
-                            title={`${SetupLabel.importExtensions.text} · ${list.extensionCount}`}
+                            title={SetupImportModel.summary(SetupLabel.importExtensions.text, list.extensionCount)}
                             checked={list.includesExtensions}
                             onChange={(included) => void model.send(IncludeAllImportExtensions({ included }))}
                         />
@@ -70,7 +70,7 @@
                 </ul>
             {/if}
             {#each details.review.leftOut as item (item)}
-                <p class="settings-footer">{item.name} · {details.reason(item)}</p>
+                <p class="settings-footer">{SetupImportModel.summary(item.name, details.reason(item))}</p>
             {/each}
             {#if details.failure}<p class="setup-error" role="alert">{details.failure}</p>{/if}
         {/if}
