@@ -12,8 +12,8 @@ and converts lists into WebKit content rules.
 
 The core gives Chromium a slot immediately. Its request workers wait for the
 first local filter before deciding eligible requests, including redirects.
-Page resources and host attachment never wait. A failed first build releases
-the workers with an empty slot. Later builds leave the installed filter in
+Page resources and host attachment never wait. A failed first build, or one
+that takes longer than two seconds, releases the workers with an empty slot. Later builds leave the installed filter in
 use until the replacement is ready. Standalone slots created through the
 public C API start empty and ready.
 

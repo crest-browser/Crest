@@ -1,9 +1,11 @@
 namespace CrestCore.Application;
 
 /// The filter Chromium's engines check each request against, and that answers
-/// what a document hides on every engine.
+/// what a document hides on every engine. Requests wait for the first filter
+/// for at most `longestWait`, so a slow device or a build that hangs never
+/// keeps pages from loading.
 internal sealed class EngineFilterOutput(Lock gate, FilterCopies copies, FilterFolder folder, FilterWorkers workers,
-    IReadOnlySet<string> conditions) : CompiledFilterOutput(gate, copies, folder, workers, conditions) {
+    IReadOnlySet<string> conditions, TimeSpan longestWait) : CompiledFilterOutput(gate, copies, folder, workers, conditions) {
     #region Variables
 
     /// The slot an engine that checks each request itself checks against,
@@ -21,17 +23,19 @@ internal sealed class EngineFilterOutput(Lock gate, FilterCopies copies, FilterF
             if (slot is null) {
                 slot = new ContentFilterSlot(waitsForFirstInstall: true);
                 if (InForce is not null) slot.Install(InForce);
-                else Workers.Add(ReleaseOnFailure(slot));
+                else Workers.Add(ReleaseWithoutFilter(slot));
             }
             return slot.Address;
         }
     }
 
-    /// A successful build installs under the lock. On failure or shutdown,
-    /// release waiting checks with the ordinary empty-slot behavior.
-    private async Task ReleaseOnFailure(ContentFilterSlot waiting) {
-        if (await FirstAsync().ConfigureAwait(false) is null)
-            lock (Gate) waiting.Install(InForce);
+    /// A successful build installs under the lock. On failure or shutdown, or
+    /// once requests waited long enough, release them with the ordinary
+    /// empty-slot behavior. A late filter still goes in once it is made.
+    private async Task ReleaseWithoutFilter(ContentFilterSlot waiting) {
+        await Task.WhenAny(FirstAsync(), Task.Delay(longestWait)).ConfigureAwait(false);
+        lock (Gate)
+            if (InForce is null) waiting.Install(null);
     }
 
     #endregion

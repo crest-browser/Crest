@@ -184,7 +184,7 @@
     {
       "id": "webkit-protect-first-page",
       "category": "fixed",
-      "message": "Pages opened at launch wait for content blocking to be ready, avoiding an unprotected first load and a second reload.",
+      "message": "Pages opened at launch wait up to two seconds for content blocking, which usually avoids an unprotected first load and a second reload.",
       "platforms": ["mac", "ios"]
     },
     {

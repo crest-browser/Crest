@@ -197,6 +197,25 @@ final class BrowserContentBlockingTests: XCTestCase {
         XCTAssertEqual(rules.ruleLists(for: .balanced), [inForce])
     }
 
+    func testAPageWaitsForTheFirstRulesOnlyAMoment() async throws {
+        let store = try isolatedRuleListStore()
+        defer { store.remove() }
+        let list = try await BrowserContentRuleListCompiler.compile(
+            identifier: "com.pauldavis.crest.tests.late.\(UUID().uuidString)",
+            source: blockingRuleSource(matching: "tracker\\.js$"),
+            store: store.store
+        )
+        let provider = StubContentRuleListProvider(generations: [[list]], delay: .milliseconds(500))
+        let rules = WebKitContentRules(provider: provider)
+
+        await rules.prepare(within: .milliseconds(20))
+        XCTAssertTrue(rules.isAwaitingFirstLists)
+
+        // The compile the page stopped waiting for still ends.
+        await rules.prepare()
+        XCTAssertEqual(rules.ruleLists(for: .balanced), [list])
+    }
+
     private func isolatedRuleListStore() throws -> IsolatedRuleListStore {
         try IsolatedRuleListStore()
     }
@@ -361,15 +380,18 @@ private struct TrackerDocuments {
 @MainActor
 private final class StubContentRuleListProvider: BrowserContentRuleListProviding {
     private let generations: [[WKContentRuleList]?]
+    private let delay: Duration
     private var requestCount = 0
 
-    init(generations: [[WKContentRuleList]?]) {
+    init(generations: [[WKContentRuleList]?], delay: Duration = .zero) {
         precondition(!generations.isEmpty)
         self.generations = generations
+        self.delay = delay
     }
 
     func balancedRuleLists() async throws -> [WKContentRuleList] {
         defer { requestCount += 1 }
+        if delay > .zero { try await Task.sleep(for: delay) }
         guard let generation = generations[min(requestCount, generations.count - 1)] else {
             throw BrowserContentBlockingError.compilationFailed
         }

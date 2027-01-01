@@ -39,6 +39,21 @@ final class WebKitContentRules {
         await compiling?.value
     }
 
+    /// Waits for `prepare()` for at most `limit`. The compile goes on after it.
+    func prepare(within limit: Duration) async {
+        let (ends, ended) = AsyncStream.makeStream(of: Void.self)
+        Task {
+            await prepare()
+            ended.finish()
+        }
+        let timer = Task {
+            try? await Task.sleep(for: limit)
+            ended.finish()
+        }
+        for await _ in ends {}
+        timer.cancel()
+    }
+
     /// Compiles the core's lists, and again when they changed meanwhile.
     private func compile() async {
         while isOutdated {

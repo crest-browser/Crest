@@ -28,6 +28,9 @@ internal sealed class FilterLibrary {
     /// uBlock Origin's own syntax, which the engine reads.
     private static readonly string[] WebKitConditions = ["env_safari", "ext_ublock"];
 
+    /// The longest Chromium's requests wait for the first filter.
+    private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(2);
+
     #endregion
 
     #region Variables
@@ -58,10 +61,11 @@ internal sealed class FilterLibrary {
     /// memory without one. `languages` decide the regional lists that are on
     /// by default; `preferences` answers the person's own choices, the lists
     /// they added and their own filters. Tests may name resources of their own
-    /// with their digest, `resourcesDigest`.
+    /// with their digest, `resourcesDigest`, and the longest requests wait for
+    /// the first filter, `longestWait`.
     public FilterLibrary(string? storageDirectory, DevicePlatform platform, IReadOnlyList<string>? languages,
         Func<FilterPreferences> preferences, Action<Change> announce, IClock clock, string? resourcesUrl = null,
-        string? resourcesDigest = null) {
+        string? resourcesDigest = null, TimeSpan? longestWait = null) {
         ArgumentNullException.ThrowIfNull(platform);
         ArgumentNullException.ThrowIfNull(preferences);
         ArgumentNullException.ThrowIfNull(announce);
@@ -72,7 +76,7 @@ internal sealed class FilterLibrary {
         copies = new(gate, folder, languages, preferences, clock, resourcesUrl, resourcesDigest);
         workers = new(gate);
         contentRules = new(gate, copies, folder, workers, new HashSet<string>([.. WebKitConditions, .. platform.FilterConditions]), announce);
-        engineFilter = new(gate, copies, folder, workers, engineConditions);
+        engineFilter = new(gate, copies, folder, workers, engineConditions, longestWait ?? LongestWait);
         protectedScriptlets = new(gate, copies, folder, workers, engineConditions);
     }
 

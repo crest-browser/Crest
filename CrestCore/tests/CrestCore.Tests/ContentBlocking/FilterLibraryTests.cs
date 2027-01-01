@@ -25,14 +25,22 @@ public sealed partial class FilterLibraryTests {
         public ContentBlockingLevel Level = ContentBlockingLevel.Balanced;
         public readonly BlockingCollection<ContentRuleListSet> Announced = new();
         public readonly ManualResetEventSlim Unblocked = new();
+        /// While reset, holds every worker before what it made goes in force.
+        public readonly ManualResetEventSlim Workers = new(true);
+        private readonly int caller = Environment.CurrentManagedThreadId;
         public readonly FilterLibrary Filters;
 
         public Library(IReadOnlyList<string>? languages = null, DevicePlatform? platform = null, string? resourcesDigest = null,
-            string? storageDirectory = null) {
-            Filters = new(storageDirectory, platform ?? DevicePlatform.Desktop, languages ?? ["en-US"], () => new FilterPreferences(Level, Choices, CustomLists, CustomFilters, CleansCopiedLinks: false), change => {
+            string? storageDirectory = null, TimeSpan? longestWait = null) {
+            Filters = new(storageDirectory, platform ?? DevicePlatform.Desktop, languages ?? ["en-US"], Chosen, change => {
                 if (change is ContentRuleListsChanged changed) Announced.Add(changed.Lists);
                 if (change is ElementsUnblocked) Unblocked.Set();
-            }, Clock, resourcesDigest: resourcesDigest);
+            }, Clock, resourcesDigest: resourcesDigest, longestWait: longestWait);
+        }
+
+        private FilterPreferences Chosen() {
+            if (Environment.CurrentManagedThreadId != caller) Workers.Wait();
+            return new(Level, Choices, CustomLists, CustomFilters, CleansCopiedLinks: false);
         }
 
         /// The rules announced next, which a worker converts.
@@ -329,12 +337,29 @@ public sealed partial class FilterLibraryTests {
 
     [Fact]
     public void TheFirstEngineRequestUsesLocalRulesWithoutWaitingForAnyDownloads() {
-        var library = new Library { CustomFilters = "||local-ads.example^" };
+        var library = new Library(longestWait: TimeSpan.FromMinutes(1)) { CustomFilters = "||local-ads.example^" };
         try {
             nint slot = library.Filters.SlotAddress();
             Assert.True(SlotBlocks(slot, "https://local-ads.example/tag.js", "https://news.example/"));
             Assert.False(SlotBlocks(slot, "https://news.example/site.js", "https://news.example/"));
         } finally {
+            library.Filters.Stop();
+        }
+    }
+
+    [Fact]
+    public void RequestsStopWaitingForAFirstFilterThatTakesTooLong() {
+        var library = new Library(longestWait: TimeSpan.FromMilliseconds(50)) { CustomFilters = "||local-ads.example^" };
+        library.Workers.Reset();
+        try {
+            nint slot = library.Filters.SlotAddress();
+            Assert.False(SlotBlocks(slot, "https://local-ads.example/tag.js", "https://news.example/"));
+
+            library.Workers.Set();
+            Until(() => SlotBlocks(slot, "https://local-ads.example/tag.js", "https://news.example/"),
+                "The late filter never went in force.");
+        } finally {
+            library.Workers.Set();
             library.Filters.Stop();
         }
     }
