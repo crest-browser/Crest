@@ -45,8 +45,12 @@ final class WebKitEnginePage: EngineHostedPage {
             preconditionFailure("A WebKit page came without the binding that built it.")
         }
         return EnginePage(
-            id: id, pages: pages, historyFamily: .webKit, historyVersion: { BrowserTabStateEnvelope.currentOSBuild },
-            inspectorPanels: Set(InspectorPanel.allCases), findExecutor: webView)
+            id: id, pages: pages, historyFamily: .webKit,
+            historyVersion: { BrowserEngineInteractionState.webKitVersion },
+            inspectorPanels: Set(InspectorPanel.allCases),
+            inspectorStandsApart: { [weak pages, id] in pages?.inspectorWindow(id) != nil },
+            inspectorOccupies: { [weak pages, id] window in pages?.inspectorWindow(id) === window },
+            findExecutor: webView)
     }
 
     // MARK: - Initializers
@@ -79,7 +83,9 @@ final class WebKitEnginePage: EngineHostedPage {
         self.restoring = nil
         guard let url = URL(address: restoring.url) else { return }
         host.prepareToLoad(url)
-        if !engine.restoreHistory(restoring.state) { engine.load(URLRequest(url: url)) }
+        let history = BrowserEngineInteractionState.payload(
+            restoring.state, engine: .webKit, version: BrowserEngineInteractionState.webKitVersion)
+        if history.map(engine.restoreHistory) != true { engine.load(URLRequest(url: url)) }
     }
 
     // MARK: - Actions - Navigation
@@ -136,13 +142,17 @@ final class WebKitEnginePage: EngineHostedPage {
         binding?.offer(popup, from: self, for: request, foreground: foreground)
     }
 
-    /// What brings the page back as it is: WebKit's history, at the address
-    /// the page shows. A popup and a private page keep nothing, and neither
-    /// does a page that never committed a document.
+    /// What brings the page back as it is: WebKit's history, naming the system
+    /// build that wrote it, at the address the page shows. A popup and a
+    /// private page keep nothing, and neither does a page that never committed
+    /// a document.
     var restoreState: PageRestoreState? {
-        guard ownsUserContentController, !isPrivate, let url = webView.url, let state = engine.savedHistory()
+        guard ownsUserContentController, !isPrivate, let url = webView.url, let state = engine.savedHistory(),
+            let tagged = BrowserEngineInteractionState(
+                engine: .webKit, version: BrowserEngineInteractionState.webKitVersion, payload: state
+            ).encoded()
         else { return nil }
-        return PageRestoreState(url: url.absoluteString, state: state)
+        return PageRestoreState(url: url.absoluteString, state: tagged)
     }
 
     // MARK: - Actions - Prompts

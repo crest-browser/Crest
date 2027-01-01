@@ -49,7 +49,7 @@ public sealed record RestoreClearedTabs(Guid WorkspaceId, Guid WindowId, Guid Sp
             followUp.ShowTab(space.Id, shown);
         if (followUp.Follows) followUp.ShowSpace(space.Id);
         SessionTabEvents events = new([.. returning.Where(tab => remade.ContainsKey(tab.Id))
-            .Select(tab => new SessionTabCopy(tab.Id, remade[tab.Id], new(WindowId, space.Id, space.ProfileId, tab.Url)))], Favicon: null);
+            .Select(tab => new SessionTabCopy(tab.Id, remade[tab.Id]))], Favicon: null);
         return new(turn.Basis.Replacing(edited.Capture(remaining)), SyncStaging.Creation, followUp,
             events.Opening(WindowId, space.Id, [.. reopened.Select(tab => tab.Id)])) {
             Clears = remade.Count > 0 ? mark with { Remade = remade } : null

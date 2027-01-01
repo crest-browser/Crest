@@ -38,6 +38,7 @@ import {
     type SpaceLockChanged,
     type SpaceState,
     type TransientPagePromoted,
+    type TransientWindowClosing,
     type WebsiteDataRead,
     type WindowState,
     type WorkspaceKind,
@@ -162,6 +163,8 @@ export class CoreState {
     public pageIcons = new Map<string, number>();
     /** The transient pages their page or engine closed. */
     public closedTransientPages = new Set<string>();
+    /** Why each Quick Window and Peek closed, until its page is gone too. */
+    public closedTransientWindows = new Map<string, TransientWindowClosing>();
     /**
      * Adopted Quick Window pages, by page ID, with the frame that took each
      * page once the opener hands it over.

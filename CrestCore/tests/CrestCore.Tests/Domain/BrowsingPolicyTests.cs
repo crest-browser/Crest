@@ -51,14 +51,35 @@ public sealed class BrowsingPolicyTests {
     [Fact]
     public void AnAddressCrestHoldsLoadsAsItIsWhereTypedTheSameWordsWouldSearch() {
         string page = "data:text/html;charset=utf-8," + string.Concat(Enumerable.Repeat("%3Cp%3EShowcase%3C%2Fp%3E", 400));
-        Assert.Equal(page, AddressResolution.Held(page, allowsInternalPages: false));
+        Assert.Equal(page, AddressResolution.Held(page, default));
         Assert.IsType<UnsupportedAddress>(Assert.Throws<Rejected>(() => AddressResolution.Resolve(page, Kagi())).Rejection);
-        Assert.Equal("blob:https://example.com/0f1e", AddressResolution.Held("blob:https://example.com/0f1e", false));
-        Assert.Null(AddressResolution.Held("javascript:alert(1)", false));
-        Assert.Null(AddressResolution.Held("mailto:crest@example.com", false));
-        Assert.Null(AddressResolution.Held("chrome://extensions/", allowsInternalPages: false));
-        Assert.Equal("chrome://extensions/", AddressResolution.Held("chrome://extensions/", allowsInternalPages: true));
+        Assert.Equal("blob:https://example.com/0f1e", AddressResolution.Held("blob:https://example.com/0f1e", default));
+        Assert.Null(AddressResolution.Held("javascript:alert(1)", default));
+        Assert.Null(AddressResolution.Held("mailto:crest@example.com", default));
+        Assert.Null(AddressResolution.Held("view-source:https://example.com/", default));
+        const string extension = "view-source:chrome-extension://abcdefghijklmnopabcdefghijklmnop/a";
+        const string file = "view-source:file:///tmp/My%20Page.html";
+        Assert.Equal(extension, AddressResolution.Held(extension, NavigationCapabilities.All));
+        Assert.Equal(file, AddressResolution.Held(file, NavigationCapabilities.All));
+        Assert.Null(AddressResolution.Held("chrome://extensions/", default));
+        Assert.Equal("chrome://extensions/", AddressResolution.Held("chrome://extensions/", NavigationCapabilities.All));
     }
+
+    [Theory]
+    [InlineData("view-source:")]
+    [InlineData("view-source:javascript:alert(1)")]
+    [InlineData("view-source:data:text/html,test")]
+    [InlineData("view-source:view-source:https://example.com/")]
+    [InlineData("view-source:https://name:password@example.com/")]
+    [InlineData("view-source:file://server/share/test.html")]
+    [InlineData("view-source:/tmp/document.html")]
+    [InlineData("view-source:chrome-extension://invalid/page.html")]
+    public void UnsupportedSourceTargetsNeverBecomeSearchesOrLoads(string input) {
+        Assert.Null(AddressResolution.Held(input, NavigationCapabilities.All));
+        var rejected = Assert.Throws<Rejected>(() => AddressResolution.Typed(input, Kagi(), NavigationCapabilities.All));
+        Assert.IsType<UnsupportedAddress>(rejected.Rejection);
+    }
+
     [Fact]
     public void RetentionExcludesAnExactCutoffAndFutureRecords() {
         // `SweepExpiredRecords` applies this rule.

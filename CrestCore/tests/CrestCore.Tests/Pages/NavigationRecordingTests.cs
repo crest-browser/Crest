@@ -50,6 +50,11 @@ public sealed class NavigationRecordingTests {
         Browse(app, engine, page, "https://example.com/untitled", "");
         Assert.Equal(("https://example.com/untitled", "Later title"), (FirstTab(authority).Url, FirstTab(authority).Title));
         Assert.Equal(("https://example.com/untitled", "example.com"), (History(authority)[0].Url, History(authority)[0].Title));
+
+        const string source = "view-source:https://example.com/untitled";
+        Browse(app, engine, page, source, "");
+        Assert.Equal((source, source), (FirstTab(authority).Url, FirstTab(authority).Title));
+        Assert.Equal("My reading", FirstTab(authority).CustomTitle);
     }
 
     [Fact]

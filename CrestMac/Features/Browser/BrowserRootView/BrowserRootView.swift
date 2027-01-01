@@ -125,7 +125,7 @@ private struct BrowserRootWindowTitle: ViewModifier {
             browser: browser,
             pages: BrowserPagePool(browser: browser),
             chrome: BrowserRootPreviewFixture.makeChrome(state: .docked),
-            transientBrowsing: BrowserTransientBrowsingCoordinator(),
+            transientBrowsing: BrowserTransientBrowsingCoordinator(browser: browser),
             windowState: BrowserRootPreviewFixture.makeWindowState(
                 browser: browser
             ),
@@ -144,7 +144,7 @@ private struct BrowserRootWindowTitle: ViewModifier {
             browser: browser,
             pages: BrowserPagePool(browser: browser),
             chrome: BrowserRootPreviewFixture.makeChrome(state: .collapsed),
-            transientBrowsing: BrowserTransientBrowsingCoordinator(),
+            transientBrowsing: BrowserTransientBrowsingCoordinator(browser: browser),
             windowState: BrowserRootPreviewFixture.makeWindowState(
                 browser: browser
             ),
@@ -163,7 +163,7 @@ private struct BrowserRootWindowTitle: ViewModifier {
             browser: browser,
             pages: BrowserPagePool(browser: browser),
             chrome: BrowserRootPreviewFixture.makeChrome(state: .commandPalette),
-            transientBrowsing: BrowserTransientBrowsingCoordinator(),
+            transientBrowsing: BrowserTransientBrowsingCoordinator(browser: browser),
             windowState: BrowserRootPreviewFixture.makeWindowState(
                 browser: browser
             ),

@@ -47,6 +47,7 @@ public sealed partial class CrestApp {
             OpenShownPages();
             mediaSessions.Publish(Announce);
             pages.Histories?.Prune();
+            transientWindows.Prune(Announce);
             drained = TakePending();
         }
         Deliver();
@@ -123,11 +124,22 @@ public sealed partial class CrestApp {
         foreach (var opened in changes.Published) Announce(opened);
     }
 
+    /// Closes the Peeks over the tab `putAway` names in the window that asked,
+    /// then lets go of its pages where the core does.
+    internal void PutAway(TabPagePutAway putAway) {
+        transientWindows.PutAway(putAway, Announce);
+        ReleasePages(putAway);
+    }
+
     /// Lets go of the pages `putAway` names, on a device whose core releases
     /// its tabs' pages itself, and announces what that changed. Elsewhere the
-    /// platform's own pages follow the change.
-    internal void ReleasePages(TabPagePutAway putAway) {
-        if (!device.Platform.Tabs.ManagesTabPageResidency) return;
+    /// platform's own pages follow the change, and the core only forgets what
+    /// a tab that starts over kept.
+    private void ReleasePages(TabPagePutAway putAway) {
+        if (!device.Platform.Tabs.ManagesTabPageResidency) {
+            if (!putAway.KeepsState) pages.StartOver(putAway);
+            return;
+        }
         var changes = new ChangeFeed();
         pages.PutAway(putAway, new CoreTurn(this, changes));
         foreach (var released in changes.Published) Announce(released);

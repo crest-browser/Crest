@@ -6,11 +6,11 @@ namespace CrestCore.Contracts;
 /// The engine opened a page of its own in the profile `ProfileId` names: a
 /// script's `window.open`, a link to a new window or tab, or an extension's
 /// tab. The page stays on the engine that opened it, which is its opener's.
-/// `SourcePageId` names the page that opened it, when one did. `SpaceId` names
+/// `SourcePageId` names the opener when the engine reports it. `SpaceId` names
 /// the Space of a window the engine made for the page, as it does for a
 /// window a page asked for with window features, a popup, and for one an
-/// extension created; without a source, `WindowId` names the Crest window
-/// whose engine window holds it. `Url` is where it is heading, and
+/// extension created. Without an opener, `WindowId` identifies the browser
+/// window or Quick Window that holds the engine page. `Url` is where it is heading, and
 /// `Foreground` whether the engine brought it to the front. `PlacesAsNewTab`
 /// identifies the page made for a verified modified link click. The core
 /// adopts it with `AdoptOfferedPage` or refuses it with `RejectOfferedPage`.
@@ -24,9 +24,10 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     ///   own, opens as a Quick Window in its opener's Space and window, so a
     ///   sign-in popup stays one window whose redirects stay in it, keeps its
     ///   opener, and closes itself when it is done.
-    /// - A Quick Window's or Peek's page keeps the other pages it opens. The engine
-    ///   closes the offered page, and the page that opened it loads its web
-    ///   address, as a popup there does on every engine.
+    /// - View Page Source leaves the Quick Window intact and opens the source
+    ///   in a foreground tab in its Space when a browser window is available.
+    /// - For other tab offers from a Quick Window or Peek, the engine closes
+    ///   the offered page and the opener loads its web address in place.
     /// - A tab's page opens a tab where links open, in the Space and window
     ///   showing the page. Going back from that tab's first entry closes it
     ///   back to the page's tab.
@@ -43,12 +44,18 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     /// deleted or of another profile, a window that is not open, or a tab the
     /// Space cannot take refuses the page, and the engine closes it.
     internal void Apply(Pages pages, Engine engine, CoreTurn turn) {
+        // An offered source tab has to stay on the engine that created it.
+        if (AddressResolution.IsViewSource(Url)
+            && (!engine.Kind.SupportsViewSource || AddressResolution.Held(Url, NavigationCapabilities.All) is null)) {
+            turn.Issue(engine, new RejectOfferedPage(OfferId));
+            return;
+        }
         // The shell handles these navigations with the initiating document.
         // An empty target for one must never adopt the address as a search.
         if (pages.Device.Platform.Prompts.HandlesExternalApplications &&
             UrlScheme.SpelledIn(Url) is { } scheme &&
             UrlScheme.DispositionOf(scheme, isAppInitiated: false) == ExternalSchemeDisposition.HandOff &&
-            AddressResolution.Held(Url, allowsInternalPages: true) is null) {
+            AddressResolution.Held(Url, NavigationCapabilities.All) is null) {
             turn.Issue(engine, new RejectOfferedPage(OfferId));
             return;
         }
@@ -56,6 +63,24 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
             && ReferenceEquals(opener.Engine, engine) && opener.ProfileId == ProfileId
                 ? opener
                 : WindowId is { } holder && SpaceId is null ? pages.PageOfMenuLink(engine, ProfileId, holder, Url) : null;
+        // Chromium can report the Quick Window's native ID without the opener.
+        // The browser window that owns the page may be showing a different Space.
+        if (AddressResolution.IsViewSource(Url)) {
+            if (SourcePageId is null && WindowId is { } frame)
+                source ??= pages.All.FirstOrDefault(page => page.TabId is null
+                    && (page.QuickWindowSurfaceId ?? page.QuickWindowFrameId) == frame);
+            if (source is { TabId: null } quick && quick.Transient == TransientPresentation.QuickWindow) {
+                if (!ReferenceEquals(quick.Engine, engine) || quick.ProfileId != ProfileId || !quick.Phase.HoldsEnginePage
+                    || pages.Device.ReturnWindow(quick.WorkspaceId, quick.SpaceId, quick.WindowId) is not { } destination
+                    || !(this with { WindowId = destination, SpaceId = quick.SpaceId, Foreground = true })
+                        .Adopted(pages, engine, null, turn, fromQuickWindow: true)) {
+                    turn.Issue(engine, new RejectOfferedPage(OfferId));
+                    return;
+                }
+                turn.Changes.Publish(new WindowBroughtForward(destination));
+                return;
+            }
+        }
         if (source is not null && SpaceId is not null) {
             if (!AdoptedAsWindow(pages, engine, source, turn)) turn.Issue(engine, new RejectOfferedPage(OfferId));
             return;
@@ -73,7 +98,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     /// open in that Space, whether the person followed a link, picked it from
     /// the page's menu or the page opened it by itself. One no page is known
     /// for, as an extension's, goes beside the one the window shows.
-    private bool Adopted(Pages pages, Engine engine, Page? source, CoreTurn turn) {
+    private bool Adopted(Pages pages, Engine engine, Page? source, CoreTurn turn, bool fromQuickWindow = false) {
         Guid workspaceId, windowId, spaceId;
         Guid? afterTabId;
         if (source is { TabId: { } sourceTab }) {
@@ -107,7 +132,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
         page.Opened(Url);
         pages.Add(page);
         turn.Changes.Publish(new PageOpened(page.State));
-        turn.Changes.Publish(new OfferedPageAdopted(page.Id, workspaceId, windowId, space.Id, tabId, Foreground));
+        turn.Changes.Publish(new OfferedPageAdopted(page.Id, workspaceId, windowId, space.Id, tabId, Foreground, fromQuickWindow));
         turn.Issue(engine, new AdoptOfferedPage(page.Id, OfferId, page.ProfileId, workspace.IsPrivateBrowsing, windowId));
         return true;
     }

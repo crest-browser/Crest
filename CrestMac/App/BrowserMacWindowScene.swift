@@ -168,11 +168,8 @@ struct BrowserMacWindowScene: View {
         // Reading each resident page's WebKit session state has to happen while
         // the pages are still resident, so it is captured here rather than inside
         // the detached flush.
-        pages.archiveResidentTabStates()
-        Task {
-            await browser.flushPendingSyncPersistence()
-            await pages.flushPendingTabStateWrites()
-        }
+        pages.keepResidentTabStates()
+        Task { await browser.flushPendingSyncPersistence() }
     }
 }
 

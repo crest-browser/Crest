@@ -27,9 +27,7 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
     /// forward reach every engine the tab went through. Where the core keeps
     /// tabs' histories on disk, a tab whose last page kept nothing since the
     /// relaunch takes on what its file holds, brought up to the address the tab
-    /// shows. A history the platform's own
-    /// archive brought back expects the platform to restore that engine's
-    /// history. A page that brings back a tab as Crest starts shows again what
+    /// shows. A page that brings back a tab as Crest starts shows again what
     /// the person already visited, so that document is no visit.
     internal override void Apply(Pages pages, CoreTurn turn) => Create(pages, turn, quickWindowFrameId: null);
 
@@ -56,7 +54,7 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
         pages.Add(page);
         var restore = TabId is { } tabId ? pages.Kept.TakeState(WorkspaceId, space, tabId, engine.Kind) : null;
         if (restore is not null) page.Restoring(restore.Url);
-        if (history is { } resumed) page.Resume(resumed.History, restores: restore is not null || resumed.PlatformRestores);
+        if (history is { } resumed) page.Resume(resumed.History, restores: restore is not null);
         pages.Histories?.Opened(page);
         turn.Changes.Publish(new PageOpened(page.State));
         turn.Issue(engine, new CreatePage(page.Id, page.ProfileId, workspace.IsPrivateBrowsing, quickWindowFrameId ?? page.WindowId, restore));

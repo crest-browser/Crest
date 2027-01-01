@@ -347,6 +347,15 @@ final class CrestCore {
         }.value
     }
 
+    /// Returns once every tab's back and forward history is on disk as it is
+    /// now, and says whether each is. The wait runs off the main thread, as
+    /// `settleSync()` does.
+    @discardableResult
+    nonisolated func finishTabHistories() async -> Bool {
+        await Task.detached(priority: .utility) { [self] in (try? query(FinishTabHistories()))?.areSaved ?? false }
+            .value
+    }
+
     // MARK: - Actions - Queries
 
     /// For a bundled page that consumes the same generated contract as this host.
@@ -479,6 +488,7 @@ final class CrestCore {
         tell(batch.take(QuitConfirmationAsked.self))
         tell(batch.take(DownloadUpdated.self))
         tell(batch.take(DownloadStarted.self))
+        // A copy's first page may open with anything told from here on.
         tell(batch.take(TabCopied.self))
         tell(batch.take(PageUnloaded.self))
         tell(batch.take(TabPagePutAway.self))
@@ -496,6 +506,7 @@ final class CrestCore {
         tell(batch.take(OfferedWindowAdopted.self))
         tell(batch.take(TransientPageIconFound.self))
         tell(batch.take(TransientPageClosed.self))
+        tell(batch.take(TransientWindowClosed.self))
         tell(batch.take(PlatformActionRequested.self))
         if let appearance = batch.deviceAppearance { tell([appearance]) }
         if !changes.isEmpty { tell([changes]) }

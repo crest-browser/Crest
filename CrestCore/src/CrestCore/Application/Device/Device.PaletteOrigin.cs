@@ -76,7 +76,7 @@ internal sealed partial class Device {
     }
 
     /// Captures an immutable palette question's Space, tab exclusion, preferences and memory.
-    internal Palette CapturePalette(NativeSessionAuthority workspace, Guid spaceId, Guid? excludedTab, bool allowsInternalPages,
+    internal Palette CapturePalette(NativeSessionAuthority workspace, Guid spaceId, Guid? excludedTab, NavigationCapabilities capabilities,
         DateTimeOffset now) {
         var session = workspace.Current;
         var space = Available(session, spaceId);
@@ -84,7 +84,7 @@ internal sealed partial class Device {
         var others = session.Spaces.Where(other => other.Id != spaceId && Available(session, other.Id) is not null).ToList();
         var preferences = PersistentPreferences() ?? session.AppPreferences ?? AppPreferences.Default;
         var memory = MemoryOf(space is null ? spaceId : session.RecordsOwner(space).Id);
-        return new(space is null ? null : session.Searched(space), excludedTab, workspace.Kind.IsPrivate, allowsInternalPages,
+        return new(space is null ? null : session.Searched(space), excludedTab, workspace.Kind.IsPrivate, capabilities,
             preferences, SearchCatalog, memory, others, now);
     }
 

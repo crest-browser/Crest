@@ -59,7 +59,7 @@ public sealed class PaletteProviderTriggerTests {
         var catalog = SearchCatalog.Starting(null, null) with { SuggestionsEnabled = true };
         var now = device.Clock.Now;
         Palette Capture(SpaceState? visible, bool isPrivate = false) =>
-            new(visible, null, isPrivate, false, AppPreferences.Default, catalog, PaletteMemory.Starting(now), [], now);
+            new(visible, null, isPrivate, default, AppPreferences.Default, catalog, PaletteMemory.Starting(now), [], now);
         var question = new PaletteRankingInput("two words", [], [], [], Provider: null, Scope: null,
             AllowsCompletion: true, Pasteboard: null);
         var palette = Capture(space);

@@ -64,6 +64,7 @@ public sealed class SiteControlAction {
     public static readonly SiteControlAction OpenInOtherEngine = new(name: "openInOtherEngine", SiteControlActionGroup.Page,
         title: "Open Page in Other Engine", shortTitle: "Other Engine", symbol: "arrow.triangle.swap",
         supportedOn: platform => platform.SupportsMultipleEngines, needsAnotherEngine: true,
+        isAvailable: place => place.CommandPage is { HasDocument: true } && place.ShownPage is { Live.IsViewingSource: false },
         perform: OpenShownPageInOtherEngine);
     public static readonly SiteControlAction ShowTranslationControls = new(name: "showTranslationControls",
         SiteControlActionGroup.Page, title: "Show Translation Controls", shortTitle: "Translate Bar", symbol: "translate",

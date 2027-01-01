@@ -29,18 +29,15 @@ public sealed record NavigateTab(Guid WorkspaceId, Guid SpaceId, Guid TabId, str
 
     #region Actions - Session
 
-    /// Gives a tab that shows no web page the address the intent's input
-    /// resolves to by its Space's rules, on an engine that shows internal
-    /// pages when `allowsInternalPages`, titled by its host, so a page can open
-    /// for it; see `NavigateTab`. A tab that already shows a web page is left
-    /// as it is.
+    /// Resolves the address for the Space and available engines. A tab that
+    /// already shows a web page keeps its address until navigation commits.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         var space = workspace.Editable(turn.Basis, SpaceId);
         var stored = space.Tabs.FirstOrDefault(tab => tab.Id == TabId) ?? throw new Rejected(new UnknownTab(TabId));
-        bool allowsInternalPages = turn.Pages?.OpensInternalPages ?? false;
-        var url = (HoldsAddress ? AddressResolution.Held(Input, allowsInternalPages) : null)
+        var capabilities = turn.Pages?.Engines.NavigationCapabilities() ?? default;
+        var url = (HoldsAddress ? AddressResolution.Held(Input, capabilities) : null)
             ?? AddressResolution.Loading(Input, workspace.SearchCatalog.For(space.Settings.BrowsingPreferences, workspace.Kind.IsPrivate),
-                allowsInternalPages);
+                capabilities);
         var tab = BrowserTab.Restore(stored);
         if (tab.Content.IsWebPage && !ReplacesUnhostedPage) return new(turn.Basis, SyncStaging.PageReport);
         tab.ObserveAppearance(url, new WebAddress(url).HostTitle);

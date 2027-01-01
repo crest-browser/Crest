@@ -124,7 +124,7 @@ export class QuickWindowRequest {
         return hasOpened;
     }
 
-    /** Open beside the same browser window, keeping its workspace and privacy but never reusing its page. */
+    /** A Quick Window of `spaceId` beside the same browser window, which opens `input`, or is empty without one, as the Mac's `.empty`. */
     public beside(spaceId: string, input: string | null): QuickWindowRequest {
         return new QuickWindowRequest({ ...this, spaceId, pageId: null, input });
     }

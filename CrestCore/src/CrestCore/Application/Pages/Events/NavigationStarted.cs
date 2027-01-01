@@ -22,16 +22,18 @@ public sealed record NavigationStarted(Guid PageId, string Url, bool SameDocumen
     /// start: a page that starts loading anything else first leaves the Start
     /// Page up.
     internal override void Apply(Pages pages, Page page, CoreTurn turn) {
-        if (!SameDocument) pages.Update(page, turn.Changes, () => page.Begin(Url));
-        if (!SameDocument && page.StartPageAddress is not null) {
-            var picked = page.IsStartPageAddress(Url);
+        if (SameDocument) return;
+        var address = page.StartingAddress(Url);
+        pages.Update(page, turn.Changes, () => page.Begin(address));
+        if (page.StartPageAddress is not null) {
+            var picked = page.IsStartPageAddress(address);
             page.StartPageAddress = null;
             if (picked && page.TabId is { } tabId)
-                pages.Edit(page, new StartPageAddressRecord(page.Id, page.SpaceId, pages.Clock.Now, tabId, Url), turn.Changes);
+                pages.Edit(page, new StartPageAddressRecord(page.Id, page.SpaceId, pages.Clock.Now, tabId, address), turn.Changes);
         }
-        if (!SameDocument && !page.OpenedByPage && !page.History.Replays(Url) && !page.Shows(Url) && pages.Shown(page) is { } space
-            && pages.Chosen(space, Url) is { } chosen && !ReferenceEquals(chosen, page.Engine))
-            pages.Rehost(page, chosen, Url, RehostReason.SiteChoice, turn);
+        if (!page.OpenedByPage && !page.History.Replays(address) && !page.Shows(address) && pages.Shown(page) is { } space
+            && pages.Chosen(space, address) is { } chosen && !ReferenceEquals(chosen, page.Engine))
+            pages.Rehost(page, chosen, address, RehostReason.SiteChoice, turn);
     }
 
     #endregion

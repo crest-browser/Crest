@@ -4,28 +4,26 @@ namespace CrestCore.Contracts;
 
 #region Types
 
-public sealed record TabPageReconciliation(IReadOnlyList<Guid> Release, IReadOnlyList<Guid> Archive,
-    IReadOnlyList<TabPageAssignment> DiscardCopies, TabHistoryMembership? History);
+/// The tabs whose views go, and those among them in their Space's Archive
+/// now, whose pages close keeping their state.
+public sealed record TabPageReconciliation(IReadOnlyList<Guid> Release, IReadOnlyList<Guid> Archived);
 
-public sealed record ProfileTabHistory(Guid ProfileId, IReadOnlyList<Guid> TabIds);
-public sealed record TabHistoryMembership(long Revision, IReadOnlyList<ProfileTabHistory> Profiles);
+/// The native view a host holds for one tab.
+public sealed record TabPageAssignment(Guid TabId, Guid SpaceId, Guid ProfileId);
 
 #endregion
 
-/// Which native views and pending copies still belong to their tabs. A host
-/// with a disk archive sends the last history revision it applied, starting
-/// at zero. The full membership crosses the bridge only when it changes.
-public sealed record ReconcileTabPages(Guid WorkspaceId, IReadOnlyList<TabPageAssignment> Residents,
-    IReadOnlyList<TabPageAssignment> Copies, long? HistoryRevision) : Query<TabPageReconciliation> {
+/// Which of a host's native views still belong to their tabs.
+public sealed record ReconcileTabPages(Guid WorkspaceId, IReadOnlyList<TabPageAssignment> Residents) : Query<TabPageReconciliation> {
     #region Actions - Answering
 
     internal override TabPageReconciliation Answer(CrestApp app) {
         var workspace = app.Device.Attached(WorkspaceId);
         if (workspace is null)
-            return new([.. Residents.Select(page => page.TabId)], [], Copies, null);
+            return new([.. Residents.Select(page => page.TabId)], []);
         var session = workspace.Current;
         List<Guid> release = [];
-        List<Guid> archive = [];
+        List<Guid> archived = [];
         foreach (var group in Residents.GroupBy(page => page.SpaceId)) {
             var space = session.ViewedSpace(group.Key);
             if (space is null) {
@@ -36,16 +34,12 @@ public sealed record ReconcileTabPages(Guid WorkspaceId, IReadOnlyList<TabPageAs
             foreach (var page in group) {
                 if (space.ProfileId == page.ProfileId) {
                     if (live.Contains(page.TabId)) continue;
-                    if (space.ArchivedTabs.Any(entry => entry.Tab.Id == page.TabId)) archive.Add(page.TabId);
+                    if (space.ArchivedTabs.Any(entry => entry.Tab.Id == page.TabId)) archived.Add(page.TabId);
                 }
                 release.Add(page.TabId);
             }
         }
-        var discarded = Copies.Where(copy => session.Space(copy.SpaceId) is not { } space
-            || space.ProfileId != copy.ProfileId || !space.Tabs.Any(tab => tab.Id == copy.TabId));
-        var history = HistoryRevision is { } revision && app.Device.PersistentWorkspace == WorkspaceId
-            ? app.Pages.ProfileHistories.Since(revision, workspace, session) : null;
-        return new(release, archive, [.. discarded], history);
+        return new(release, archived);
     }
 
     #endregion

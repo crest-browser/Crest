@@ -203,6 +203,95 @@ public sealed class OfferedPageTests {
         Assert.Equal(new LoadPage(page.Id, address), binding.Commands[^1]);
     }
 
+    [Fact]
+    public void ChromiumPageSourceOpensAsTheOfferedForegroundTab() {
+        const string address = "view-source:https://example.com/path?q=1";
+        var (space, profile, tab) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (app, _, _, workspace, window) = PageHost(SessionOf(SpaceOf(space, profile, "Work", tabs: [TabOf(tab)])));
+        using var disposal = app;
+        var binding = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium,
+            EngineCapability.Required, IsDefault: false), binding.Run);
+        app.Send(new ShowTab(window, space, tab));
+        var offer = Guid.NewGuid();
+
+        var offered = new PageOffered(offer, profile, null, window, null, address, Foreground: true);
+        app.Report(engine, offered with { Url = "view-source:javascript:alert(1)" });
+        Assert.Equal(new RejectOfferedPage(offer), binding.Commands[^1]);
+        offer = Guid.NewGuid();
+        app.Report(engine, offered with { OfferId = offer });
+
+        var adopted = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
+        Assert.Equal(new AdoptOfferedPage(adopted.PageId, offer, profile, IsPrivate: false, window), binding.Commands[^1]);
+        Assert.False(adopted.FromQuickWindow);
+        Assert.Equal(adopted.TabId, app.Device.Snapshot(workspace, window)?.Tab(space));
+        Assert.Equal(address, CurrentTabs(app, workspace, space).Single(held => held.Id == adopted.TabId).Url);
+    }
+
+    [Fact]
+    public void PageSourceFromAQuickWindowOpensInItsOwnSpace() {
+        var (space, profile, other, frame, quick) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (app, engine, binding, workspace, window) = PageHost(
+            SessionOf(SpaceOf(other, Guid.NewGuid(), "Work"), SpaceOf(space, profile, "Personal")), engineKind: EngineKind.Chromium);
+        using var disposal = app;
+        app.Send(new ShowSpace(window, other));
+        app.Send(new OpenPage(quick, workspace, space, null, window, TransientPresentation.QuickWindow));
+        app.Report(engine, new PageCreated(quick));
+        app.Report(engine, new NavigationCommitted(quick, "https://example.com/", SameDocument: false));
+        app.Send(new RegisterQuickWindowSurface(quick, frame));
+        app.Drain();
+
+        var offer = new PageOffered(Guid.NewGuid(), profile, null, frame, null, "view-source:https://example.com/", Foreground: true);
+        app.Report(engine, offer);
+
+        var adopted = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
+        Assert.Equal(new AdoptOfferedPage(adopted.PageId, offer.OfferId, profile, IsPrivate: false, window), binding.Commands[^1]);
+        Assert.True(adopted.FromQuickWindow);
+        Assert.Equal(space, app.Device.Snapshot(workspace, window)?.ShownSpaceId);
+        Assert.Equal(adopted.TabId, app.Device.Snapshot(workspace, window)?.Tab(space));
+        Assert.Equal("https://example.com/", app.Pages.Known(quick).DocumentAddress);
+        Assert.Null(app.Pages.Known(quick).TabId);
+    }
+
+    [Fact]
+    public void ASourceTabRestoresInChromiumWithWebKitAsDefault() {
+        const string address = "view-source:https://example.com/path?q=1";
+        var (space, tab, page) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (app, _, webKit, workspace, window) = PageHost(
+            SessionOf(SpaceOf(space, Guid.NewGuid(), "Work", tabs: [TabOf(tab, url: address)])));
+        using var disposal = app;
+        var chromium = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium,
+            [.. EngineCapability.Required, EngineCapability.Translation], IsDefault: false), chromium.Run);
+        app.Send(new ChooseSiteEngine(space, new SiteOrigin("https", "example.com", 443), EngineKind.WebKit));
+
+        app.Send(new RestoreTabPage(page, workspace, space, tab, window));
+
+        Assert.Equal(new LoadPage(page, address), chromium.Commands[^1]);
+        app.Report(engine, new PageCreated(page));
+        app.Report(engine, new NavigationStarted(page, "https://example.com/path?q=1", SameDocument: false));
+        Assert.Empty(webKit.Commands);
+        Assert.Same(engine, app.Pages.Hosted(page)?.Engine);
+
+        app.Report(engine, new NavigationCommitted(page, address, SameDocument: false));
+        var context = new CommandContext(window, page, InterfaceLayoutDirection.LeftToRight, PageFacts: new(HasDocument: true));
+        Assert.False(app.Query(new AppMenuReadings(context)).Single(row => row.Action == AppMenuAction.TranslatePage).CanChoose);
+        var subject = new CommandMenuSubject(new(app, context));
+        Assert.IsType<TranslationUnavailableForSource>(subject.Place.Obstacle(BrowserCommand.ToggleTranslationToolbar));
+        Assert.False(Assert.IsType<MenuActionRow>(Assert.Single(OpenInEngineChoice.Rows(subject))).IsEnabled);
+        Assert.True(SiteControlAction.OpenInOtherEngine.IsOffered(app, app.Pages.Known(page)));
+        Assert.False(SiteControlAction.OpenInOtherEngine.IsAvailable(subject.Place));
+        int commands = chromium.Commands.Count;
+        app.Send(new RehostPage(page, EngineKind.WebKit));
+        Assert.Equal(commands, chromium.Commands.Count);
+        Assert.Empty(webKit.Commands);
+
+        app.Send(new Navigate(page, "https://example.com/path?q=1"));
+        Assert.Equal(new CheckBeforeUnload(page), chromium.Commands[^1]);
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        Assert.Equal(page, Assert.IsType<CreatePage>(webKit.Commands[^1]).PageId);
+    }
+
     [Theory]
     [InlineData("desktop")]
     [InlineData("windows")]

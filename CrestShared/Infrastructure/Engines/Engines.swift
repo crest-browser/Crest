@@ -47,10 +47,6 @@ final class Engines {
 
         var isEmpty: Bool { navigations.isEmpty && icons.isEmpty }
 
-        /// Whether the core recorded a navigation of `pageID`.
-        func recordedNavigation(of pageID: UUID) -> Bool {
-            navigations.contains { $0.pageID == pageID }
-        }
     }
 
     /// A page the core opened, with what its engine's binding built for the

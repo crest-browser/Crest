@@ -7,6 +7,7 @@ import type { Session } from "../../Session";
 import type { WindowClipboard } from "../../WindowClipboard";
 import type { CoreMenuPresenter } from "./CoreMenuPresenter";
 import { EnginePageMenu } from "./EnginePageMenu";
+import type { PageMenuTabs } from "./PageMenuTabs";
 
 /**
  * The context menus of the pages a window shows, which Crest's Chromium
@@ -30,14 +31,23 @@ export class WindowPageMenus {
     private readonly presenter: CoreMenuPresenter;
     private readonly clipboard: WindowClipboard;
 
+    /** Where new tabs open from a window that shows none, or null where the engine opens them. */
+    private readonly tabs: PageMenuTabs | null;
+
     // #endregion
 
     // #region Constructors
 
-    public constructor(session: Session, presenter: CoreMenuPresenter, clipboard: WindowClipboard) {
+    public constructor(
+        session: Session,
+        presenter: CoreMenuPresenter,
+        clipboard: WindowClipboard,
+        tabs: PageMenuTabs | null = null,
+    ) {
         this.session = session;
         this.presenter = presenter;
         this.clipboard = clipboard;
+        this.tabs = tabs;
         $effect(() => {
             const shell = this.session.shell;
             if (shell) return untrack(() => this.listen(shell));
@@ -60,7 +70,7 @@ export class WindowPageMenus {
 
     /** Shows `menu` with Crest's rows, and tells the engine how it ended once it has gone. */
     private async present(shell: ShellTransport, menu: ShellPageMenu, signal: AbortSignal): Promise<void> {
-        const page = new EnginePageMenu(this.session, shell, this.presenter, this.clipboard, menu);
+        const page = new EnginePageMenu(this.session, shell, this.presenter, this.clipboard, this.tabs, menu);
         try {
             const crest = await this.session.core
                 .query(

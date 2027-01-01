@@ -46,7 +46,7 @@ public sealed record PaletteMatches(PaletteOrigin Origin, string Text, PaletteNa
         lock (app.Gate) {
             var (window, workspace, space) = device.PaletteRankingSource(Origin, app.Pages);
             palette = device.CapturePalette(workspace, space.Id, Origin.Surface.ExcludedTab(Origin.TabId),
-                app.Pages.OpensInternalPages, app.Clock.Now);
+                app.Engines.NavigationCapabilities(), app.Clock.Now);
             var surface = Origin.Surface;
             var catalog = device.PaletteCatalog(app);
             var page = workspace.IsLocked(space) ? null : app.Pages.PalettePage(Origin, workspace.WorkspaceId);

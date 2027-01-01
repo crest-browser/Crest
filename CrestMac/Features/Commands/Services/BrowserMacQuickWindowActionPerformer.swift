@@ -14,7 +14,9 @@ final class BrowserMacQuickWindowActionPerformer: BrowserMacActionPerformer {
     /// A new window is no copy of the one the page goes back to.
     override var sourceWindowID: UUID? { nil }
     /// A neighbouring Quick Window uses this one's Space and hands its page back to the same window.
-    override var quickWindowSource: BrowserQuickWindowRequest? { model.presentedRequest }
+    override var quickWindowSource: BrowserQuickWindowRequest? {
+        .empty(spaceAssignment: model.assignment, targetWindowID: model.request.targetWindowID)
+    }
 
     override func windowForTab() -> BrowserMacActionPerformer? { windows?.performerBringingBrowserWindowForward() }
 

@@ -108,7 +108,7 @@ final class BrowserMacWindowCoordinator {
                 BrowserWindowOpening(id: request.id, saved: true, copying: source.windowID))
             state = BrowserWindowStateStore(id: request.id, browser: windowBrowser, layouts: windowLayouts)
         }
-        let transient = BrowserTransientBrowsingCoordinator()
+        let transient = BrowserTransientBrowsingCoordinator(browser: windowBrowser)
         let windowPages = pages.makeWindowPool(
             browser: windowBrowser, sharesRuntimes: request.kind == .normal,
             transientBrowsing: transient)

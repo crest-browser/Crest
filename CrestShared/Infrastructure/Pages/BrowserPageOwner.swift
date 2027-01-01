@@ -106,23 +106,21 @@ extension BrowserPageOwner {
         browser.core.follow(PlatformActionRequested.self, owner: self) { [weak self] requested in
             guard let self, let windowID = requested.windowID, browser.isOpen(as: windowID) else { return }
             if !browser.hasActionPerformer, case .returnHostTabToSavedAddress(let returned) = requested.action,
-                prepareReturnedTab(returned)
+                presentsReturnedTab(returned)
             {
                 select(at: .now)
             }
         }
     }
 
-    /// The core has returned the tab. Drop its old archive before the
-    /// window presents it, provided this is still the same profile.
-    func prepareReturnedTab(_ returned: ReturnHostTabToSavedAddress) -> Bool {
+    /// Whether the window presents the tab the core returned to its saved
+    /// address, provided this is still the same profile.
+    func presentsReturnedTab(_ returned: ReturnHostTabToSavedAddress) -> Bool {
         guard let space = browser.spaceModel(returned.spaceID), space.profileID == returned.profileID,
             space.shownTab(returned.tabID) != nil
         else { return false }
-        let tab = BrowserTabRuntimeAssignment(tabID: returned.tabID, spaceID: space.id, profileID: space.profileID)
-        discardArchivedTabState(matching: tab)
         return !space.isLocked && !browser.isDeleting(space.id) && browser.selectedSpaceID == space.id
-            && browser.shownTab?.id == tab.tabID
+            && browser.shownTab?.id == returned.tabID
     }
 
     private func unloadTabs(_ unloading: TabPagesUnloadRequested) {
@@ -153,6 +151,15 @@ extension BrowserPageOwner {
         select(at: .now)
     }
 
+    /// Hands the core what each copied tab's page shows now, for the copy's
+    /// first page.
+    func followCopiedTabs() {
+        browser.core.follow(TabCopied.self, owner: self) { [weak self] copied in
+            guard let self, copied.workspaceID == browser.window.workspaceID else { return }
+            host.keepState(forCopy: copied)
+        }
+    }
+
     /// Hosts each page an engine opened by itself that the core adopted for a
     /// tab of this window while it is open, keeping its opener, history and
     /// script state, as the tab's resident page, whichever engine opened it.
@@ -177,12 +184,6 @@ extension BrowserPageOwner {
     /// shows, or else the last one opened. A tab opened in another Space is
     /// never revealed when that Space appears later.
     func followOpenedTabs() {
-        browser.core.follow(TabCopied.self, owner: self) { [weak self] copy in
-            guard let self, let page = copy.page, browser.isOpen(as: page.windowID),
-                copy.workspaceID == browser.window.workspaceID
-            else { return }
-            host.prepareTabCopy(copy, from: page)
-        }
         browser.core.follow(TabsOpened.self, owner: self) { [weak self] in self?.tabsOpened($0) }
     }
 
@@ -332,10 +333,6 @@ extension BrowserPageOwner {
         host.page(matching: assignment)?.siteThemeIconAccent
     }
 
-    func discardArchivedTabState(matching assignment: BrowserTabRuntimeAssignment) {
-        host.discardArchivedTabState(matching: assignment)
-    }
-
     func unloadPage(for tabID: UUID) {
         host.unloadPage(for: tabID)
     }
@@ -362,10 +359,6 @@ extension BrowserPageOwner {
     func relieveMemoryPressure(_ level: MemoryPressureLevel) {
         relievePlatformMemoryPressure(level)
         host.relieveMemoryPressure(level, presenting: Array(presentedTabIDsAcrossWindows))
-    }
-
-    func flushPendingTabStateWrites() async {
-        await host.flushPendingTabStateWrites()
     }
 
     func pullFavicon(
@@ -433,9 +426,6 @@ extension BrowserPageOwner {
 
     /// Hides a protected Space without unloading its tabs. Unlocking can reuse
     /// the same pages, including scroll position and unsaved form state.
-    ///
-    /// Previously archived state is still purged from disk so no snapshot of a
-    /// protected Space lingers.
     func relockProtectedSpace(_ space: SpaceModel) {
         guard space.settings.requiresAuthentication else { return }
         // A page's questions go with it.
@@ -448,6 +438,5 @@ extension BrowserPageOwner {
         {
             deactivatePagePresentation()
         }
-        host.tabState.removeStates(profileID: space.profileID)
     }
 }

@@ -27,7 +27,7 @@ public sealed partial class NativeSessionAuthority {
         var target = edited.Tab(targetId);
         var durableGroup = target.Placement.IsDurable ? target.SplitGroupId : null;
         var joined = edited.JoinSplit(tabId, targetId, index, ids, now, inPlace);
-        var events = StartingCopies(space, edited, joined.Copies, windowId, pages);
+        var events = StartingCopies(edited, joined.Copies, windowId, pages);
         if (durableGroup is { } copied && joined.Copies.Any(pair => pair.Source == targetId)
             && edited.Tab(joined.SelectedTab).SplitGroupId is { } copy)
             edited.CopySplitMetadata(copied, copy, now);

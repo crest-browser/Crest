@@ -23,9 +23,6 @@ internal sealed class TabRules {
     /// and keeps the state the engine returns for them.
     internal bool ManagesTabPageResidency { get; }
 
-    /// Whether a protected profile may keep tab histories until it relocks.
-    internal bool KeepsProtectedHistoryWhileUnlocked { get; }
-
     /// Whether going to a Space shows the tab left there only while it shows
     /// without loading, and otherwise no tab, which the platform draws as the
     /// Start Page. A platform that doesn't goes to the tab left there, or to
@@ -45,6 +42,10 @@ internal sealed class TabRules {
     /// window shows then, and none once launches keep ending early.
     internal bool AsksToReopenPages { get; }
 
+    /// Whether the core saves the back and forward history of every Space's
+    /// tabs, or leaves some Spaces out (see `TabHistories`).
+    internal bool SavesEverySpacesHistory { get; }
+
     #endregion
 
     #region Constructors
@@ -56,21 +57,21 @@ internal sealed class TabRules {
         bool supportsSplitFocusFollowingPointer,
         bool supportsRecentTabSwitcher,
         bool managesTabPageResidency,
-        bool keepsProtectedHistoryWhileUnlocked,
         bool opensSpacesWithoutLoading,
         bool closesWindowWithLastTab,
         int tabsReopenedAtOnce,
-        bool asksToReopenPages) {
+        bool asksToReopenPages,
+        bool savesEverySpacesHistory) {
         SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
         ShowsReturnedTab = showsReturnedTab;
         SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
         SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
         ManagesTabPageResidency = managesTabPageResidency;
-        KeepsProtectedHistoryWhileUnlocked = keepsProtectedHistoryWhileUnlocked;
         OpensSpacesWithoutLoading = opensSpacesWithoutLoading;
         ClosesWindowWithLastTab = closesWindowWithLastTab;
         TabsReopenedAtOnce = tabsReopenedAtOnce;
         AsksToReopenPages = asksToReopenPages;
+        SavesEverySpacesHistory = savesEverySpacesHistory;
     }
 
     #endregion

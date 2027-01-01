@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "agent-identity-check",
+      "category": "fixed",
+      "message": "Crest checks more carefully which program an agent is, and tells the agent when it needs a restart.",
+      "platforms": ["mac"]
+    }
+  ]
+}

@@ -13,17 +13,17 @@ public sealed record ResolveAddress(Guid? WorkspaceId, Guid? SpaceId, string Inp
 
     /// An address that names a workspace resolves with what the Space it names
     /// searches with, or the device's default search when it names none, and
-    /// opens an internal page when the default engine shows them.
+    /// opens internal pages on the default engine or source in its viewer.
     internal override ResolvedAddress Answer(CrestApp app) {
         if (WorkspaceId is not { } workspaceId) return Unplaced();
         var provider = SpaceId is { } spaceId ? app.Device.Workspace(workspaceId).Searches(spaceId) : app.Device.SearchCatalog.Default;
-        return NativeSessionAuthority.Resolved(Input, provider, app.Pages.OpensInternalPages);
+        return NativeSessionAuthority.Resolved(Input, provider, app.Engines.NavigationCapabilities());
     }
 
     /// What the address resolves to outside any workspace: Google searches
     /// what is not an address, and no internal page opens.
     internal ResolvedAddress Unplaced() => NativeSessionAuthority.Resolved(Input,
-        SearchCatalog.Starting(language: null, region: null).Default, allowsInternalPages: false);
+        SearchCatalog.Starting(language: null, region: null).Default, default);
 
     /// An address that names no workspace resolves by the default rules
     /// without an app; one that names a workspace only an app answers.

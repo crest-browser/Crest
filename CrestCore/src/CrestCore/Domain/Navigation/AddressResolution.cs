@@ -2,6 +2,15 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Domain;
 
+#region Types
+
+/// Internal pages use the selected engine. Source can open in another registered engine.
+public readonly record struct NavigationCapabilities(bool CanOpenInternalPages, bool CanViewSource) {
+    public static NavigationCapabilities All { get; } = new(true, true);
+}
+
+#endregion
+
 /// What a typed or chosen address loads, and the rules every Space applies to
 /// the addresses it holds. `HttpFallback` is the http address that loads
 /// instead when `Url` is an https address Crest chose for a site typed without
@@ -15,6 +24,8 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
     public const int MaximumTypedLength = 4_096;
     /// The longest address a Space holds.
     public const int MaximumUrlLength = 16_384;
+    public const string ViewSourceScheme = "view-source";
+    internal const string ViewSourcePrefix = ViewSourceScheme + ":";
     public const string AboutBlank = "about:blank";
     public const string ChromeScheme = "chrome";
     public const string CrestScheme = "crest";
@@ -38,12 +49,12 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
     /// or not: an address as it is, or a search with the provider. Throws
     /// `Rejected` with `UnsupportedAddress` when the input names nothing a
     /// page can load, as blank input does.
-    public static string Loading(string input, SearchProvider provider, bool allowsInternalPages) =>
-        Typed(input, provider, allowsInternalPages).Url;
+    public static string Loading(string input, SearchProvider provider, NavigationCapabilities capabilities) =>
+        Typed(input, provider, capabilities).Url;
 
     /// What `input` loads, as `Loading` says, with the http address to load
     /// instead when it names a site without a scheme that https can't reach.
-    public static AddressResolution Typed(string input, SearchProvider provider, bool allowsInternalPages) {
+    public static AddressResolution Typed(string input, SearchProvider provider, NavigationCapabilities capabilities) {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(provider);
         // The empty document is an address on every engine, whatever its fragment.
@@ -52,7 +63,7 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
             return new(value, null);
         AddressResolution? resolution;
         try {
-            resolution = Resolve(input, provider, allowsInternalPages);
+            resolution = Resolve(input, provider, capabilities);
         } catch (Rejected refused) when (refused.Rejection is UnsupportedAddress) {
             throw new Rejected(new UnsupportedAddress(input));
         }
@@ -69,7 +80,7 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
     /// a Space holds: blank input, a search, an internal page, or an address
     /// that carries a user name.
     public static string Saved(string input, SearchProvider provider) {
-        var resolution = Typed(input, provider, allowsInternalPages: false);
+        var resolution = Typed(input, provider, capabilities: default);
         if (resolution.SearchQuery is not null) throw new Rejected(new UnsupportedAddress(input));
         ValidateUrl(resolution.Url);
         return AsReported(resolution.Url);
@@ -79,10 +90,11 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
     /// Crest itself: a held address is never a search, so no rule for typed
     /// input applies. Null when it is not one, or names an internal page an
     /// engine that shows none can't load.
-    public static string? Held(string url, bool allowsInternalPages) {
+    public static string? Held(string url, NavigationCapabilities capabilities) {
         ArgumentNullException.ThrowIfNull(url);
         string value = url.Trim();
-        if (IsInternalPage(value)) return allowsInternalPages ? value : null;
+        if (IsInternalPage(value)) return capabilities.CanOpenInternalPages ? value : null;
+        if (IsViewSource(value)) return capabilities.CanViewSource ? SourceAddress(value) : null;
         return Uri.TryCreate(value, UriKind.Absolute, out var parsed)
             && UrlScheme.DispositionOf(parsed.Scheme, isAppInitiated: true) == ExternalSchemeDisposition.Engine
             ? value : null;
@@ -91,12 +103,16 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
     /// What `input` loads with `provider`, or null for blank input. Throws
     /// `Rejected` with `UnsupportedAddress` for input too long to be an
     /// address, or an internal page no Space may hold.
-    public static AddressResolution? Resolve(string input, SearchProvider provider, bool allowsInternalPages = false) {
+    public static AddressResolution? Resolve(string input, SearchProvider provider, NavigationCapabilities capabilities = default) {
         string value = input.Trim();
         if (value.Length == 0) return null;
         if (value.Length > MaximumTypedLength) throw new Rejected(new UnsupportedAddress(value));
+        if (IsViewSource(value)) {
+            if (!capabilities.CanViewSource || SourceAddress(value) is not { } source) throw new Rejected(new UnsupportedAddress(value));
+            return new(source, null);
+        }
         if (value == AboutBlank || IsInternalPage(value)) {
-            if (!allowsInternalPages) return new(provider.Search(value), value);
+            if (!capabilities.CanOpenInternalPages) return new(provider.Search(value), value);
             ValidateUrl(value, allowsInternalPages: true);
             return new(value, null);
         }
@@ -162,6 +178,26 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
         host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
         || LocalNameEndings.Any(ending => host.EndsWith(ending, StringComparison.OrdinalIgnoreCase));
 
+    internal static bool IsViewSource(string value) => value.StartsWith(ViewSourcePrefix, StringComparison.OrdinalIgnoreCase);
+
+    /// A source tab wraps one explicit document URL. Chromium reads its own
+    /// scheme inside the wrapper, where the engine's usual crest:// rewrite
+    /// does not reach. Never interpret the inner text as a search or a path.
+    private static string? SourceAddress(string value) {
+        var inner = value[ViewSourcePrefix.Length..];
+        if (inner.Length == 0 || char.IsWhiteSpace(inner[0]) || inner.Any(char.IsControl)) return null;
+        if (inner.StartsWith(CrestPrefix, StringComparison.OrdinalIgnoreCase)) inner = ChromePrefix + inner[CrestPrefix.Length..];
+        if (inner.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+            return inner.Length > "file://".Length && LocalFile(inner) is { } file ? ViewSourcePrefix + file : null;
+        if (!Uri.TryCreate(inner, UriKind.Absolute, out var page) || page.UserInfo.Length > 0 || page.Host.Length == 0) return null;
+        return WebScheme.Named(page.Scheme) is not null || IsInternalPage(inner) && ValidInternalPage(page)
+            ? ViewSourcePrefix + inner : null;
+    }
+
+    private static bool ValidInternalPage(Uri page) =>
+        (page.Scheme == ChromeScheme || page.Scheme == CrestScheme) && page.Host.Length > 0
+        || page.Scheme == ChromeExtensionScheme && page.Host.Length == 32 && page.Host.All(c => c is >= 'a' and <= 'p');
+
     /// Whether `value` names one of the browser's own pages.
     private static bool IsInternalPage(string value) =>
         value.StartsWith(ChromePrefix, StringComparison.OrdinalIgnoreCase)
@@ -222,10 +258,7 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
                 // A local document is a legitimate tab URL on every engine. It stays
                 // out of sync, which the sync projection decides by scheme, not here.
                 && !(parsed.Scheme == Uri.UriSchemeFile && parsed.Host.Length == 0 && parsed.AbsolutePath.Length > 0)
-                && !(allowsInternalPages && (parsed.Scheme == ChromeScheme
-                    || parsed.Scheme == CrestScheme) && parsed.Host.Length > 0)
-                && !(allowsInternalPages && parsed.Scheme == ChromeExtensionScheme && parsed.Host.Length == 32
-                    && parsed.Host.All(c => c is >= 'a' and <= 'p')))
+                && !(allowsInternalPages && ValidInternalPage(parsed)))
             || !string.IsNullOrEmpty(parsed.UserInfo))
             throw new Rejected(new UnsupportedAddress(url ?? ""));
     }

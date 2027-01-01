@@ -53,6 +53,10 @@ internal sealed class Page {
     /// owns it or is waiting for it. Shared read models handle adoption directly.
     internal OfferedWindowHandoff? WindowHandoff { get; set; }
     internal Guid? QuickWindowFrameId { get; set; }
+
+    /// The Mac moves the engine surface into a Quick Window while its browser
+    /// window continues to own the page and its prompts.
+    internal Guid? QuickWindowSurfaceId { get; set; }
     internal DateTimeOffset? QuickWindowPromotionDeadline { get; set; }
     /// The tab waiting to take this live page after its engine surface moves.
     internal (Guid WindowId, Guid TabId)? PromotionDestination { get; set; }
@@ -445,6 +449,16 @@ internal sealed class Page {
 
     #region Actions - Navigation
 
+    /// Chromium starts a source navigation with the underlying document URL
+    /// and commits the viewer URL. Keep the viewer for routing and Start Page
+    /// matching, including when reloading it without a new request.
+    internal string StartingAddress(string url) {
+        var viewer = requested?.Url ?? DocumentAddress;
+        if (viewer is null || !AddressResolution.IsViewSource(viewer)) return url;
+        var inner = viewer[AddressResolution.ViewSourcePrefix.Length..];
+        return Canonical(inner).IsSamePage(Canonical(url)) ? viewer : url;
+    }
+
     /// Gives Site Controls the snapshot's security only when it describes the committed document and origin.
     internal SiteConnectionReading SiteConnection(SiteOrigin? origin, bool hasCertificate) =>
         SiteConnectionReading.Classify(CommittedSecurity(origin), origin, hasCertificate);
@@ -668,7 +682,8 @@ internal sealed class Page {
     /// at once, so it names nothing it heads to later.
     public void Opened(string url) {
         WasOffered = true;
-        if (new WebAddress(url).Origin is not null) requested = (url, Began: false, Loaded: false);
+        if (AddressResolution.IsViewSource(url) || new WebAddress(url).Origin is not null)
+            requested = (url, Began: false, Loaded: false);
     }
 
     /// The page is asked to go to the entry `entryId` names in its history,

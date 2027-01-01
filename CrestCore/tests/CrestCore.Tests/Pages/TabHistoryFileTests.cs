@@ -278,6 +278,139 @@ public sealed class TabHistoryFileTests {
         Assert.Single(Directory.GetDirectories(Folder(directory)));
     }
 
+    /// A platform that saves every Space's history brings it back after a
+    /// relaunch, and removes it once the Space locks.
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("mobile")]
+    public void EverySpacesHistoryComesBackWhereThePlatformSavesIt(string name) {
+        var platform = DevicePlatform.All.Single(candidate => candidate.Name == name);
+        using var directory = new StorageDirectory();
+        Guid second = Guid.NewGuid(), tab, open;
+        using (var launch = new Launch(directory, platform)) {
+            launch.App.Send(new CreateSpace(launch.Workspace, launch.Window, second));
+            launch.App.Send(new SetSpaceAccess(launch.Workspace, second, SpaceAccessPolicy.DeviceOwnerAuthentication));
+            TestGrants.Unlock(launch.App.Send, launch.Workspace, second);
+            (tab, _) = launch.Browse(launch.Workspace, second, First, Second);
+            (open, _) = launch.Browse(launch.Workspace, launch.Space, First, Second);
+        }
+        Assert.Equal(new[] { tab, open }.Order(), Stored(directory).Order());
+        using (var launch = new Launch(directory, platform)) {
+            Assert.Equal(2, Stored(directory).Count);
+            TestGrants.Unlock(launch.App.Send, launch.Workspace, second);
+            var page = launch.Open(launch.Workspace, second, tab);
+            launch.Report(page, Second);
+            Assert.Equal([First], launch.Back(page));
+            launch.App.Send(new LockSpace(second));
+            launch.Report(page, First, Second, Third);
+            launch.Clock.Advance(TabHistories.GatheringTime);
+        }
+        Assert.Equal([open], Stored(directory));
+    }
+
+    /// What the Apple apps kept of their tabs themselves becomes the tab's
+    /// file where it may keep one, and never replaces one the core wrote.
+    [Fact]
+    public void HistoriesThePlatformKeptBecomeTheTabsFiles() {
+        using var directory = new StorageDirectory();
+        Guid second = Guid.NewGuid(), elsewhere = Guid.NewGuid(), plain = Guid.NewGuid(), written;
+        var content = new TabContent(Second, View: null, Title: null);
+        using (var launch = new Launch(directory, DevicePlatform.Desktop)) {
+            launch.App.Send(new CreateSpace(launch.Workspace, launch.Window, second));
+            launch.App.Send(new SetSpaceAccess(launch.Workspace, second, SpaceAccessPolicy.DeviceOwnerAuthentication));
+            TestGrants.Unlock(launch.App.Send, launch.Workspace, second);
+            foreach (var (space, tab) in new[] { (second, elsewhere), (launch.Space, plain) })
+                launch.App.Send(new OpenTab(launch.Workspace, launch.Window, space, tab, content, TabPlacement.Current, AfterTabId: null, Shows: false, TabOpening.Beside));
+            (written, _) = launch.Browse(launch.Workspace, launch.Space, First, Second);
+        }
+        using (var launch = new Launch(directory, DevicePlatform.Desktop)) {
+            foreach (var (space, tab) in new[] { (second, elsewhere), (launch.Space, plain), (launch.Space, written), (launch.Space, Guid.NewGuid()) })
+                launch.App.Send(new TakeOverTabHistory(launch.Workspace, space, tab, Second, Archive: null, EngineKind.Chromium, State: [7]));
+            Assert.True(launch.App.Query(new FinishTabHistories()).AreSaved);
+            Assert.Equal(new[] { plain, written }.Order(), Stored(directory).Order());
+            Assert.Equal([7], launch.Restored(launch.Open(launch.Workspace, launch.Space, plain))!.State);
+            var page = launch.Open(launch.Workspace, launch.Space, written);
+            launch.Report(page, Second);
+            Assert.Equal([First], launch.Back(page));
+        }
+    }
+
+    /// A copy of a tab goes back and forward as its source does, whether the
+    /// source's page is open or was last open before a relaunch.
+    [Theory]
+    [InlineData("windows")]
+    [InlineData("desktop")]
+    public void ACopyOfATabTakesItsHistory(string name) {
+        var platform = DevicePlatform.All.Single(candidate => candidate.Name == name);
+        using var directory = new StorageDirectory();
+        Guid tab;
+        using (var launch = new Launch(directory, platform)) {
+            (tab, _) = launch.Browse(launch.Workspace, launch.Space, First, Second);
+            AssertCopyGoesBack(launch, tab);
+        }
+        using (var launch = new Launch(directory, platform)) AssertCopyGoesBack(launch, tab);
+    }
+
+    /// Tabs cleared from the sidebar and taken back go back and forward as they
+    /// did.
+    [Theory]
+    [InlineData("windows")]
+    [InlineData("desktop")]
+    public void AClearedTabTakenBackKeepsItsHistory(string name) {
+        var platform = DevicePlatform.All.Single(candidate => candidate.Name == name);
+        using var directory = new StorageDirectory();
+        using var launch = new Launch(directory, platform);
+        var (kept, _) = launch.Browse(launch.Workspace, launch.Space, First);
+        var (tab, page) = launch.Browse(launch.Workspace, launch.Space, First, Second);
+        var clear = Guid.NewGuid();
+        launch.App.Send(new ClearCurrentTabs(launch.Workspace, launch.Window, launch.Space, clear, KeptTabId: kept));
+        if (!platform.Tabs.ManagesTabPageResidency) launch.App.Send(new ReleasePage(page, KeepsState: true));
+        launch.App.Report(launch.Engine, new PageClosed(page, new PageRestoreState(Second, [1])));
+        var copies = launch.App.Send(new RestoreClearedTabs(launch.Workspace, launch.Window, launch.Space, clear)).OfType<TabCopied>();
+        var restored = launch.Open(launch.Workspace, launch.Space, copies.SingleOrDefault(copy => copy.SourceTabId == tab)?.CopyTabId ?? tab);
+        launch.Report(restored, Second);
+        Assert.Equal([First], launch.Back(restored));
+    }
+
+    /// Where the platform opens the copy's page, it first hands over where its
+    /// source's page is scrolled to.
+    [Fact]
+    public void ACopyOpensWithTheStateItsSourcesPageHandsOver() {
+        using var directory = new StorageDirectory();
+        using var launch = new Launch(directory, DevicePlatform.Desktop);
+        var (tab, source) = launch.Browse(launch.Workspace, launch.Space, First, Second);
+        var copy = Copy(launch, tab);
+        launch.App.Send(new KeepCopiedPageState(source, copy, [4, 5]));
+        var page = launch.Open(launch.Workspace, launch.Space, copy);
+        Assert.Equal((Second, 2), (launch.Restored(page)!.Url, launch.Restored(page)!.State.Length));
+        launch.Report(page, First, Second);
+        Assert.Equal([First], launch.Back(page));
+    }
+
+    /// A tab that returns to its saved address leaves nothing on disk where the
+    /// platform lets its page go afterwards.
+    [Fact]
+    public void ATabThatReturnsToItsSavedAddressLeavesNoFileWhereThePlatformReleasesItsPage() {
+        using var directory = new StorageDirectory();
+        using (var launch = new Launch(directory, DevicePlatform.Desktop)) {
+            var (tab, page) = launch.Browse(launch.Workspace, launch.Space, TabPlacement.Saved, First, Second);
+            launch.App.Send(new ChooseSavedTabClose(launch.Workspace, SavedTabClosePolicy.ReturnToSavedUrl));
+            launch.App.Send(new CloseTab(launch.Workspace, launch.Window, launch.Space, tab));
+            launch.App.Send(new ReleasePage(page, KeepsState: false));
+        }
+        Assert.Empty(Stored(directory));
+    }
+
+    private static void AssertCopyGoesBack(Launch launch, Guid tab) {
+        var page = launch.Open(launch.Workspace, launch.Space, Copy(launch, tab));
+        launch.Report(page, Second);
+        Assert.Equal([First], launch.Back(page));
+    }
+
+    private static Guid Copy(Launch launch, Guid tab) =>
+        launch.App.Send(new DuplicateTab(launch.Workspace, launch.Window, launch.Space, tab, Placement: null, Shows: true))
+            .OfType<TabCopied>().Single().CopyTabId;
+
     /// A Space being deleted, one that returns to its saved address, and files
     /// nothing owns leave nothing behind; past the limit the oldest goes.
     [Fact]
@@ -317,49 +450,23 @@ public sealed class TabHistoryFileTests {
     }
 
     [Fact]
-    public void TheNativeArchiveFollowsAssignmentsAndKeepsAClosedTabUntilItsProfileLocks() {
+    public void AHostsViewsGoWithTheirTabsAndAClosedTabsPageKeepsItsState() {
         using var directory = new StorageDirectory();
         using var launch = new Launch(directory, DevicePlatform.Desktop);
         var workspace = launch.Workspace;
-        var space = Guid.NewGuid();
-        launch.App.Send(new CreateSpace(workspace, launch.Window, space));
-        var (tab, page) = launch.Browse(workspace, space, First, Second);
-        var profile = launch.App.Workspace(workspace).Current.KnownSpace(space).ProfileId;
-        var resident = new TabPageAssignment(tab, space, profile);
-        var stale = resident with { ProfileId = Guid.NewGuid() };
-        Assert.Equal(resident, launch.App.Query(new ArchivedPageHistory(page)).File);
-        var request = new ReconcileTabPages(workspace, [resident], [resident, stale], HistoryRevision: 0);
-        var open = launch.App.Query(request);
-        Assert.Empty(open.Release);
-        Assert.Equal([stale], open.DiscardCopies);
-        var initial = Assert.IsType<TabHistoryMembership>(open.History);
-        Assert.Contains(tab, initial.Profiles.Single(history => history.ProfileId == profile).TabIds);
-        request = request with { HistoryRevision = initial.Revision };
-        Assert.Null(launch.App.Query(request).History);
+        var (tab, _) = launch.Browse(workspace, launch.Space, First, Second);
+        var profile = launch.App.Workspace(workspace).Current.KnownSpace(launch.Space).ProfileId;
+        var resident = new TabPageAssignment(tab, launch.Space, profile);
+        var moved = resident with { ProfileId = Guid.NewGuid() };
+        Assert.Empty(launch.App.Query(new ReconcileTabPages(workspace, [resident])).Release);
+        Assert.Equal([tab], launch.App.Query(new ReconcileTabPages(workspace, [moved])).Release);
 
-        launch.App.Send(new CloseTab(workspace, launch.Window, space, tab));
-        var closed = launch.App.Query(request);
+        launch.App.Send(new CloseTab(workspace, launch.Window, launch.Space, tab));
+        var closed = launch.App.Query(new ReconcileTabPages(workspace, [resident]));
         Assert.Equal([tab], closed.Release);
-        Assert.Equal([tab], closed.Archive);
-        Assert.Null(closed.History);
-        Assert.Contains(resident, closed.DiscardCopies);
-        Assert.Empty(launch.App.Query(request with { Residents = [stale] }).Archive);
-        launch.App.Send(new SetSpaceAccess(workspace, space, SpaceAccessPolicy.DeviceOwnerAuthentication));
-        launch.App.Send(new LockSpace(space));
-        Assert.Null(launch.App.Query(new ArchivedPageHistory(page)).File);
-        var locked = Assert.IsType<TabHistoryMembership>(launch.App.Query(request).History);
-        Assert.Empty(locked.Profiles.Single(history => history.ProfileId == profile).TabIds);
-    }
-
-    /// The Apple apps keep these histories themselves until the core opens
-    /// their pages, so only one of the two ever writes.
-    [Fact]
-    public void ACoreWhosePlatformOpensItsPagesWritesNone() {
-        foreach (var platform in new[] { DevicePlatform.Desktop, DevicePlatform.Mobile }) {
-            using var directory = new StorageDirectory();
-            using (var launch = new Launch(directory, platform)) launch.Browse(launch.Workspace, launch.Space, First, Second);
-            Assert.False(Directory.Exists(Folder(directory)));
-        }
+        Assert.Equal([tab], closed.Archived);
+        Assert.Empty(launch.App.Query(new ReconcileTabPages(workspace, [moved])).Archived);
+        Assert.Equal([tab], launch.App.Query(new ReconcileTabPages(Guid.NewGuid(), [resident])).Release);
     }
 
     #endregion

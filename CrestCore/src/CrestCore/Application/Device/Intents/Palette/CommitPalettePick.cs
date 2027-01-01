@@ -117,9 +117,9 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
     /// Loads the address in a page that already shows the origin's tab.
     private void LoadInPage(Page page, PaletteAddressTarget target, PaletteCommitContext context) {
         var app = context.App;
-        Navigate.Load(app.Pages, new CoreTurn(app, context.Changes), page.Id, (provider, internalPages) =>
-            AddressResolution.Held(target.Address, internalPages)
-            ?? AddressResolution.Loading(target.Address, provider, internalPages), Fallback(target));
+        Navigate.Load(app.Pages, new CoreTurn(app, context.Changes), page.Id, (provider, capabilities) =>
+            AddressResolution.Held(target.Address, capabilities)
+            ?? AddressResolution.Loading(target.Address, provider, capabilities), Fallback(target));
         app.PublishEngines(context.Changes.Publish);
     }
 

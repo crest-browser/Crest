@@ -7,26 +7,16 @@ struct MobileBrowserTransientOverlaySurface: View {
 
     var body: some View {
         BrowserTransientOverlayContent(
-            requestID: model.request.id,
             space: model.spaceModel,
             browser: model.browser,
             spaceAccess: spaceAccess,
-            // The overlay is the whole screen here, so a Space disappearing
-            // under it leaves nothing to explain the loss against.
-            unavailableSpacePresentation: .immediateDismissal,
-            selectSpace: model.selectLockedSpace,
-            dismissUnavailable: model.dismissUnavailableRequest
+            selectSpace: model.selectLockedSpace
         ) {
             MobileBrowserTransientUnlockedContent(
                 model: model,
                 presentationPhase: presentationPhase
             )
         }
-        .modifier(
-            MobileBrowserTransientLifecycleModifier(
-                model: model,
-                spaceAccess: spaceAccess
-            )
-        )
+        .modifier(MobileBrowserTransientLifecycleModifier(model: model))
     }
 }

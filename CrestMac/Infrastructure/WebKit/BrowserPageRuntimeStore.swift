@@ -31,8 +31,8 @@ final class BrowserPageRuntimeStore {
     }
     var nativeTabs: BrowserNativeTabStore { host.nativeTabs }
 
-    init(archive: (any BrowserTabStateArchiving)? = nil) {
-        host = BrowserPageHost(archive: archive)
+    init() {
+        host = BrowserPageHost()
         host.dropPresentation = { [weak self] in self?.removePresentation(of: $0) }
     }
 

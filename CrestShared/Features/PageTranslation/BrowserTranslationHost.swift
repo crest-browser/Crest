@@ -32,7 +32,7 @@ struct BrowserTranslationHost: ViewModifier {
     private struct Detection: Equatable {
         let documentRevision: Int
         let isActive: Bool
-        let isLoading: Bool
+        let canDetect: Bool
         let isReaderActive: Bool
         let isInBackground: Bool
         let automaticallyTranslates: Bool
@@ -41,13 +41,15 @@ struct BrowserTranslationHost: ViewModifier {
 
     private var detection: Detection {
         Detection(
-            documentRevision: translation.documentRevision, isActive: isActive, isLoading: isLoading,
+            documentRevision: translation.documentRevision, isActive: isActive,
+            canDetect: isActive && !isLoading && !isReaderActive && !page.live.isViewingSource,
             isReaderActive: isReaderActive, isInBackground: scenePhase == .background,
             automaticallyTranslates: automaticallyTranslates, languageRules: languageRules)
     }
 
     func body(content: Content) -> some View {
         let configuration = translation.configuration
+        let detection = self.detection
         return
             content
             .task(id: detection) {
@@ -57,7 +59,7 @@ struct BrowserTranslationHost: ViewModifier {
                     languageRules: languageRules)
                 translation.setActive(
                     isActive && !isReaderActive && scenePhase != .background, in: document, hostID: hostID)
-                guard !isLoading, !isReaderActive, isActive else { return }
+                guard detection.canDetect else { return }
                 await translation.detect()
                 await translation.automaticallyTranslateIfAvailable(enabled: automaticallyTranslates)
             }

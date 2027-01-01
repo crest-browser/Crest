@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 #region Queries
@@ -11,21 +13,8 @@ public sealed record PageLoadingPresented(bool WaitsForPaint, bool RevealsDocume
 /// The entries a page can go back and forward to, nearest first.
 public sealed record PageHistoryList(IReadOnlyList<PageHistoryEntry> Back, IReadOnlyList<PageHistoryEntry> Forward);
 
-/// The native view or pending copy a host holds for one tab.
-public sealed record TabPageAssignment(Guid TabId, Guid SpaceId, Guid ProfileId);
-
-/// A page's history for a temporary copy, plus the assignment that may
-/// keep it and its engine state on disk, if any.
-public sealed record PageHistoryArchive(byte[]? Archive, TabPageAssignment? File) {
-    #region Static Variables
-
-    /// Both formats cap a single file at four MiB. The least recently
-    /// written file goes first in its Space or native profile.
-    public const int MaximumBytes = 4 * 1024 * 1024;
-    public const int MaximumFiles = 100;
-
-    #endregion
-}
+/// Whether the tabs' back and forward histories are all on disk.
+public sealed record TabHistoriesSaved(bool AreSaved);
 
 /// The HTTP(S) host whose zoom a page's address follows, and the zoom its
 /// profile keeps for that host, or null while the host follows the device's
@@ -48,14 +37,22 @@ public sealed record TabPageLoadRequested(Guid WorkspaceId, Guid WindowId, Guid 
 /// tab that owns the page, when it has one, shows the address and the page's
 /// title, and the Space's history holds a visit when the address is one
 /// history keeps. A Quick Window or Peek page has no tab.
-public sealed record NavigationRecorded(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid? TabId, string Url) : Change;
+public sealed record NavigationRecorded(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid? TabId, string Url) : Change {
+    #region Actions - Queueing
+
+    /// Keeps a Quick Window in use from archiving itself.
+    internal override void Queued(CrestApp app) => app.TransientWindows.PageMoved(PageId, app.Clock.Now);
+
+    #endregion
+}
 
 /// The core adopted a page its engine opened by itself as the page `PageId`
 /// names, owned by the tab `TabId` it opened in `SpaceId` of the workspace
 /// `WorkspaceId`. The window `WindowId` names hosts the page, and shows the
-/// tab when `Shows`.
-public sealed record OfferedPageAdopted(Guid PageId, Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, bool Shows)
-    : Change;
+/// tab when `Shows`. `FromQuickWindow` says the person asked for the tab in a
+/// Quick Window, so a browser window has to come forward to show it.
+public sealed record OfferedPageAdopted(Guid PageId, Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, bool Shows,
+    bool FromQuickWindow) : Change;
 
 /// The core adopted a window the page `SourcePageId` names asked for, which
 /// its engine opened by itself, as the Quick Window page `PageId` names, in

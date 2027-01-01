@@ -269,6 +269,17 @@ public sealed record ZoomsWithViewport : Rejection {
     #endregion
 }
 
+/// The tab shows the page’s original source.
+public sealed record TranslationUnavailableForSource : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "Translation isn’t available while viewing page source.";
+
+    #endregion
+}
+
 /// Reader finds no article in the page.
 public sealed record NothingToRead : Rejection {
     #region Variables

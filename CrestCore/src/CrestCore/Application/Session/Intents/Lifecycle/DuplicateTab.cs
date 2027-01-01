@@ -27,7 +27,7 @@ public sealed record DuplicateTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId,
             position?.InsertionIndex(edited, TabId));
         if (position is not null && workspace.NewTabsJoinFolder(turn.Basis))
             edited.JoinFolderOf(TabId, copy.Id, turn.Now, followsOrigin: position.PlacesAfterCurrent);
-        var copied = workspace.StartFromSourcePage(space, copy, TabId, WindowId, turn.Pages);
+        var copied = workspace.StartFromSourcePage(copy, TabId, WindowId, turn.Pages);
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         if (Shows && followUp.Follows) followUp.ShowTab(space.Id, copy.Id).ShowSpace(space.Id);
         return new(turn.Basis.Replacing(edited.Capture(space)), SyncStaging.Creation, followUp,

@@ -60,9 +60,6 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// device whose core keeps none there.
     internal TabHistories? Histories { get; } = historyFolder is null ? null : new(historyFolder, device);
 
-    /// Membership of the persistent workspace's per-profile archives.
-    internal ProfileHistories ProfileHistories { get; } = new();
-
     /// The tabs a launch loads again.
     internal TabReopening Reopening { get; } = new(device);
 
@@ -86,10 +83,6 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     /// The engines a page is open on.
     public IReadOnlySet<EngineKind> HostingEngines => open.Values.Select(page => page.Engine.Kind).ToHashSet();
-
-    /// Whether the engine new pages open on shows internal pages, such as an
-    /// engine's settings.
-    public bool OpensInternalPages => engines.Default?.Supports(EngineCapability.InternalPages) == true;
 
     #endregion
 
@@ -205,9 +198,11 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     internal Engine? Chosen(SpaceState space, TabState? tab) => tab?.Url is { } url ? Chosen(space, url) : null;
 
     /// The registered engine chosen in `space` for the site `url` belongs to,
-    /// or null when none is. The person's choice comes first; a protected
-    /// video service otherwise opens in an engine that plays its media.
+    /// or null when none is. Source opens in its viewer. A site follows the
+    /// person's choice, then a protected video service uses an engine that
+    /// plays its media.
     internal Engine? Chosen(SpaceState space, string url) {
+        if (AddressResolution.IsViewSource(url)) return engines.SourceViewerEngine;
         if (new WebAddress(url).Origin is not { } origin) return null;
         if (device.ChosenEngine(space.Id, origin) is { } kind) return engines.Registered(kind);
         return ProtectedMediaService.Serving(origin) is not null ? engines.PlayingProtectedMedia(except: null) : null;
@@ -278,6 +273,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         if (page.TabId is null) {
             if (!workspace.IsDeleting(page.SpaceId) && workspace.Current.Space(page.SpaceId) is not null)
                 turn.Changes.Publish(new TransientPageClosed(page.Id, page.WorkspaceId));
+            turn.App.TransientWindows.PageClosed(page.Id, turn);
             if (page.HasQuickWindowFrame) new ReleasePage(page.Id, KeepsState: false).Apply(this, turn);
             return;
         }
@@ -390,9 +386,12 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     /// A saved tab starts over when next opened. Keep a live page's back
     /// and forward history, including its file while that page stays open.
-    internal void ForgetRestoration(Guid workspaceId, Guid tabId) {
+    /// `leaving` names the pages the platform is about to let go.
+    internal void ForgetRestoration(Guid workspaceId, Guid tabId, params ReadOnlySpan<Page> leaving) {
         Kept.ForgetTab(workspaceId, tabId);
-        if (workspaceId == device.PersistentWorkspace && !open.Values.Any(page => page.WorkspaceId == workspaceId && page.TabId == tabId))
+        foreach (var page in open.Values)
+            if (page.WorkspaceId == workspaceId && page.TabId == tabId && !leaving.Contains(page)) return;
+        if (workspaceId == device.PersistentWorkspace)
             Histories?.Forget(tabId);
     }
 
@@ -573,14 +572,6 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         if (Kept.Closed(pageId) is { } closed) Histories?.Keep(closed);
     }
 
-    /// The tab `tabId` of `space` takes on `history`, which its archive kept
-    /// across a relaunch, for its next page. A tab that has a page, or holds
-    /// a history it kept since, keeps that instead.
-    internal void KeepArchivedHistory(Guid workspaceId, SpaceState space, Guid tabId, PageHistory history) {
-        if (open.Values.Any(page => page.WorkspaceId == workspaceId && page.TabId == tabId)) return;
-        Kept.KeepArchived(workspaceId, space.Id, tabId, history);
-    }
-
     /// Has the tab `tabId` of `space` take back what its file kept, before its
     /// next page opens, unless its last page kept something since.
     internal void Recall(Guid workspaceId, SpaceState space, Guid tabId) {
@@ -588,26 +579,43 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         if (Histories.Read(workspaceId, space.Id, tabId) is { } stored) Kept.KeepStored(workspaceId, space.Id, tabId, stored);
     }
 
-    /// A temporary copy can take the history without granting permission to
-    /// write a file. A native archive needs the same owner as the live tab
-    /// or the entry it left in the Archive, even if the engine has no history yet.
-    internal PageHistoryArchive ArchivedHistory(Guid pageId) {
-        if (Hosted(pageId) is { TabId: { } tabId } page)
-            return Archive(page.WorkspaceId, page.SpaceId, tabId, page.History);
-        if (Kept.Closed(pageId) is { } closed)
-            return Archive(closed.WorkspaceId, closed.SpaceId, closed.TabId, closed.History);
-        return new(null, null);
+    /// Keeps, for the first page of the copy `copied` names, the back and
+    /// forward history of its source as the source's page or last page holds
+    /// it now, or its file, which stays until the end of the turn even when
+    /// the source went with the command that copied it. A copy in another
+    /// Space starts afresh.
+    internal void KeepCopy(TabCopied copied) {
+        if (device.Attached(copied.WorkspaceId) is not { } workspace
+            || Holding(workspace.Current, copied.CopyTabId) is not { } space || workspace.IsLocked(space)) return;
+        if (Holding(workspace.Current, copied.SourceTabId) is { } from && from.Id != space.Id) return;
+        var live = open.Values.FirstOrDefault(page => page.WorkspaceId == copied.WorkspaceId && page.TabId == copied.SourceTabId);
+        var (history, state) = live is not null ? (live.History, null)
+            : Kept.Held(copied.WorkspaceId, copied.SourceTabId) is { History: { } held } kept ? (held, kept.State)
+            : Histories?.ReadSource(space.Id, copied) is { } stored ? (stored.History, stored.State) : default;
+        if (PageHistory.Unarchive(history?.Archive()) is { } copy)
+            Kept.KeepStored(copied.WorkspaceId, space.Id, copied.CopyTabId, new(copy, state));
     }
 
-    private PageHistoryArchive Archive(Guid workspaceId, Guid spaceId, Guid tabId, PageHistory history) {
-        if (device.Attached(workspaceId) is not { IsPrivateBrowsing: false } workspace || workspace.IsDeleting(spaceId))
-            return new(null, null);
-        var session = workspace.Current;
-        if (session.ViewedSpace(spaceId) is not { } space || workspace.IsLocked(space)) return new(null, null);
-        var file = TabHistories.Keeping(workspace, session, space).Contains(tabId)
-            ? new TabPageAssignment(tabId, spaceId, space.ProfileId) : null;
-        return new(history.Archive(), file);
+    /// Takes back what the file of the tab `moving` takes to another workspace
+    /// kept, while its workspace still holds it.
+    internal void RecallMoving(MoveTabToWindow moving) {
+        if (!HasPage(moving.WorkspaceId, moving.TabId) && device.Attached(moving.WorkspaceId)?.Current.ViewedSpace(moving.SpaceId) is { } space)
+            Recall(moving.WorkspaceId, space, moving.TabId);
     }
+
+    /// Has the tab `putAway` names start over: nothing it kept on disk stays, and the
+    /// page the platform is about to let go writes nothing any more.
+    internal void StartOver(TabPagePutAway putAway) {
+        var leaving = PagesPutAway(putAway.WorkspaceId, putAway.WindowId, putAway.SpaceId, putAway.TabId, putAway.ReleasesPage).ToArray();
+        foreach (var page in leaving) Histories?.Opened(page);
+        ForgetRestoration(putAway.WorkspaceId, putAway.TabId, leaving);
+    }
+
+    private bool HasPage(Guid workspaceId, Guid tabId) =>
+        open.Values.Any(page => page.WorkspaceId == workspaceId && page.TabId == tabId);
+
+    private static SpaceState? Holding(SessionState session, Guid tabId) =>
+        session.Spaces.FirstOrDefault(space => space.Tabs.Any(tab => tab.Id == tabId));
 
     /// The tab a page belongs to, as its Space holds it now.
     internal TabState? Tab(Page page) => page.TabId is { } tabId ? Held(page.WorkspaceId, page.SpaceId, tabId) : null;
@@ -628,8 +636,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     private bool RetainsTabState(Guid workspaceId, Guid spaceId, Guid tabId) =>
         RetainingSpace(workspaceId, spaceId) is { } space
-        && (space.Tabs.Any(tab => tab.Id == tabId)
-            || (device.Platform.Tabs.ManagesTabPageResidency && space.ArchivedTabs.Any(entry => entry.Tab.Id == tabId)));
+        && (space.Tabs.Any(tab => tab.Id == tabId) || space.ArchivedTabs.Any(entry => entry.Tab.Id == tabId));
 
     private SpaceState? RetainingSpace(Guid workspaceId, Guid spaceId) =>
         device.Attached(workspaceId) is { } workspace && !workspace.IsDeleting(spaceId)

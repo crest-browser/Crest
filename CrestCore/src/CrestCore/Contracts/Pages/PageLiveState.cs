@@ -1,3 +1,5 @@
+using CrestCore.Domain;
+
 namespace CrestCore.Contracts;
 
 /// The live state of a page that rules and views read: what its engine last
@@ -25,6 +27,12 @@ public sealed record PageLiveState(string? Url, string? PendingUrl, string Title
     /// A page another one opened shows the address it was opened for.
     [Resolved]
     public string? Address => Failure?.Url ?? RequestedUrl ?? Url;
+
+    /// The address can show source before it loads, and the document can
+    /// still show source while the next address loads.
+    [Resolved]
+    public bool IsViewingSource => (Address is { } address && AddressResolution.IsViewSource(address))
+        || (Url is { } url && AddressResolution.IsViewSource(url));
 
     /// What an address field shows for `Address`, as `WebAddress.Display`
     /// reads it, or null while the page shows none.

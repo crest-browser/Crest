@@ -56,7 +56,7 @@ public sealed class PageResidencyTests {
     }
 
     [Fact]
-    public void AnUnloadedTabRestoresItsPageOnceAtTheSameAddressAndAClosedTabFreesWhatItKept() {
+    public void AnUnloadedTabRestoresItsPageOnceAtTheSameAddressAndAReopenedOneToo() {
         var (app, engine, binding, clock, workspace, window, space, _) = ResidentHost();
         using var disposal = app;
         var (tab, page) = ShowNewTab(app, engine, clock, workspace, window, space, "https://kept.example/");
@@ -78,10 +78,10 @@ public sealed class PageResidencyTests {
         app.Send(new OpenPage(Guid.NewGuid(), workspace, space, tab, window));
         Assert.Null(Assert.IsType<CreatePage>(binding.Commands[^1]).RestoreState);
 
-        // A tab that closes frees what it kept, even when it is reopened later.
+        // A tab that closes into the Archive keeps it for when it is reopened.
         app.Send(new CloseTab(workspace, window, space, other));
         app.Send(new RestoreArchivedTab(workspace, window, space, other));
-        app.Send(new OpenPage(Guid.NewGuid(), workspace, space, other, window));
-        Assert.Null(Assert.IsType<CreatePage>(binding.Commands[^1]).RestoreState);
+        var anew = HostedPage(app, workspace, space, other, window);
+        Assert.Equal("https://other.example/", binding.Commands.OfType<CreatePage>().Single(command => command.PageId == anew).RestoreState?.Url);
     }
 }

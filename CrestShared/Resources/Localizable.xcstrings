@@ -5442,6 +5442,9 @@
     "Crest couldn’t complete that. Try again." : {
 
     },
+    "Crest couldn’t confirm which program this agent is. Ask the person to restart the agent and try again." : {
+
+    },
     "Crest couldn’t copy that password." : {
       "localizations" : {
         "ar" : {
@@ -5607,9 +5610,6 @@
 
     },
     "Crest couldn’t see the page." : {
-
-    },
-    "Crest couldn’t tell which program this agent is." : {
 
     },
     "Crest couldn’t update iCloud synchronization." : {
@@ -12789,9 +12789,6 @@
         }
       }
     },
-    "Peek Unavailable" : {
-
-    },
     "Pending uploads" : {
       "localizations" : {
         "ar" : {
@@ -17392,9 +17389,6 @@
         }
       }
     },
-    "Space Unavailable" : {
-
-    },
     "Space: %@" : {
 
     },
@@ -18812,9 +18806,6 @@
     "The Space is no longer available." : {
 
     },
-    "The Space that opened this Peek is no longer available." : {
-
-    },
     "The Space’s open tabs, folders and Split Views." : {
 
     },
@@ -19305,9 +19296,6 @@
     "This program isn’t signed by a developer." : {
 
     },
-    "This Quick Window cannot reconnect to its original browsing profile." : {
-
-    },
     "This release is available from the Crest website." : {
 
     },
@@ -19769,6 +19757,9 @@
 
     },
     "Translation could not finish. %@" : {
+
+    },
+    "Translation isn’t available while viewing page source." : {
 
     },
     "Translation Options" : {

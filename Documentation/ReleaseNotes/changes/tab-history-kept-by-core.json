@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "tab-history-kept-by-core",
+      "category": "improved",
+      "message": "Tabs keep their Back and Forward history more reliably when Crest restarts.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "duplicated-tab-keeps-history",
+      "category": "improved",
+      "message": "A duplicated tab keeps the Back and Forward history of the tab it came from.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

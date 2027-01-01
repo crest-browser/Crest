@@ -25,6 +25,12 @@ export class PaletteInput implements PaletteField {
     /** Where the mirrored text ends, in the field's coordinates. */
     public left = $state(0);
 
+    /** Whether the field has text and all of it is selected. */
+    private get selectsAll(): boolean {
+        const element = this.native;
+        return !!element?.value && element.selectionStart === 0 && element.selectionEnd === element.value.length;
+    }
+
     // #endregion
 
     // #region Constructors
@@ -109,7 +115,8 @@ export class PaletteInput implements PaletteField {
             this.selection[1] === element.selectionEnd
         )
             return;
-        this.report();
+        if (this.selectsAll && this.model.completion) this.selectAll();
+        else this.report();
     }
 
     /** Keeps composition local until its committed edit arrives. */
@@ -140,10 +147,11 @@ export class PaletteInput implements PaletteField {
         this.report();
     }
 
-    /** Selects everything in the field and shows it from its start. */
+    /** Selects everything in the field, a completion it shows too, and shows it from its start. */
     public selectAll(): void {
         const element = this.native;
         if (!element) return;
+        this.model.acceptCompletion();
         element.focus();
         element.select();
         element.scrollLeft = 0;

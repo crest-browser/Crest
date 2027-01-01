@@ -3,25 +3,21 @@ import SwiftUI
 struct BrowserQuickWindowActivityLifecycleModifier: ViewModifier {
     let model: BrowserQuickWindowModel
     let spaceAccess: BrowserSpaceAccessController
-    let dismiss: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
         content
-            .task(id: model.selectedAssignment) {
+            .task(id: model.assignment) {
                 model.preparePage(isActive: scenePhase == .active)
             }
-            .onChange(of: model.wasClosedByPage) { _, closed in
-                if closed { dismiss() }
-            }
-            .task(id: model.archiveTimer) {
-                guard await model.waitUntilArchiveIsDue() else { return }
-                model.archivePageIfNeeded()
-                dismiss()
+            .onChange(of: model.page?.corePage.id, initial: true) { _, pageID in
+                guard let pageID else { return }
+                let registration = RegisterQuickWindowSurface(pageID: pageID, windowID: model.request.id)
+                _ = try? model.browser.core.send(registration)
             }
             .onChange(of: scenePhase) { _, phase in
-                model.setActive(phase == .active)
+                model.window.setActive(phase == .active)
                 guard phase != .active else { return }
                 if phase == .inactive {
                     spaceAccess.lockAllForInactiveScene()

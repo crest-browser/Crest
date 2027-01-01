@@ -13,7 +13,7 @@ final class BrowserPeekModelTests: XCTestCase {
         let child = try XCTUnwrap(seed.spaces.first { $0.membership?.primaryID == primary.id })
         seed.spaces[0].tabs.append(pin)
         let browser = BrowserStore.hostingPages(seed, showing: primary.id, tabs: [primary.id: pin.id])
-        let coordinator = BrowserTransientBrowsingCoordinator()
+        let coordinator = BrowserTransientBrowsingCoordinator(browser: browser)
         let pages = BrowserPagePool(browser: browser, transientBrowsing: coordinator)
         let mirror = BrowserPagePool(browser: browser.makeWindowStore(), runtimeStore: pages.runtimeStore)
         pages.select()
@@ -43,10 +43,13 @@ final class BrowserPeekModelTests: XCTestCase {
     /// A long press or a link drag makes the page before the Peek is let go,
     /// and an icon found that early is announced only once.
     func testAnIconFoundBeforeThePeekIsLetGoShowsOnItsTab() throws {
-        let coordinator = BrowserTransientBrowsingCoordinator()
-        let assignment = BrowserSpaceRuntimeAssignment(spaceID: UUID(), profileID: UUID())
+        let source = makeSpace(name: "Source")
+        let browser = BrowserStore.hostingPages(SessionState.Seed(spaces: [source]))
+        let coordinator = BrowserTransientBrowsingCoordinator(browser: browser)
+        let assignment = BrowserSpaceRuntimeAssignment(space: source)
         let request = BrowserPeekRequest(
-            url: try XCTUnwrap(URL(string: "https://peeked.example")), sourceTabID: UUID(), sourceTitle: "Source",
+            url: try XCTUnwrap(URL(string: "https://peeked.example")),
+            sourceTabID: try XCTUnwrap(source.tabs.first?.id), sourceTitle: "Source",
             spaceAssignment: assignment)
         let tab = BrowserTabRuntimeAssignment(tabID: request.sourceTabID, in: assignment)
         let icon = FaviconAssets.Image(Data([1, 2, 3]))
@@ -62,15 +65,15 @@ final class BrowserPeekModelTests: XCTestCase {
     func testCrossSpacePromotionRebuildsUnderTheDestinationProfile() throws {
         let context = try makeContext()
         context.model.preparePage(isActive: true)
-        let sourcePage = try XCTUnwrap(context.model.pageLease?.page)
+        let sourcePage = try XCTUnwrap(context.model.window.lease?.page)
 
         XCTAssertTrue(
             context.model.promote(
                 to: BrowserSpaceRuntimeAssignment(space: context.destination)
             )
         )
-        XCTAssertTrue(context.model.wasPromoted)
-        XCTAssertNil(context.model.pageLease?.page)
+        XCTAssertTrue(context.model.window.isKept)
+        XCTAssertNil(context.model.window.lease?.page)
         XCTAssertFalse(context.pages.activePage === sourcePage)
         XCTAssertEqual(
             context.pages.activePage?.profileID,
@@ -96,7 +99,7 @@ final class BrowserPeekModelTests: XCTestCase {
     func testRelockedSourceRejectsLatePromotionPrepareAndRestore() async throws {
         let context = try makeContext(workspaceKind: .persistent)
         context.model.preparePage(isActive: true)
-        let lease = try XCTUnwrap(context.model.pageLease)
+        let lease = try XCTUnwrap(context.model.window.lease)
         XCTAssertNil(context.browser.updateSpaceAccessPolicy(.deviceOwnerAuthentication, in: context.source.id))
         let lockedSource = try XCTUnwrap(context.browser.spaceModel(context.source.id))
 
@@ -111,18 +114,18 @@ final class BrowserPeekModelTests: XCTestCase {
         )
 
         lease.releaseForMemoryPressure()
-        context.model.restorePage()
+        context.model.window.restorePage()
         XCTAssertNil(lease.page)
-        XCTAssertNil(context.model.pageLease)
-        XCTAssertFalse(context.model.preparePage(isActive: true))
-        XCTAssertNil(context.model.pageLease)
+        XCTAssertNil(context.model.window.lease)
+        context.model.preparePage(isActive: true)
+        XCTAssertNil(context.model.window.lease)
         XCTAssertEqual(context.coordinator.peekRequest, context.request)
 
         let didUnlock = await context.spaceAccess.unlock(lockedSource)
         XCTAssertTrue(didUnlock)
-        XCTAssertTrue(context.model.preparePage(isActive: true))
+        context.model.preparePage(isActive: true)
         XCTAssertEqual(
-            context.model.pageLease?.assignment,
+            context.model.window.lease?.assignment,
             BrowserSpaceRuntimeAssignment(space: lockedSource)
         )
     }
@@ -151,7 +154,7 @@ final class BrowserPeekModelTests: XCTestCase {
             sourceTitle: source.settings.name,
             spaceAssignment: BrowserSpaceRuntimeAssignment(space: source)
         )
-        let coordinator = BrowserTransientBrowsingCoordinator()
+        let coordinator = BrowserTransientBrowsingCoordinator(browser: browser)
         coordinator.presentPeek(request)
         let spaceAccess = BrowserSpaceAccessController(
             authenticator: BrowserPreviewAuthenticator(result: true)
@@ -168,6 +171,7 @@ final class BrowserPeekModelTests: XCTestCase {
             spaceAccess: spaceAccess,
             model: BrowserPeekModel(
                 request: request,
+                window: try XCTUnwrap(coordinator.window(for: request.id)),
                 browser: browser,
                 pages: pages,
                 spaceAccess: spaceAccess,

@@ -50,13 +50,13 @@ public sealed partial class Palette {
     /// default engine opens internal pages or not, under the device's
     /// `app` preferences and its search `catalog`, with what the Space's
     /// `memory` holds, offering the workspace's other `spaces`, at `now`.
-    public Palette(SpaceState? space, Guid? shownTabId, bool isPrivate, bool allowsInternalPages, AppPreferences app,
+    public Palette(SpaceState? space, Guid? shownTabId, bool isPrivate, NavigationCapabilities capabilities, AppPreferences app,
         SearchCatalog catalog, PaletteMemory memory, IReadOnlyList<SpaceState> spaces, DateTimeOffset now) {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(spaces);
-        context = new(space, shownTabId, isPrivate, allowsInternalPages, app.Palette, catalog, memory, spaces, now);
+        context = new(space, shownTabId, isPrivate, capabilities, app.Palette, catalog, memory, spaces, now);
     }
 
     #endregion
@@ -132,6 +132,11 @@ public sealed partial class Palette {
     /// completes nothing, so only a calculation may lead above the search,
     /// and Return does what the field shows.
     private PaletteAnswer Typed(PaletteQuery query, PaletteRankingInput question) {
+        // Even an incomplete source address can contain a private path or query.
+        if (AddressResolution.IsViewSource(query.Text)) {
+            var source = Intents(query);
+            return Answered(source.Count == 0 ? [] : [new(PaletteSection.Intent, source)]);
+        }
         // Only a registered handler gets this action. Never complete a deep
         // link, learn it, or send its contents to a suggestion provider.
         var name = question.ExternalApplicationName;

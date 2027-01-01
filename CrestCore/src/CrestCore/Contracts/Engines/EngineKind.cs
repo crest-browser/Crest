@@ -21,9 +21,9 @@ public sealed class EngineKind {
     #region Static Variables
 
     public static readonly EngineKind Chromium = new(name: "chromium", title: "Chromium", mark: EngineMark.Globe,
-        pageDescription: "Runs in Chromium", supportsPagePerformanceSettings: false, appliesContentRules: false);
+        pageDescription: "Runs in Chromium", supportsPagePerformanceSettings: false, appliesContentRules: false, supportsViewSource: true);
     public static readonly EngineKind WebKit = new(name: "webkit", title: "WebKit", mark: EngineMark.StackedTile,
-        pageDescription: "Runs in WebKit", supportsPagePerformanceSettings: true, appliesContentRules: true);
+        pageDescription: "Runs in WebKit", supportsPagePerformanceSettings: true, appliesContentRules: true, supportsViewSource: false);
 
     public static IReadOnlyList<EngineKind> All { get; } = [Chromium, WebKit];
 
@@ -63,18 +63,22 @@ public sealed class EngineKind {
     /// the compiled filter.
     public bool AppliesContentRules { get; }
 
+    /// Whether this engine can display a document in a view-source: tab.
+    internal bool SupportsViewSource { get; }
+
     #endregion
 
     #region Constructors
 
     private EngineKind(string name, string title, EngineMark? mark, string pageDescription,
-        bool supportsPagePerformanceSettings, bool appliesContentRules) {
+        bool supportsPagePerformanceSettings, bool appliesContentRules, bool supportsViewSource) {
         Name = name;
         Title = title;
         Mark = mark;
         PageDescription = pageDescription;
         SupportsPagePerformanceSettings = supportsPagePerformanceSettings;
         AppliesContentRules = appliesContentRules;
+        SupportsViewSource = supportsViewSource;
     }
 
     #endregion

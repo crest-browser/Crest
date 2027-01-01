@@ -177,7 +177,7 @@ export class BrowserWindowModel implements CardHost {
     public readonly pieces: LayoutPieces;
 
     /** The layout editor over the window, which Customize Layout opens. */
-    public readonly layoutEditor = new LayoutEditorState();
+    public readonly layoutEditor: LayoutEditorState;
 
     /** The bars along the window\'s top and bottom, which may hide off their edges. */
     public readonly edges: WindowEdges;
@@ -218,6 +218,13 @@ export class BrowserWindowModel implements CardHost {
         );
     }
 
+    /** Whether a page the window shows asks for a permission, or for what to share, at its own place. */
+    private get isAskedByPage(): boolean {
+        const pageIds = [this.windowPeek.commandPageId, this.projection.page?.id];
+        const prompts = WindowPrompts.of(this.session);
+        return !!this.shareSources.offer || pageIds.some((pageId) => pageId && prompts?.permissionOn(pageId));
+    }
+
     /** Whether the workspace is private. */
     public get isPrivate(): boolean {
         return this.projection.isPrivate;
@@ -251,6 +258,19 @@ export class BrowserWindowModel implements CardHost {
     public constructor(source: BrowserWindowSource) {
         this.source = source;
         this.browsing = $derived(new Browsing(this.session));
+        const model = this;
+        this.layoutEditor = new LayoutEditorState({
+            get isAsked() {
+                return model.windowQuestions.current !== null;
+            },
+            get isAskedByPage() {
+                return model.isAskedByPage;
+            },
+            clearWindow: () => {
+                model.palette.giveWay();
+                model.utilities.dismiss();
+            },
+        });
         const opened = untrack(() => source.session);
         const downloads = new Downloads(opened);
         const contents = new WindowContents(opened);
@@ -363,6 +383,7 @@ export class BrowserWindowModel implements CardHost {
             untrack(() => source.menuLayer),
             windowQuestions,
             this.shareSources,
+            this.layoutEditor,
         );
         const infoBars = new WindowInfoBars(opened);
         new ArchivedPageSharing(opened);
@@ -375,7 +396,6 @@ export class BrowserWindowModel implements CardHost {
         const browsing = untrack(() => this.browsing);
         $effect(() => opened.state.subscribe((batch) => pages.observe(batch)));
         const layout = new WindowChromeLayout(opened, projection, windowSidebar);
-        const model = this;
         new WindowActionPerformer({
             session: opened,
             window: new HostWindow(opened),

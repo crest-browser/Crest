@@ -66,9 +66,9 @@ public sealed class BrowserTab {
     /// A page reporting where it landed and what it is called. A URL entered
     /// while a native view is shown replaces that view with a web page, since
     /// persisting both is an impossible tab. A blank title is the page saying
-    /// nothing rather than clearing the name, except on arriving back at the
-    /// saved address, where the page before's title would be kept as the saved
-    /// page's: the tab shows the title kept for that page, or its host. Answers
+    /// nothing rather than clearing the name. Returning to the saved address
+    /// restores its saved title or host. Chromium's untitled source viewer
+    /// takes its address so it never keeps the previous page's name. Answers
     /// whether the tab left its saved address for `url`, keeping the title and
     /// favicon address of the page it showed there as its saved page's.
     public bool ObserveAppearance(string? url, string? title) {
@@ -79,6 +79,7 @@ public sealed class BrowserTab {
         if (url is not null) State = State with { NativeContent = null, Url = url };
         if (!string.IsNullOrEmpty(title)) State = State with { Title = title };
         else if (arrives) State = State with { Title = State.SavedTitle ?? new WebAddress(url!).HostTitle };
+        else if (url is not null && AddressResolution.IsViewSource(url)) State = State with { Title = url };
         return leaves;
     }
 

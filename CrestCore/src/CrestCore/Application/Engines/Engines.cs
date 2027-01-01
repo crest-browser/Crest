@@ -1,4 +1,5 @@
 using CrestCore.Contracts;
+using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
@@ -17,6 +18,9 @@ internal sealed class Engines {
     /// The engine new pages open on, or null while none is registered.
     public Engine? Default => preferred is { } kind && registered.TryGetValue(kind, out var chosen)
         ? chosen : registered.Values.FirstOrDefault(engine => engine.IsDefault);
+
+    /// The registered engine that can open a view-source: tab, even before it starts.
+    internal Engine? SourceViewerEngine => registered.Values.FirstOrDefault(engine => engine.Kind.SupportsViewSource);
 
     #endregion
 
@@ -47,6 +51,11 @@ internal sealed class Engines {
 
     /// The registered engine of `kind`, or null while none is.
     public Engine? Registered(EngineKind kind) => registered.GetValueOrDefault(kind);
+
+    /// Internal pages stay on the selected engine. Source can open on another registered engine.
+    internal NavigationCapabilities NavigationCapabilities(Engine? engine = null) => new(
+        CanOpenInternalPages: (engine ?? Default)?.Supports(EngineCapability.InternalPages) == true,
+        CanViewSource: SourceViewerEngine is not null);
 
     /// The first registered engine, in `EngineKind.All` order, other than
     /// `except`, that plays protected media through the platform, or null

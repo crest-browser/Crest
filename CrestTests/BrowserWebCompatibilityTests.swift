@@ -226,7 +226,8 @@ final class BrowserWebCompatibilityTests: XCTestCase {
             let browser = store.makeWindowStore(
                 BrowserWindowOpening(id: windowID, saved: true, copying: store.windowID))
             let pages = primary.makeWindowPool(
-                browser: browser, sharesRuntimes: true, transientBrowsing: BrowserTransientBrowsingCoordinator())
+                browser: browser, sharesRuntimes: true,
+                transientBrowsing: BrowserTransientBrowsingCoordinator(browser: browser))
             return (browser, pages)
         }
         let quickWindows = QuickWindowStandIn(browser: store, primary: primary, spaceAccess: spaceAccess)
@@ -291,7 +292,9 @@ final class BrowserWebCompatibilityTests: XCTestCase {
                 try await self.stringResult(from: opener.webView, script: "return globalThis.fromFrame ?? '';")
                     == "relayed:signed-in"
             }
-            try await waitUntil("window.close() to close the Quick Window") { quickWindow.wasClosedByPage }
+            try await waitUntil("window.close() to close the Quick Window") {
+                quickWindow.window.closing == .pageClosed
+            }
             XCTAssertEqual(store.shownSpace?.tabs.models.map(\.id), [openerTab.id])
         }
         quickWindows.closeAll()
@@ -324,13 +327,14 @@ final class BrowserWebCompatibilityTests: XCTestCase {
             requests.append(request)
             guard
                 let context = BrowserQuickWindowBrowsingContext(
-                    for: request, browser: browser, pages: primary, pagePoolRegistry: registry)
+                    for: request, browser: browser, pages: primary, pagePoolRegistry: registry),
+                let opened = BrowserTransientWindow(
+                    id: request.id, showing: request.initialURL, in: request.assignment, presentation: .quickWindow,
+                    browser: context.browser, windowID: request.targetWindowID, openedPageID: request.openedPageID)
             else { return }
             let model = BrowserQuickWindowModel(
-                request: request, browser: context.browser, pages: context.pages, spaceAccess: spaceAccess,
-                supportsLivePagePromotion: context.supportsLivePagePromotion, preferences: .isolated,
-                requestLifecycle: BrowserQuickWindowRequestLifecycle(
-                    isCurrent: { $0.id == request.id }, replace: { expected, _ in expected.id == request.id }))
+                request: request, window: opened, pages: context.pages,
+                supportsLivePagePromotion: context.supportsLivePagePromotion)
             models.append(model)
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 640, height: 720), styleMask: [.titled, .closable, .resizable],

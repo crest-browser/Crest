@@ -20,14 +20,6 @@ extension BrowserQuickWindowRequest: MobileBrowserTransientRequest {
         true
     }
 
-    func hasSource(in browser: BrowserStore) -> Bool {
-        browser.spaceModel(matching: spaceAssignment) != nil
-    }
-
-    func isPresented(by coordinator: BrowserTransientBrowsingCoordinator) -> Bool {
-        coordinator.isPresentingQuickWindow(self)
-    }
-
     func makeIconFollower(for overlay: MobileBrowserTransientOverlayModel) -> BrowserPeekIconFollower? { nil }
 
     func turnBackIcon(in coordinator: BrowserTransientBrowsingCoordinator) {}
@@ -36,60 +28,28 @@ extension BrowserQuickWindowRequest: MobileBrowserTransientRequest {
         coordinator.dismissQuickWindow(self)
     }
 
-    func close(on overlay: MobileBrowserTransientOverlayModel) {
-        overlay.archiveCurrentSnapshot()
-        overlay.coordinator.dismissQuickWindow(self)
-    }
-
     func close(
-        intoLanding landingPoint: @MainActor () -> CGPoint?, on overlay: MobileBrowserTransientOverlayModel
+        intoLanding landingPoint: @MainActor () -> CGPoint?, in coordinator: BrowserTransientBrowsingCoordinator
     ) async {
-        close(on: overlay)
+        dismiss(from: coordinator)
     }
 
+    /// The Quick Window goes to the Space, where its page opens again.
     func selectLockedSpace(
         _ assignment: BrowserSpaceRuntimeAssignment,
         on overlay: MobileBrowserTransientOverlayModel
     ) {
-        overlay.changeSpace(of: self, to: assignment)
+        overlay.window.move(to: assignment)
     }
 
     // MARK: - Actions - Page
 
     func makePageLease(
-        for overlay: MobileBrowserTransientOverlayModel,
-        from pages: MobileBrowserPageStore,
-        in space: SpaceModel
+        at url: URL, in space: SpaceModel, from pages: MobileBrowserPageStore, for window: BrowserTransientWindow,
+        shownBy coordinator: BrowserTransientBrowsingCoordinator
     ) -> MobileBrowserTransientPageLease? {
         pages.makeTransientPageLease(
-            url: overlay.releasedPageSnapshot?.url ?? url,
-            in: space,
-            onUserActivity: overlay.recordUserActivity,
-            onDownloadOnlyNavigation: { [weak overlay] in
-                overlay?.dismissDownloadOnlyNavigation()
-            }
-        )
-    }
-
-    // Keeping a Quick Window's page in another Space remembers that Space for its site.
-    func rememberKeeping(
-        _ page: MobileBrowserPage,
-        in destinationAssignment: BrowserSpaceRuntimeAssignment,
-        preferences: BrowserTransientBrowsingPreferences
-    ) {
-        guard destinationAssignment != assignment, let pageURL = page.live.documentURL ?? initialURL else { return }
-        preferences.rememberSpace(destinationAssignment.spaceID, for: pageURL)
-    }
-
-    /// A Quick Window keeps what it shows: the snapshot it archives on
-    /// dismissal, and the core's memory of the page, both until the snapshot
-    /// goes.
-    func release(_ lease: MobileBrowserTransientPageLease, on overlay: MobileBrowserTransientOverlayModel) {
-        overlay.unload(lease)
-    }
-
-    func disappear(from overlay: MobileBrowserTransientOverlayModel) {
-        overlay.archiveCurrentSnapshot()
-        overlay.pageLease?.release()
+            url: url, in: space, onUserActivity: { [weak window] in window?.useWhileActive() },
+            onDownloadOnlyNavigation: { [weak coordinator] in coordinator?.dismissQuickWindow(self) })
     }
 }

@@ -255,6 +255,7 @@
         /// Chromium's own translate bubble asks for whole-page translation,
         /// which Crest's translation toolbar answers, as Translate Page does.
         static func translatePage() {
+            guard shell?.keyActions?.shownPage?.live.isViewingSource != true else { return }
             guard let shell, shell.reading(of: .translatePage)?.canChoose == true else {
                 showNativeNotice(String(localized: "This page can’t be translated."), icon: "globe")
                 return

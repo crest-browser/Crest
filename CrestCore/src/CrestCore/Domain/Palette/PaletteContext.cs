@@ -32,7 +32,7 @@ internal sealed class PaletteContext {
     public Guid? ShownTabId { get; }
 
     public bool IsPrivate { get; }
-    public bool AllowsInternalPages { get; }
+    public NavigationCapabilities NavigationCapabilities { get; }
     public PalettePreferences Preferences { get; }
     public SearchCatalog Catalog { get; }
 
@@ -61,12 +61,12 @@ internal sealed class PaletteContext {
 
     #region Constructors
 
-    public PaletteContext(SpaceState? space, Guid? shownTabId, bool isPrivate, bool allowsInternalPages, PalettePreferences preferences,
-        SearchCatalog catalog, PaletteMemory memory, IReadOnlyList<SpaceState> spaces, DateTimeOffset now) {
+    public PaletteContext(SpaceState? space, Guid? shownTabId, bool isPrivate, NavigationCapabilities capabilities,
+        PalettePreferences preferences, SearchCatalog catalog, PaletteMemory memory, IReadOnlyList<SpaceState> spaces, DateTimeOffset now) {
         Space = space;
         ShownTabId = shownTabId;
         IsPrivate = isPrivate;
-        AllowsInternalPages = allowsInternalPages;
+        NavigationCapabilities = capabilities;
         Preferences = preferences;
         Catalog = catalog;
         Search = space is null ? catalog.DefaultFor(isPrivate) : catalog.For(space.Settings.BrowsingPreferences, isPrivate);

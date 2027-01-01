@@ -169,6 +169,9 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         if let action = item.representedObject as? AppMenuAction {
             return shell.reading(of: action)?.canChoose == true
         }
+        if item.action == #selector(movePage(_:)) {
+            return shell.keyActions?.shownPage?.live.isViewingSource == false
+        }
         if item.action == #selector(pasteAsPlainText(_:)) {
             return BrowserPlainTextPaste(for: focusedResponder, validating: item) != nil
         }
@@ -296,8 +299,8 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
 
     /// Ends the Page menu with a row for each registered engine the shown
-    /// page is not on. Moving depends only on the engine being registered,
-    /// so the rows are there before any page has opened on it.
+    /// page is not on. Only registration matters for showing the rows,
+    /// so they appear before any page has opened on the engine.
     private func refreshEngineMoves() {
         guard let pageMenu else { return }
         for item in engineMoveItems { pageMenu.removeItem(item) }

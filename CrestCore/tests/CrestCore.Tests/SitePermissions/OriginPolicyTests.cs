@@ -24,6 +24,8 @@ public sealed class OriginPolicyTests {
     [InlineData("javascript", true, "blocked")]
     [InlineData("file", false, "blocked")]
     [InlineData("file", true, "engine")]
+    [InlineData("view-source", false, "blocked")]
+    [InlineData("view-source", true, "engine")]
     [InlineData("mailto", false, "handOff")]
     [InlineData("zoommtg", false, "handOff")]
     [InlineData(null, false, "engine")]

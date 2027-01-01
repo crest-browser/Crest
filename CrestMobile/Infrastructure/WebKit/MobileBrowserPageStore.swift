@@ -82,7 +82,6 @@ final class MobileBrowserPageStore: BrowserPageOwner {
             @escaping HTTPAuthenticationCredentialLoader = { _, _ in nil },
         saveHTTPAuthenticationCredential:
             @escaping HTTPAuthenticationCredentialSaver = { _, _ in },
-        tabStateArchive: (any BrowserTabStateArchiving)? = nil,
         tabPictureArchive: (any BrowserTabPictureArchiving)? = nil,
         openModifiedLink: @escaping ModifiedLinkOpener = { _, _, _ in nil },
         transientBrowsing: BrowserTransientBrowsingCoordinator? = nil,
@@ -92,9 +91,7 @@ final class MobileBrowserPageStore: BrowserPageOwner {
         self.workspaceKind = workspaceKind
         self.usesEphemeralWebsiteDataStores =
             usesEphemeralWebsiteDataStores || workspaceKind.isPrivate
-        // A private store's tabs leave no state on disk, even if an archive is
-        // handed in.
-        host = BrowserPageHost(archive: self.usesEphemeralWebsiteDataStores ? nil : tabStateArchive)
+        host = BrowserPageHost()
         self.tabPictureArchive = workspaceKind.isPrivate ? nil : tabPictureArchive
         host.showsTab = { [weak browser] spaceID, tabID in browser?.spaceModel(spaceID)?.shownTab(tabID) != nil }
         self.mediaSessionStore = workspaceKind.isPrivate ? nil : mediaSessionStore
@@ -125,6 +122,7 @@ final class MobileBrowserPageStore: BrowserPageOwner {
         followAdoptedPages()
         followOpenedTabs()
         followPutAwayPages()
+        followCopiedTabs()
     }
 
     /// A standard window's store: its pages' saved sign-ins and modified clicks
@@ -133,7 +131,7 @@ final class MobileBrowserPageStore: BrowserPageOwner {
     convenience init(
         window browser: BrowserStore, usesEphemeralWebsiteDataStores: Bool,
         permissionCenter: BrowserSitePermissionCenter, mediaSessionStore: BrowserMediaSessionStore?,
-        downloads: MobileBrowserDownloads?, tabStateArchive: (any BrowserTabStateArchiving)?,
+        downloads: MobileBrowserDownloads?,
         tabPictureArchive: (any BrowserTabPictureArchiving)?,
         transientBrowsing: BrowserTransientBrowsingCoordinator,
         windowAnchor: MobileWindowAnchor? = nil
@@ -149,7 +147,7 @@ final class MobileBrowserPageStore: BrowserPageOwner {
                     username: request.username, password: request.password,
                     protectionSpace: request.protectionSpace, in: spaceID, replacing: request.replacing)
             },
-            tabStateArchive: tabStateArchive, tabPictureArchive: tabPictureArchive,
+            tabPictureArchive: tabPictureArchive,
             openModifiedLink: { url, spaceID, selecting in
                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
@@ -506,10 +504,10 @@ final class MobileBrowserPageStore: BrowserPageOwner {
         activePage = page
     }
 
-    /// Writes out the WebKit session state of every resident page. The app calls
-    /// this when a scene stops being active, so state survives a termination
-    /// before an inactive page is unloaded.
-    func archiveResidentTabStates() {
-        host.archiveResidentTabStates()
+    /// Has the core keep the WebKit session state of every resident page. The
+    /// app calls this when a scene stops being active, so state survives a
+    /// termination before an inactive page is unloaded.
+    func keepResidentTabStates() {
+        host.keepResidentTabStates()
     }
 }

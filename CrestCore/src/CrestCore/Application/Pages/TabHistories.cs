@@ -8,9 +8,9 @@ namespace CrestCore.Application;
 /// page goes, and when the core closes.
 ///
 /// Only tabs of the persistent workspace keep one, open or in the Archive.
-/// Private browsing and borrowed workspaces keep none, and neither does a
-/// Space that asks for authentication: a file it had goes as soon as the Space
-/// asks, whether or not it is unlocked.
+/// Private browsing and borrowed workspaces keep none. Whether a Space that
+/// asks for authentication keeps one is the platform's rule
+/// (`TabRules.SavesEverySpacesHistory`), and its files go when it locks.
 internal sealed class TabHistories(TabHistoryFolder folder, Device device) {
     #region Types
 
@@ -37,6 +37,9 @@ internal sealed class TabHistories(TabHistoryFolder folder, Device device) {
     /// The session the files were last held against.
     private SessionState? pruned;
 
+    /// The Spaces last seen open.
+    private readonly HashSet<Guid> opened = [];
+
     #endregion
 
     #region Actions - Following
@@ -60,6 +63,9 @@ internal sealed class TabHistories(TabHistoryFolder folder, Device device) {
         foreach (var page in pages.Where(IsUnwritten)) Write(page);
     }
 
+    /// Waits for what was asked to be written; see `TabHistoryFolder.Finish`.
+    internal bool Finish() => folder.Finish();
+
     /// Writes the history of `page`, which is going, unless its file has it.
     internal void Leave(Page page) {
         if (IsUnwritten(page)) Write(page);
@@ -79,6 +85,13 @@ internal sealed class TabHistories(TabHistoryFolder folder, Device device) {
         if (page.TabId is not { } tabId || page.History.Shown is not { } shown || !Keeps(page.WorkspaceId, page.SpaceId, tabId)) return;
         Write(page.SpaceId, tabId, new(page.History, new(page.Engine.Kind, new PageRestoreState(shown.Url, state))));
         Opened(page);
+    }
+
+    /// Writes `stored`, which the platform kept for `tabId` itself before the
+    /// core did, unless the tab has a file already or may keep none now.
+    internal void TakeOver(Guid spaceId, Guid tabId, StoredTabHistory stored) {
+        if (folder.Tabs.Any(tab => tab.TabId == tabId) || device.PersistentWorkspace is not { } workspaceId || !Keeps(workspaceId, spaceId, tabId)) return;
+        Write(spaceId, tabId, stored);
     }
 
     /// `page` opened with the history its tab's file or last page kept, so the
@@ -110,6 +123,11 @@ internal sealed class TabHistories(TabHistoryFolder folder, Device device) {
     internal StoredTabHistory? Read(Guid workspaceId, Guid spaceId, Guid tabId) =>
         Keeps(workspaceId, spaceId, tabId) ? StoredTabHistory.Decode(folder.Read(spaceId, tabId)) : null;
 
+    /// What the file of the source `copied` names keeps, for its copy in the
+    /// same Space `spaceId`, or null when the copy may keep none.
+    internal StoredTabHistory? ReadSource(Guid spaceId, TabCopied copied) =>
+        Keeps(copied.WorkspaceId, spaceId, copied.CopyTabId) ? StoredTabHistory.Decode(folder.Read(spaceId, copied.SourceTabId)) : null;
+
     #endregion
 
     #region Actions - Forgetting
@@ -120,6 +138,7 @@ internal sealed class TabHistories(TabHistoryFolder folder, Device device) {
     /// Removes the files of tabs that may keep none any more, once the
     /// persistent session changed. Until that session is open every file stays.
     internal void Prune() {
+        ForgetLocked();
         if (Persistent() is not { } session || ReferenceEquals(session, pruned)) return;
         pruned = session;
         foreach (var space in folder.Tabs.GroupBy(tab => tab.SpaceId, tab => tab.TabId).ToArray()) {
@@ -128,28 +147,45 @@ internal sealed class TabHistories(TabHistoryFolder folder, Device device) {
         }
     }
 
+    /// Removes the files of the Spaces that locked since they were last seen
+    /// open, and of those that browse with their profiles.
+    private void ForgetLocked() {
+        if (Workspace() is not { } workspace) return;
+        var session = workspace.Current;
+        HashSet<Guid> locked = [];
+        foreach (var space in session.Spaces) {
+            if (!workspace.IsLocked(space)) opened.Add(space.Id);
+            else if (opened.Remove(space.Id)) locked.Add(space.ProfileId);
+        }
+        if (locked.Count == 0) return;
+        var forgotten = session.Spaces.Where(space => locked.Contains(space.ProfileId)).Select(space => space.Id).ToHashSet();
+        foreach (var (_, tabId) in folder.Tabs.Where(tab => forgotten.Contains(tab.SpaceId)).ToArray()) folder.Remove(tabId);
+        foreach (var page in written.Where(page => forgotten.Contains(page.Value.SpaceId)).Select(page => page.Key).ToArray())
+            written.Remove(page);
+    }
+
     #endregion
 
     #region Actions - Rules
 
-    private SessionState? Persistent() =>
-        device.PersistentWorkspace is { } workspaceId ? device.Attached(workspaceId)?.Current : null;
+    private NativeSessionAuthority? Workspace() =>
+        device.PersistentWorkspace is { } workspaceId ? device.Attached(workspaceId) : null;
+
+    private SessionState? Persistent() => Workspace()?.Current;
 
     private bool Keeps(Guid workspaceId, Guid spaceId, Guid tabId) =>
-        workspaceId == device.PersistentWorkspace && Persistent() is { } session && Keeping(session, spaceId).Contains(tabId);
+        workspaceId == device.PersistentWorkspace && Workspace() is { } workspace
+        && workspace.Current.ViewedSpace(spaceId) is { } space && !workspace.IsLocked(space)
+        && Keeping(workspace.Current, spaceId).Contains(tabId);
 
-    private HashSet<Guid> Keeping(SessionState session, Guid spaceId) =>
-        device.PersistentWorkspace is { } workspaceId && device.Attached(workspaceId) is { } workspace
-            && session.ViewedSpace(spaceId) is { } space ? [.. Keeping(workspace, session, space)] : [];
-
-    /// Both stores keep live and archived tabs. An Apple archive is purged
-    /// when its profile locks. A desktop file for a protected profile may
-    /// never reach disk, even while the person has it unlocked.
-    internal static IEnumerable<Guid> Keeping(NativeSessionAuthority workspace, SessionState session, SpaceState space) {
-        if (session.PendingDeletion(space.Id) is not null || !workspace.Kind.KeepsFile || workspace.IsLocked(space)) return [];
-        if (workspace.Device?.Platform.Tabs.KeepsProtectedHistoryWhileUnlocked != true
-            && session.Spaces.Any(other => other.ProfileId == space.ProfileId && other.Settings.RequiresAuthentication)) return [];
-        return space.Tabs.Select(tab => tab.Id).Concat(space.ArchivedTabs.Select(entry => entry.Tab.Id));
+    /// The tabs of `spaceId` that may keep a file: those it shows or archived,
+    /// unless the Space is being deleted, or it, or a Space that browses with
+    /// its profile, asks for authentication and the platform's rule
+    /// leaves those out.
+    private HashSet<Guid> Keeping(SessionState session, Guid spaceId) {
+        if (session.PendingDeletion(spaceId) is not null || session.ViewedSpace(spaceId) is not { } space
+            || !device.Platform.Tabs.SavesEverySpacesHistory && session.Spaces.Any(other => other.ProfileId == space.ProfileId && other.Settings.RequiresAuthentication)) return [];
+        return [.. space.Tabs.Select(tab => tab.Id), .. space.ArchivedTabs.Select(entry => entry.Tab.Id)];
     }
 
     #endregion

@@ -14,7 +14,8 @@ public sealed record OpenInEngineChoice(Guid PageId, EngineKind Engine) : MenuCh
         foreach (var engine in EngineKind.All) {
             if (engine == page.Engine.Kind || subject.App.Engines.Registered(engine) is null) continue;
             yield return new MenuActionRow(MenuLabel.OpenPageIn.WithTitle(new MenuEngineTitle(engine)),
-                new SymbolMenuIcon("arrow.triangle.swap"), new OpenInEngineChoice(page.Id, engine));
+                new SymbolMenuIcon("arrow.triangle.swap"), new OpenInEngineChoice(page.Id, engine),
+                IsEnabled: !page.Live.IsViewingSource);
         }
     }
 

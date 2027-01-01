@@ -740,7 +740,6 @@ public sealed class TabLifecycleIntentTests {
         // A copy and a closed tab brought back are opened too.
         var copied = device.Send(new DuplicateTab(device.Workspace, window, fixture.Space, opened, Placement: null, Shows: false));
         var copy = Assert.Single(copied.OfType<TabCopied>());
-        Assert.Equal(new TabCopyPage(window, fixture.Space, device.Authority.Current.Spaces[0].ProfileId, "https://opened.example/"), copy.Page);
         Assert.Equal(copy.CopyTabId, copied.OfType<TabsOpened>().Single().Tabs.Single().TabId);
         device.Send(new CloseTab(device.Workspace, window, fixture.Space, opened));
         Assert.Equal([new OpenedTab(fixture.Space, opened)],

@@ -29,8 +29,13 @@ public sealed class UrlScheme {
     public static readonly UrlScheme File = new("file", ExternalSchemeDisposition.Blocked,
         appInitiatedDisposition: ExternalSchemeDisposition.Engine);
 
+    /// A page cannot request the source viewer. Crest validates the wrapped
+    /// document before loading it or accepting Chromium's own source tab.
+    public static readonly UrlScheme ViewSource = new(AddressResolution.ViewSourceScheme, ExternalSchemeDisposition.Blocked,
+        appInitiatedDisposition: ExternalSchemeDisposition.Engine);
+
     public static IReadOnlyList<UrlScheme> All { get; } =
-        [Http, Https, About, Blob, ChromeExtension, CrestExtension, Data, WebKitExtension, JavaScript, File];
+        [Http, Https, About, Blob, ChromeExtension, CrestExtension, Data, WebKitExtension, JavaScript, File, ViewSource];
 
     #endregion
 

@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 #region Workspaces
@@ -51,12 +53,16 @@ public sealed record SharedPinsChanged(Guid WorkspaceId, Guid SpaceId, SharedPin
 #region Tabs
 
 /// A command made <see cref="CopyTabId"/> as a copy of <see cref="SourceTabId"/>,
-/// so the copy shows its source's image. Imports and repairs copy only the image.
-public sealed record TabCopied(Guid WorkspaceId, Guid SourceTabId, Guid CopyTabId, TabCopyPage? Page = null) : Change;
+/// so the copy shows the image the platform keeps for its source. The copy's
+/// page takes on the source's back and forward history as it was then.
+public sealed record TabCopied(Guid WorkspaceId, Guid SourceTabId, Guid CopyTabId) : Change {
+    #region Actions - Queueing
 
-/// The issuing window can also copy native history and interaction state.
-/// Check archived state against the original address, before a live page overrides it.
-public sealed record TabCopyPage(Guid WindowId, Guid SpaceId, Guid ProfileId, string? Url);
+    /// Gives the copy the back and forward history of its source.
+    internal override void Queued(CrestApp app) => app.Pages.KeepCopy(this);
+
+    #endregion
+}
 
 /// The core decided which image a tab shows. When <see cref="Adopts"/> it
 /// wears the image <see cref="PageId"/> reported, or with no page the one the

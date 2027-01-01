@@ -6,8 +6,8 @@ namespace CrestCore.Contracts;
 public sealed class PasswordStyle {
     #region Static Variables
 
-    public static readonly PasswordStyle Grouped = new(name: "grouped", prefersGroups: true);
-    public static readonly PasswordStyle Random = new(name: "random", prefersGroups: false);
+    public static readonly PasswordStyle Grouped = new(name: "grouped", prefersGroups: true, includesSymbol: false);
+    public static readonly PasswordStyle Random = new(name: "random", prefersGroups: false, includesSymbol: true);
 
     public static IReadOnlyList<PasswordStyle> All { get; } = [Grouped, Random];
 
@@ -21,13 +21,17 @@ public sealed class PasswordStyle {
     /// still rule out.
     internal bool PrefersGroups { get; }
 
+    /// Whether the style always places a symbol, where the site allows one.
+    internal bool IncludesSymbol { get; }
+
     #endregion
 
     #region Constructors
 
-    private PasswordStyle(string name, bool prefersGroups) {
+    private PasswordStyle(string name, bool prefersGroups, bool includesSymbol) {
         Name = name;
         PrefersGroups = prefersGroups;
+        IncludesSymbol = includesSymbol;
     }
 
     #endregion

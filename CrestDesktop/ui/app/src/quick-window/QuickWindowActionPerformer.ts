@@ -57,9 +57,7 @@ export class QuickWindowActionPerformer extends AuxiliaryWindowActions implement
 
     /** Another Quick Window beside this one, as the Mac's `openQuickWindowBesideKeyQuickWindow`. */
     public openQuickWindow(action: Actions.OpenQuickWindow): void {
-        void this.window.request
-            .beside(action.spaceId ?? this.window.spaceId, action.initialUrl)
-            .open(this.window.shell);
+        this.window.openBeside(action.spaceId, action.initialUrl);
     }
 
     /** Open In's Spaces are the Peek's, as the Mac's Quick Window shares its `BrowserPeekDestinationControl`. */

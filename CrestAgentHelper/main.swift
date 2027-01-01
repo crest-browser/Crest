@@ -31,7 +31,5 @@ signal(SIGPIPE, SIG_IGN)
 let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
 let streams = AgentLineChannel(input: STDIN_FILENO, output: STDOUT_FILENO)
 let endpoint = AgentHelperEndpoint(output: streams, link: AgentAppLink(path: socketPath()), version: version)
-for await line in streams.lines() {
-    await endpoint.receive(line)
-}
+await streams.serve(endpoint)
 exit(0)

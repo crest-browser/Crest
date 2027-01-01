@@ -403,38 +403,6 @@ final class MobileBrowserPage: NSObject {
         host?.loadOpenedLink(registration, request: request, selecting: selecting, opener: corePage.id)
     }
 
-    /// WebKit's own opaque per-view session state: the back/forward list and the
-    /// scroll position of every entry in it.
-    ///
-    /// Nil until a document has committed. A web view that never loaded still
-    /// answers `interactionState` with an empty session, and archiving that would
-    /// replace a real state with one that restores nothing.
-    var interactionState: Data? {
-        enginePage.savedHistory()
-    }
-
-    /// Restores a previously archived `interactionState` instead of starting `url`
-    /// afresh, and reports whether WebKit took it.
-    ///
-    /// WebKit performs the navigation itself once the state is installed, so this
-    /// replaces `load(_:)` rather than preceding it. Invalid state is discarded
-    /// silently by WebKit — no exception, nothing loaded — which is exactly the
-    /// signal used here: a web view left without a current back/forward item did
-    /// not restore, and the caller falls back to an ordinary load.
-    @discardableResult
-    func restoreInteractionState(_ state: Data, expecting url: URL) -> Bool {
-        // WebKit owns an adopted popup's first navigation, and an adopted popup
-        // has no archived state of its own to restore in the first place.
-        guard !isAwaitingPopupNavigation, !wasOpenedAsPopup else { return false }
-        appInitiatedURL = url
-        prepareForNavigation(to: url)
-        guard enginePage.restoreHistory(state, expecting: url) else {
-            reporter.interrupted()
-            return false
-        }
-        return true
-    }
-
     func monitorUserActivity(_ handler: @escaping () -> Void) {
         userActivityHandler = handler
         scriptBridges.install(BrowserUserActivityBridge.self) { [weak self] _ in

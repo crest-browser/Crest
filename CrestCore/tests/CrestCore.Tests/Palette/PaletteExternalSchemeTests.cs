@@ -75,6 +75,42 @@ public sealed class PaletteExternalSchemeTests {
         Assert.Equal(expectedUrl, rows[0].Row.Address);
     }
 
+    [Theory]
+    [InlineData("VIEW-SOURCE:http://example.com/a?q=1#top", "view-source:http://example.com/a?q=1#top")]
+    [InlineData("view-source:crest://version/", "view-source:chrome://version/")]
+    public void SourceAddressesOpenWithoutHandOffOrSearchSuggestions(string input, string expected) {
+        var (session, space) = PaletteSession([]);
+        session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
+        using var device = new TestDevice(session);
+        device.Register(EngineKind.WebKit, EngineCapability.InternalPages);
+        var window = device.Open(space);
+        var question = Asking(device, window, input) with { ExternalApplicationName = "Example App" };
+        var unavailable = device.Query(question);
+        Assert.Empty(Ranked(unavailable));
+        Assert.Null(unavailable.SuggestionAddress);
+
+        device.Register(EngineKind.Chromium);
+        var frame = device.Query(question);
+        var row = Assert.Single(Ranked(frame)).Row;
+        Assert.Equal(PaletteRowKind.OpenAddress, row.Kind);
+        Assert.Equal(expected, row.Address);
+        Assert.Null(frame.SuggestionAddress);
+        Assert.Null(device.Query(question with { Text = "view-source:file://" }).SuggestionAddress);
+    }
+
+    [Fact]
+    public void PasteAndGoResolvesSourceIndependentlyOfTheSelectedAddress() {
+        var (session, space) = PaletteSession([]);
+        using var device = new TestDevice(session, platform: DevicePlatform.Desktop);
+        device.Register(EngineKind.WebKit);
+        device.Register(EngineKind.Chromium);
+        var window = device.Open(space);
+        device.Send(new SetPaletteSourceOffered(device.Workspace, PaletteSource.PasteAndGo, true));
+        const string source = "view-source:https://example.com/";
+        var frame = device.Query(Asking(device, window, "https://example.org/") with { Pasteboard = source });
+        Assert.Contains(Ranked(frame), row => row.Row.Kind == PaletteRowKind.PasteAndGo && row.Row.Address == source);
+    }
+
     /// Blocked, browser-owned, and internal schemes never produce an external
     /// handoff row even when the host passes an application name.
     [Theory]

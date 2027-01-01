@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "chromium-view-page-source",
+      "category": "fixed",
+      "platforms": ["mac", "windows", "linux"],
+      "message": "View Page Source opens a new Chromium tab. You can also type view-source: before a page’s address. Thanks to Alex Bondarevskyi (@Alex-Bond)."
+    }
+  ]
+}

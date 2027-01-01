@@ -525,32 +525,6 @@ final class BrowserPage: NSObject {
         pageEngine.load(request)
     }
 
-    /// The adapter's tagged, opaque history. Uncommitted pages return nil so
-    /// an empty renderer cannot overwrite a useful archive.
-    var interactionState: Data? {
-        guard pageEngine.registration.supports(.interactionState) else { return nil }
-        return enginePage.savedHistory()
-    }
-
-    /// Lets the adapter restore its own history instead of starting `url` afresh.
-    /// Rejected state falls back to an ordinary load; an adapter that queues page
-    /// creation also owns that fallback if restoration fails after attachment.
-    @discardableResult
-    func restoreInteractionState(_ state: Data, expecting url: URL) -> Bool {
-        // WebKit owns an adopted popup's first navigation, and an adopted popup
-        // has no archived state of its own to restore in the first place.
-        guard pageEngine.registration.supports(.interactionState),
-            !isAwaitingPopupNavigation, !wasOpenedAsPopup
-        else { return false }
-        appInitiatedURL = url
-        prepareForNavigation(to: url)
-        guard enginePage.restoreHistory(state, expecting: url) else {
-            engineAdapter.reporter?.interrupted()
-            return false
-        }
-        return true
-    }
-
     func monitorUserActivity(_ handler: @escaping () -> Void) {
         userActivityHandler = handler
         engineAdapter.monitorUserActivity(for: self)
@@ -716,7 +690,9 @@ final class BrowserPage: NSObject {
 
     @discardableResult
     func showWebInspector() -> Bool {
-        guard enginePage.isInspected else { return enginePage.openInspector() }
+        // An inspector in a window of its own is behind the window that asked
+        // for it, so asking again brings it forward. Its own window closes it.
+        guard enginePage.isInspected, !enginePage.isInspectedApart else { return enginePage.openInspector() }
         // An inspector the engine refuses to close keeps its panel selected.
         guard enginePage.closeInspector() else { return false }
         developerPanel = nil

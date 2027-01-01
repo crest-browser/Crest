@@ -14,7 +14,7 @@ extension ApplePlatformActionPerformer {
     }
 
     func returnHostTabToSavedAddress(_ value: ReturnHostTabToSavedAddress) {
-        if pages.prepareReturnedTab(value) { presentSelectedTab() }
+        if pages.presentsReturnedTab(value) { presentSelectedTab() }
     }
 
     func presentSelectedTab() {

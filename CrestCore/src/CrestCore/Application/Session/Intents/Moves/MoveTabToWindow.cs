@@ -43,4 +43,17 @@ public sealed record MoveTabToWindow(Guid WorkspaceId, Guid WindowId, Guid Space
     }
 
     #endregion
+
+    #region Actions - Routing
+
+    /// An unloaded tab that leaves this workspace takes along what its last
+    /// page kept.
+    internal override void Commit(CrestApp app, ChangeFeed changes) {
+        var workspaceId = app.Device.OpenWindow(DestinationWindowId)?.WorkspaceId ?? WorkspaceId;
+        if (workspaceId != WorkspaceId) app.Pages.RecallMoving(this);
+        base.Commit(app, changes);
+        if (workspaceId != WorkspaceId) app.Pages.Kept.Move(TabId, WorkspaceId, workspaceId);
+    }
+
+    #endregion
 }

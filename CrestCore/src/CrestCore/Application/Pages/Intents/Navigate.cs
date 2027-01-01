@@ -14,22 +14,23 @@ public sealed record Navigate(Guid PageId, string Input) : PageIntent {
 
     internal override void Apply(Pages pages, CoreTurn turn) {
         AddressResolution? typed = null;
-        Load(pages, turn, PageId, (provider, showsInternalPages) => (typed = AddressResolution.Typed(Input, provider, showsInternalPages)).Url);
+        Load(pages, turn, PageId, (provider, capabilities) =>
+            (typed = AddressResolution.Typed(Input, provider, capabilities)).Url);
         if (typed is not null) pages.Hosted(PageId)?.FallBackToHttp(typed);
     }
 
     /// Loads into page `pageId` the address `resolve` makes for what its Space
-    /// searches with and whether its engine shows internal pages. A
+    /// searches with and the available engines. A
     /// load to a site chosen for another registered engine moves the page
     /// there, which loads it instead. The palette can bind a fallback to this load.
-    internal static void Load(Pages pages, CoreTurn turn, Guid pageId, Func<SearchProvider, bool, string> resolve,
+    internal static void Load(Pages pages, CoreTurn turn, Guid pageId, Func<SearchProvider, NavigationCapabilities, string> resolve,
         AddressResolution? fallback = null, bool loadsHeldAddress = false) {
         var page = pages.Known(pageId);
         if (!page.Phase.HoldsEnginePage) throw new Rejected(new PageNotLoadable(page.Id));
         var space = pages.Hosting(pages.Device.Workspace(page.WorkspaceId), page.SpaceId);
         bool isPrivate = pages.Device.Workspace(page.WorkspaceId).Kind.IsPrivate;
         var url = resolve(pages.Device.SearchCatalog.For(space.Settings.BrowsingPreferences, isPrivate),
-            page.Engine.Supports(EngineCapability.InternalPages));
+            pages.Engines.NavigationCapabilities(page.Engine));
         fallback ??= pages.TakePaletteLoad(page, url);
         // OpenPage already chose the opener's engine for its link. Moving
         // before that first load loses the session and any staged request.
