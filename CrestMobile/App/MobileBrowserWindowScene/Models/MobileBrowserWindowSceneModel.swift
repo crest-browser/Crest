@@ -96,7 +96,7 @@ final class MobileBrowserWindowSceneModel {
             initiallyShowsCompactPage: !sidebarIsPresented || browser.shownTab != nil,
             allowsCompactFloatingSidebar: BrowserDeviceAppearanceStore.shared.allowsFloatingSidebar
         )
-        let transientBrowsing = BrowserTransientBrowsingCoordinator()
+        let transientBrowsing = BrowserTransientBrowsingCoordinator(browser: browser)
         let windowAnchor = MobileWindowAnchor()
         let pages = MobileBrowserPageStore(
             window: browser, usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
@@ -262,7 +262,7 @@ final class MobileBrowserWindowSceneModel {
             regularSidebarIsPresented: sidebarIsPresented,
             allowsCompactFloatingSidebar: BrowserDeviceAppearanceStore.shared.allowsFloatingSidebar
         )
-        let privateTransientBrowsing = BrowserTransientBrowsingCoordinator()
+        let privateTransientBrowsing = BrowserTransientBrowsingCoordinator(browser: privateBrowser)
         let privatePages = MobileBrowserPageStore(
             browser: privateBrowser,
             workspaceKind: .private,

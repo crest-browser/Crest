@@ -3,18 +3,6 @@ import Foundation
 // MARK: - History and Cleanup
 
 extension BrowserStore {
-    /// Keeps a Quick Window's page, `pageID`, in the archive of the Space it
-    /// lived in, at the address and title the core holds for it, and answers
-    /// whether the core kept it. The page may already be gone, as one memory
-    /// pressure took back is; the core keeps what it showed last.
-    @discardableResult
-    func archiveTransientPage(_ pageID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        let archive = ArchiveTransientPage(workspaceID: family.workspaceID, pageID: pageID, spaceID: assignment.spaceID)
-        // The core archives a page once, and never one kept as a tab.
-        guard spaceModel(matching: assignment) != nil, family.canSend(archive, from: self) else { return false }
-        return family.perform(archive, from: self) != nil
-    }
-
     func clearHistory() {
         guard shownSpace != nil else { return }
         clearHistory(in: selectedSpaceID)

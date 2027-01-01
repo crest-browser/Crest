@@ -124,9 +124,9 @@ export class QuickWindowRequest {
         return hasOpened;
     }
 
-    /** An empty Quick Window in the same Space, beside the same browser window, as the Mac's `.empty`. */
-    public emptied(spaceId: string): QuickWindowRequest {
-        return new QuickWindowRequest({ ...this, spaceId, pageId: null, input: null });
+    /** A Quick Window of `spaceId` beside the same browser window, which opens `input`, or is empty without one, as the Mac's `.empty`. */
+    public beside(spaceId: string, input: string | null): QuickWindowRequest {
+        return new QuickWindowRequest({ ...this, spaceId, pageId: null, input });
     }
 
     // #endregion

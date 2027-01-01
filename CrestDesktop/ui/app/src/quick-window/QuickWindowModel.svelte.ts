@@ -6,6 +6,7 @@ import {
     type CommandContext,
     CommandFront,
     CompleteOfferedWindow,
+    KeepTransientWindow,
     messageOfRejection,
     MovePage,
     MovePageToWindow,
@@ -15,16 +16,15 @@ import {
     type PageState,
     PeekDestinationMenu,
     PeekLabel,
-    PromoteTransientPage,
     readEnginePresentation,
     ReleaseQuickWindowPage,
-    RememberQuickWindowSpace,
     ShowSpace,
     SpacePickerLabel,
     type SpaceState,
     SpaceWell,
-    TabPlacement,
     TextFormat,
+    TransientWindowClosing,
+    UseTransientWindow,
     WindowToReopen,
     WireReader,
 } from "@crest/contracts";
@@ -44,6 +44,7 @@ import { Downloads } from "../Downloads.svelte";
 import type { Session } from "../Session";
 import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
+import { WindowPageMenus } from "../shell/ContextMenu/WindowPageMenus.svelte";
 import { DeveloperCaptures } from "../shell/DeveloperTools/DeveloperCaptures";
 import { DeveloperTools } from "../shell/DeveloperTools/DeveloperTools";
 import { DocumentFocus } from "../shell/DocumentFocus";
@@ -66,6 +67,7 @@ import { WindowForwarding } from "../shell/WindowForwarding";
 import { WindowFrameState } from "../shell/WindowFrameState";
 import { WindowWebNotifications } from "../shell/WindowWebNotifications.svelte";
 import { SpaceAccess } from "../spaces/SpaceAccess";
+import { WindowClipboard } from "../WindowClipboard";
 import { WindowNotices } from "../WindowNotices";
 import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
 import { QuickWindowPalette } from "./QuickWindowPalette.svelte";
@@ -73,7 +75,7 @@ import type { QuickWindowRequest } from "./QuickWindowRequest";
 import { QuickWindowShortcuts } from "./QuickWindowShortcuts.svelte";
 import { QuickWindowSidePanels } from "./QuickWindowSidePanels";
 import { QuickWindowStill } from "./QuickWindowStill.svelte";
-import { TransientActivityClock } from "./TransientActivityClock";
+import { QuickWindowTabs } from "./QuickWindowTabs";
 
 // #region Types
 
@@ -91,8 +93,8 @@ interface QuickWindowClose {
  * in a compact window beside the browser window it came from. Its bar holds
  * the page's navigation, its address, which edits in the palette, and Open In,
  * which keeps the page as a tab of a Space. Closing it files the page in the
- * Space's archive, as does going unused for as long as the person's archive
- * policy allows; a page that closes itself, as a sign-in window's does once
+ * Space's archive, as the core does once nobody used it for as long as the
+ * person's archive policy allows; a page that closes itself, as a sign-in window's does once
  * it is done, closes it and keeps nothing. The window is no window of the
  * core's: its commands, menus and prompts speak for its own page, under the
  * identity the shell gives it. While its Space is locked it shows none of its page.
@@ -132,7 +134,6 @@ export class QuickWindowModel {
         this.pageId && !this.isLocked ? new ReaderModeControl(this.session, this, this.pageId) : null,
     );
 
-    private readonly clock: TransientActivityClock;
     private readonly addressLoads: PageAddressLoads;
     private readonly notifications: WindowWebNotifications;
     public pageHost: HTMLElement | undefined;
@@ -182,11 +183,16 @@ export class QuickWindowModel {
         return !!failure && (failure.replacedDocument || !this.page?.live.url);
     }
 
-    /** A page that closed itself, or that its engine closed, which takes the window with it. */
+    /**
+     * Whether the window's page closed, or the core closed the window: unused,
+     * or with its Space. A page kept as a tab still has to move there first.
+     */
     private readonly pageGone: boolean = $derived.by(() => {
+        const state = this.session.state;
+        const reason = state.closedTransientWindows.get(this.session.shellWindowId);
+        if (reason && reason !== TransientWindowClosing.kept) return true;
         const pageId = this.pageId ?? this.request.pageId;
         if (!pageId) return false;
-        const state = this.session.state;
         return state.closedTransientPages.has(pageId) || !state.pages.has(pageId);
     });
 
@@ -305,20 +311,14 @@ export class QuickWindowModel {
         this.extensionPopups = new WindowExtensionPopups(session, this);
         this.browsing = new Browsing(session);
         this.menus = new CoreMenuPresenter(session, this, menuLayer);
+        new WindowPageMenus(session, this.menus, new WindowClipboard(shell), new QuickWindowTabs(this));
         this.palette = new QuickWindowPalette(this);
         this.reader = new WindowReaderMode(session, this);
         this.zoom = new PageZoom(session, this);
         this.still = new QuickWindowStill(session.core);
         this.addressLoads = new PageAddressLoads();
         this.notifications = new WindowWebNotifications(session);
-        this.clock = new TransientActivityClock(() => this.goUnused());
-        $effect(() => this.clock.follow(this.session.state.links?.archivePolicy.lifetime ?? null));
-        $effect(() => this.clock.use(this.frame.active));
-        $effect(() => {
-            void this.page?.live.url;
-            untrack(() => this.clock.recordActivity());
-        });
-        $effect(() => () => this.clock.stop());
+        $effect(() => this.use(this.frame.active || this.prompts.isAskingWhereToSave));
         $effect(() => untrack(() => this.start()));
         $effect(() => WindowForwarding.follow(session));
         $effect(() => untrack(() => SpaceAccess.shared.lockWhenCrestInactive(session)));
@@ -436,18 +436,28 @@ export class QuickWindowModel {
         requestAnimationFrame(() => this.palette.editLocation());
     }
 
-    /** Opens an empty Quick Window beside this one, in its Space, as the Mac's `openQuickWindowBesideKeyQuickWindow`. */
-    public openBeside(spaceId: string | null): void {
-        void this.request.emptied(spaceId ?? this.spaceId).open(this.shell);
+    /**
+     * Opens another Quick Window beside this one, in its Space unless told
+     * another, as the Mac's `openQuickWindowBesideKeyQuickWindow`: one that
+     * shows `input`, such as a link its page's menu opens, or an empty one.
+     */
+    public openBeside(spaceId: string | null, input: string | null): void {
+        void this.request.beside(spaceId ?? this.spaceId, input).open(this.shell);
     }
 
     // #endregion
 
     // #region Actions - Activity
 
-    /** The person worked the window, which restarts the archive's wait. */
-    public recordActivity(): void {
-        this.clock.recordActivity();
+    /**
+     * Tells the core whether the window is the one in use, which never goes
+     * unused, since what the person does in its page stays the page's.
+     */
+    private use(held: boolean): void {
+        if (!this.pageId || this.closing) return;
+        void this.session.core
+            .send(UseTransientWindow({ id: this.session.shellWindowId, held }))
+            .catch(() => undefined);
     }
 
     // #endregion
@@ -456,8 +466,7 @@ export class QuickWindowModel {
 
     /** Shows the locked Space in its browser window, which asks for the owner and keeps the Space's passwords. */
     public async unlock(): Promise<void> {
-        this.recordActivity();
-        const windowId = await this.browserForPromotion();
+        const windowId = await this.browserForTab();
         if (!windowId || this.closing) return;
         await this.session.core.send(ShowSpace({ windowId, spaceId: this.spaceId })).catch(() => undefined);
         await this.shell.focusWindow(windowId.toUpperCase()).catch(() => undefined);
@@ -526,44 +535,29 @@ export class QuickWindowModel {
 
     /** Opens the core's list of Spaces the page may be kept in, below Open In's chevron. */
     public chooseDestination(button: HTMLElement): void {
-        this.recordActivity();
         this.menus.openBelow(button, PeekDestinationMenu({ workspaceId: this.request.workspaceId }), 4);
     }
 
     /**
      * Keeps the page as a tab of `spaceId`, which the browser window then
      * shows, as the Mac's `promote`: the tab takes the live page where it
-     * can, or loads it afresh. The window closes, keeping nothing more, and
-     * a page kept in another Space remembers that Space for its site.
+     * can, or loads it afresh. The window closes, keeping nothing more.
      */
     public async keep(spaceId: string): Promise<void> {
         const pageId = this.pageId;
         if (!pageId || this.promoting || this.closing) return;
         this.promoting = true;
-        const { core, workspaceId } = this.session;
-        const url = this.page?.live.url ?? null;
+        const { core, workspaceId, shellWindowId } = this.session;
         try {
             await this.still.hold(pageId, this.pageHost);
             if (this.closing) return;
-            const windowId = await this.browserForPromotion();
+            const windowId = await this.browserForTab();
             if (!windowId || this.closing) return;
-            await core.send(
-                PromoteTransientPage({
-                    workspaceId,
-                    windowId,
-                    pageId,
-                    spaceId,
-                    placement: TabPlacement.current,
-                    shows: true,
-                }),
-            );
-            const outcome = core.state.promotedTransientPages.get(pageId);
-            if (!outcome) return;
+            await core.send(KeepTransientWindow({ id: shellWindowId, windowId, spaceId, shows: true }));
             this.promoted = true;
-            if (spaceId !== this.request.spaceId && url && core.state.links?.remembersSpaceBySite) {
-                void core.send(RememberQuickWindowSpace({ url, spaceId })).catch(() => undefined);
-            }
-            if (outcome.adoptsPage) {
+            // An empty window keeps no tab, and only took the browser window to the Space.
+            const outcome = core.state.promotedTransientPages.get(pageId);
+            if (outcome?.adoptsPage) {
                 const moved = await this.moveToTab(pageId, workspaceId, spaceId, outcome.tabId, windowId);
                 if (moved) {
                     this.ownedPageId = null;
@@ -579,18 +573,18 @@ export class QuickWindowModel {
             this.promoting = false;
             if (!this.closing) {
                 this.still.reset();
-                this.clock.recordActivity();
                 if (this.pageGone) await this.close({ archives: false, returnsFocus: this.frame.active });
             }
         }
     }
 
-    /** Finds or opens the browser window that will show a standalone Quick Window's new tab. */
-    private async browserForPromotion(): Promise<string | null> {
+    /** Finds the browser window that takes a new tab of this Quick Window, or opens one for a standalone Quick Window. */
+    public async browserForTab(): Promise<string | null> {
         const { core } = this.session;
-        const { windowId } = this.request;
+        const { windowId, isPrivate } = this.request;
+        // Only the private window's read model lists it, and nothing else may take a private page.
+        if (isPrivate) return windowId;
         if (windowId && core.state.windows.has(windowId)) return windowId;
-        if (this.request.isPrivate) return null;
         const stack = await this.shell.browserWindowStack();
         const target = await core.query(WindowToReopen({ windowIds: stack.map((id) => id.toLowerCase()) }));
         if (!target.opensWindow) return target.windowId;
@@ -636,12 +630,6 @@ export class QuickWindowModel {
     // #endregion
 
     // #region Actions - Closing
-
-    /** Archives the page of a window nobody used, or waits again while a locked Space can't take it. */
-    private goUnused(): void {
-        if (this.isLocked || this.prompts.isAskingWhereToSave) this.clock.recordActivity();
-        else void this.close({ archives: true, returnsFocus: false });
-    }
 
     /**
      * A person's close keeps the page in the archive and returns focus to the
@@ -704,7 +692,6 @@ export class QuickWindowModel {
                             this.closing = false;
                             this.session.closing.current = false;
                             this.still.reset();
-                            this.clock.recordActivity();
                             const message = error instanceof CoreRejection ? messageOfRejection(error.rejection) : null;
                             if (message) WindowNotices.shared.postFailure(message);
                             return;
@@ -715,7 +702,6 @@ export class QuickWindowModel {
                 void this.release(pageId);
             }
         }
-        this.clock.stop();
         // A page can go while its Save dialog is open, and the person's choice needs this window.
         if (!how.nativeReason) {
             this.waitsForChooser = true;

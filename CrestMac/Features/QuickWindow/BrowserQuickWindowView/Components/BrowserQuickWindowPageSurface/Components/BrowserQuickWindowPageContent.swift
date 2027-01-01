@@ -16,10 +16,10 @@ struct BrowserQuickWindowPageContent: View {
                     isQuickWindowPage: true
                 )
                 .environment(\.spaceChromeAccent, model.spaceModel?.settings.paint.primary.color)
-            } else if model.pageLease?.wasReleasedForMemoryPressure == true {
+            } else if model.window.lease?.wasReleasedForMemoryPressure == true {
                 BrowserQuickWindowReleasedPageView(
                     reduceTransparency: reduceTransparency,
-                    restore: model.restorePage
+                    restore: model.window.restorePage
                 )
             } else {
                 BrowserQuickWindowLookupStartView(space: model.spaceModel?.identity)

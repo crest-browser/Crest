@@ -14,22 +14,25 @@ struct MobileTransientBrowsingRequestOverlay: View {
     @ViewBuilder
     var body: some View {
         if let presentation, let pages {
-            MobileBrowserTransientOverlay(
-                request: presentation.request,
-                presentationPhase: presentation.phase,
-                browser: browser,
-                pages: pages,
-                coordinator: coordinator,
-                spaceAccess: spaceAccess,
-                didPromote: didPromote
-            )
-            .id(presentation.request.renderIdentity)
-            .zIndex(Self.overlayLayer)
+            if let window = coordinator.window(for: presentation.request.id) {
+                MobileBrowserTransientOverlay(
+                    request: presentation.request,
+                    window: window,
+                    presentationPhase: presentation.phase,
+                    browser: browser,
+                    pages: pages,
+                    coordinator: coordinator,
+                    spaceAccess: spaceAccess,
+                    didPromote: didPromote
+                )
+                .id(presentation.request.id)
+                .zIndex(Self.overlayLayer)
+            }
         } else if let presentation {
             MobileTransientBrowsingPreviewSurface(
                 request: presentation.request
             )
-            .id(presentation.request.renderIdentity)
+            .id(presentation.request.id)
             .zIndex(Self.overlayLayer)
         }
     }

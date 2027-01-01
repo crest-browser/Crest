@@ -28,7 +28,7 @@ struct BrowserQuickWindowUnlockedContent: View {
         self.dismiss = dismiss
         self.openBrowserWindow = openBrowserWindow
         _addressText = State(
-            initialValue: model.presentedRequest.initialURL?.absoluteString
+            initialValue: model.request.initialURL?.absoluteString
                 ?? ""
         )
     }
@@ -79,8 +79,7 @@ struct BrowserQuickWindowUnlockedContent: View {
         .modifier(
             BrowserQuickWindowActivityLifecycleModifier(
                 model: model,
-                spaceAccess: spaceAccess,
-                dismiss: dismiss
+                spaceAccess: spaceAccess
             )
         )
         .modifier(
@@ -115,7 +114,7 @@ struct BrowserQuickWindowUnlockedContent: View {
     /// An empty Quick Window opens its palette, as a new tab does, or
     /// without one selects its address field.
     private func requestInitialAddressFocus() async {
-        guard model.presentedRequest.initialURL == nil else { return }
+        guard model.request.initialURL == nil else { return }
         try? await Task.sleep(
             for: BrowserQuickWindowLayout.initialAddressFocusDelay
         )
@@ -127,6 +126,6 @@ struct BrowserQuickWindowUnlockedContent: View {
     }
 
     private func promote(_ assignment: BrowserSpaceRuntimeAssignment) {
-        windows?.promoteQuickWindow(model.presentedRequest.id, to: assignment)
+        windows?.promoteQuickWindow(model.request.id, to: assignment)
     }
 }

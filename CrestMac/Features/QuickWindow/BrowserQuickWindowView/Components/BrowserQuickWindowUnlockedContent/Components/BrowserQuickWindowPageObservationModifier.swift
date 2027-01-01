@@ -10,7 +10,6 @@ struct BrowserQuickWindowPageObservationModifier: ViewModifier {
             .onChange(of: model.page?.live.documentURL) { _, url in
                 guard let url else { return }
                 addressText = url.absoluteString
-                model.updatePresentedURL(url)
             }
             // An address typed and then dismissed gives the field back to
             // the page.
@@ -19,7 +18,7 @@ struct BrowserQuickWindowPageObservationModifier: ViewModifier {
                 addressText = model.address
             }
             .onChange(of: addressText) {
-                model.recordUserActivity()
+                model.window.useWhileActive()
             }
     }
 }

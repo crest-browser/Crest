@@ -63,7 +63,6 @@ export class QuickWindowShortcuts {
     private run(name: string): void {
         const command = BrowserCommand.named(name);
         if (!command) return;
-        this.window.recordActivity();
         void this.window.session.core
             .send(PerformCommand({ command, context: this.window.current() }))
             .catch((error: unknown) => {

@@ -1,22 +1,16 @@
 import Foundation
 import Observation
 
+/// A Quick Window on the Mac: what its toolbar, palette and page ask of the
+/// window the core opened for it, and the downloads its corner shows.
 @Observable
 @MainActor
 final class BrowserQuickWindowModel {
     // MARK: - Variables
 
-    private(set) var presentedRequest: BrowserQuickWindowRequest
-    private(set) var selectedAssignment: BrowserSpaceRuntimeAssignment
-    @ObservationIgnored private var usedInitialPaletteInput = false
-    private(set) var pageLease: BrowserTransientPageLease?
-    private(set) var releasedPageSnapshot: BrowserTransientPageSnapshot?
-    private(set) var wasPromoted = false
-    /// The core closed the window's page: it closed itself, as a sign-in
-    /// window's page does once it is done, or its engine closed it. The
-    /// window closes, keeping nothing of it.
-    private(set) var wasClosedByPage = false
-    let activityClock: BrowserTransientActivityClock
+    let request: BrowserQuickWindowRequest
+    /// What the core opened for the Quick Window, which holds its page.
+    let window: BrowserTransientWindow
     /// The downloads started on the window's page, shown as cards in its
     /// corner, since a Quick Window has no sidebar for them to fly to.
     let downloadTray = BrowserMacDownloadTrayState()
@@ -27,335 +21,139 @@ final class BrowserQuickWindowModel {
         self?.closingRequest
     }
 
-    /// The core page the released snapshot names, unloaded with its state
-    /// kept so the core still knows what it showed until the snapshot goes.
-    @ObservationIgnored private var unloadedPage: CorePage?
-    /// Whether the window took, or tried to take, the page the core opened
-    /// for a window a page asked for, which it takes once.
-    @ObservationIgnored private var tookOpenedPage = false
     @ObservationIgnored let browser: BrowserStore
     @ObservationIgnored let pages: BrowserPagePool?
-    @ObservationIgnored private let spaceAccess: BrowserSpaceAccessController
     @ObservationIgnored private let supportsLivePagePromotion: Bool
-    @ObservationIgnored private let preferences: BrowserTransientBrowsingPreferences
-    @ObservationIgnored private let requestLifecycle: BrowserQuickWindowRequestLifecycle
+    /// What the person typed for the first page, until it goes there.
+    @ObservationIgnored private var paletteInput: String?
+    /// Whether the window opens its pages itself, as every one does but the
+    /// first of a window a page asked for, which the core opened.
+    @ObservationIgnored private var opensOwnPage: Bool
+
+    var assignment: BrowserSpaceRuntimeAssignment { window.assignment }
 
     /// The Space the Quick Window browses, as the read model holds it.
-    var spaceModel: SpaceModel? {
-        browser.spaceModel(matching: selectedAssignment)
-    }
+    var spaceModel: SpaceModel? { window.space }
 
     /// The Spaces the Quick Window may move to or unlock: none being deleted, and
     /// none locked but its own.
     var availableSpaceModels: [SpaceModel] {
-        browser.transientSpaces(forRequestIn: selectedAssignment.spaceID, isLocked: spaceAccess.isLocked)
+        browser.availableSpaces.filter { $0.id == assignment.spaceID || !$0.isLocked }
     }
 
-    /// The Space the page pool opens the Quick Window's page in.
-    private var leaseSpace: SpaceModel? {
-        browser.spaceModel(matching: selectedAssignment)
-    }
-
-    var page: BrowserPage? {
-        pageLease?.page
-    }
+    var page: BrowserPage? { window.page }
 
     /// What the address field shows while nobody types in it: where the page
     /// is, or is heading, as the core resolves it.
-    var address: String {
-        (page?.live.displayURL ?? releasedPageSnapshot?.url ?? presentedRequest.initialURL)?.absoluteString ?? ""
+    var address: String { (page?.live.displayURL ?? window.url)?.absoluteString ?? "" }
+
+    /// The window's title: its page's, unless its Space is locked.
+    var title: String {
+        let fallback = String(localized: "Quick Window")
+        guard let spaceModel, !spaceModel.isLocked else { return fallback }
+        return BrowserWindowTitle.resolve(
+            page: page, storedTitle: window.storedTitle, url: window.url, fallback: fallback)
     }
 
     /// What a person's close asks the core: whether the page the window shows
-    /// may go, unless the page already moved to a tab or went. The window
-    /// closing itself asks nothing.
+    /// may go, unless the window closed already, as when its page moved to a
+    /// tab.
     private var closingRequest: PrepareToClosePages? {
-        guard !wasPromoted, !wasClosedByPage, let page else { return nil }
+        guard window.isOpen, let page else { return nil }
         return PrepareToClosePages(requestID: UUID(), pageIDs: [page.corePage.id])
-    }
-
-    /// The inactivity wait the window restarts when its activity or its
-    /// lifetime changes.
-    var archiveTimer: BrowserTransientArchiveTimer {
-        BrowserTransientArchiveTimer(activity: activityClock.revision, lifetime: preferences.archiveLifetime)
-    }
-
-    private var isCurrentRequest: Bool {
-        requestLifecycle.isCurrent(presentedRequest)
-    }
-
-    private var currentSnapshot: BrowserTransientPageSnapshot? {
-        pageLease.map(snapshot) ?? releasedPageSnapshot
     }
 
     // MARK: - Initializers
 
     init(
-        request: BrowserQuickWindowRequest,
-        browser: BrowserStore,
-        pages: BrowserPagePool,
-        spaceAccess: BrowserSpaceAccessController,
-        supportsLivePagePromotion: Bool,
-        preferences: BrowserTransientBrowsingPreferences,
-        requestLifecycle: BrowserQuickWindowRequestLifecycle
+        request: BrowserQuickWindowRequest, window: BrowserTransientWindow, pages: BrowserPagePool?,
+        supportsLivePagePromotion: Bool
     ) {
-        presentedRequest = request
-        selectedAssignment = request.assignment
-        self.browser = browser
+        self.request = request
+        self.window = window
+        browser = window.browser
         self.pages = pages
-        self.spaceAccess = spaceAccess
         self.supportsLivePagePromotion = supportsLivePagePromotion
-        self.preferences = preferences
-        self.requestLifecycle = requestLifecycle
-        activityClock = BrowserTransientActivityClock()
-        browser.core.follow(Engines.PageRecords.self, owner: self) { [weak self] in self?.recordActivity(after: $0) }
-        browser.core.follow(TransientPageClosed.self, owner: self) { [weak self] in self?.pageClosed($0) }
+        paletteInput = request.paletteFallbackInput
+        opensOwnPage = request.openedPageID == nil
         browser.core.follow(DownloadStarted.self, owner: self) { [weak self] in self?.downloadStarted($0) }
-    }
-
-    init(
-        previewing request: BrowserQuickWindowRequest,
-        browser: BrowserStore,
-        spaceAccess: BrowserSpaceAccessController
-    ) {
-        presentedRequest = request
-        selectedAssignment = request.assignment
-        self.browser = browser
-        pages = nil
-        self.spaceAccess = spaceAccess
-        supportsLivePagePromotion = false
-        preferences = .isolated
-        requestLifecycle = .preview
-        activityClock = BrowserTransientActivityClock(
-            now: Date(timeIntervalSince1970: 0)
-        )
     }
 
     // MARK: - Actions - Page
 
-    func windowTitle(for request: BrowserQuickWindowRequest) -> String {
-        let fallback = String(localized: "Quick Window")
-        // A Binding captured by the action lifecycle can read its older value
-        // during SwiftUI rendering. Compare the scene's current value directly.
-        guard presentedRequest.hasSamePresentationIdentity(as: request),
-            let space = spaceModel, !spaceAccess.isLocked(space)
-        else { return fallback }
-        return BrowserWindowTitle.resolve(
-            page: page,
-            storedTitle: releasedPageSnapshot?.title,
-            url: releasedPageSnapshot?.url ?? presentedRequest.initialURL,
-            fallback: fallback
-        )
+    /// Whether the window shows what `request` asks for: the same address in
+    /// the same Space, except for a popup window's, which is one of its own.
+    func shows(_ request: BrowserQuickWindowRequest) -> Bool {
+        guard self.request.openedPageID == nil, request.openedPageID == nil, let url = request.initialURL else {
+            return self.request.id == request.id
+        }
+        return window.url == url && assignment == request.assignment
     }
 
     func preparePage(isActive: Bool) {
-        guard isCurrentRequest else {
-            releasePageRetainingSnapshot()
-            return
-        }
-        guard let space = spaceModel,
-            let url = page?.live.documentURL
-                ?? releasedPageSnapshot?.url
-                ?? presentedRequest.initialURL
-        else {
-            releaseUnavailableLease()
-            return
-        }
-        guard !spaceAccess.isLocked(space) else {
-            releaseForUnavailableSpace()
-            return
-        }
-        let assignment = BrowserSpaceRuntimeAssignment(space: space)
-        guard assignment == selectedAssignment else {
-            releaseUnavailableLease()
-            return
-        }
-        if let pageLease,
-            pageLease.assignment == assignment,
-            pageLease.canBeReused
-        {
-            pageLease.setActive(isActive)
-            return
-        }
-        pageLease?.release()
-        guard let pages, let leaseSpace else { return }
-        if let openedPageID = presentedRequest.openedPageID, !tookOpenedPage {
+        let isShown = window.show(isActive: isActive) { [unowned self] url, space in
             // A window a page asked for shows the page the core opened for it,
-            // which keeps its opener; one whose page already went closes.
-            tookOpenedPage = true
-            pageLease = pages.makePopupWindowLease(
-                for: openedPageID, url: url, in: leaseSpace, onUserActivity: recordUserActivity)
-            guard pageLease != nil else {
-                wasClosedByPage = true
-                return
-            }
-        } else {
-            pageLease = pages.makeTransientPageLease(
-                url: url,
-                in: leaseSpace,
-                onUserActivity: recordUserActivity,
-                paletteFallbackInput: usedInitialPaletteInput ? nil : presentedRequest.paletteFallbackInput
-            )
+            // and never another in its place.
+            opensOwnPage ? makePage(at: url, in: space) : takeOpenedPage(url, in: space)
         }
-        if pageLease != nil {
-            usedInitialPaletteInput = true
-            forgetReleasedSnapshot()
-        }
-        pageLease?.setActive(isActive)
+        // A window a page asked for closes once that page went.
+        if !isShown, request.openedPageID != nil, spaceModel?.isLocked == false { window.close() }
     }
 
     /// Opens `url` in the Quick Window's page, answering whether it did.
     @discardableResult
     func open(_ url: URL, isActive: Bool, fallbackInput: String? = nil) -> Bool {
-        guard isCurrentRequest,
-            let space = spaceModel,
-            BrowserSpaceRuntimeAssignment(space: space)
-                == selectedAssignment,
-            !spaceAccess.isLocked(space)
-        else { return false }
-        activityClock.recordActivity(restartsTimerImmediately: true)
-        guard
-            revisePresentedRequest(
-                url: url,
-                assignment: selectedAssignment
-            )
-        else { return false }
-        if let page {
-            usedInitialPaletteInput = true
-            if let fallbackInput { return page.corePage.navigate(to: fallbackInput) }
-            return page.corePage.load(url)
-        }
-        guard let pages, let leaseSpace else { return false }
-        pageLease = pages.makeTransientPageLease(
-            url: url,
-            in: leaseSpace,
-            onUserActivity: recordUserActivity,
-            paletteFallbackInput: fallbackInput
-        )
-        if pageLease != nil {
-            usedInitialPaletteInput = true
-            forgetReleasedSnapshot()
-        }
-        pageLease?.setActive(isActive)
-        return pageLease != nil
+        paletteInput = fallbackInput
+        defer { paletteInput = nil }
+        return window.open(
+            url, isActive: isActive,
+            navigate: { page in
+                fallbackInput.map(page.corePage.navigate(to:)) ?? page.corePage.load(url)
+            },
+            makeLease: { [unowned self] in makePage(at: $0, in: $1) })
     }
 
-    /// Moves the Quick Window to the Space `assignment` names, while that
-    /// Space keeps its profile and is unlocked.
-    func selectSpace(_ assignment: BrowserSpaceRuntimeAssignment) {
-        guard isCurrentRequest,
-            let candidate = browser.spaceModel(matching: assignment),
-            !spaceAccess.isLocked(candidate),
-            assignment != selectedAssignment
-        else { return }
-        activityClock.recordActivity(restartsTimerImmediately: true)
-        let currentURL = currentSnapshot?.url ?? presentedRequest.initialURL
-        guard
-            revisePresentedRequest(
-                url: currentURL ?? presentedRequest.url,
-                assignment: assignment
-            )
-        else { return }
-        pageLease?.release()
-        pageLease = nil
-        forgetReleasedSnapshot()
-        selectedAssignment = assignment
-        // Moving a page, not an empty lookup, remembers the Space for its site.
-        if let currentURL {
-            preferences.rememberSpace(assignment.spaceID, for: currentURL)
-        }
+    /// The page the core opened for a window a page asked for, which keeps
+    /// its opener.
+    private func takeOpenedPage(_ url: URL, in space: SpaceModel) -> BrowserTransientPageLease? {
+        guard let openedPageID = request.openedPageID else { return nil }
+        opensOwnPage = true
+        return pages?.makePopupWindowLease(
+            for: openedPageID, url: url, in: space, onUserActivity: window.useWhileActive)
     }
 
-    @discardableResult
-    func promote(
-        to assignment: BrowserSpaceRuntimeAssignment, in destination: BrowserQuickWindowBrowsingContext? = nil
-    ) -> Bool {
-        activityClock.recordActivity(restartsTimerImmediately: true)
-        guard isCurrentRequest, !wasPromoted, let destinationPages = destination?.pages ?? pages else { return false }
-        let url = currentSnapshot?.url ?? presentedRequest.initialURL
-        let movesSpace = assignment != presentedRequest.assignment
-        // A page memory pressure took back comes back to be kept.
-        if pageLease?.page == nil { pageLease?.restore() }
-        guard
-            let promoted = BrowserTransientPagePromotion(
-                page: pageLease?.page?.corePage, url: url, destinationAssignment: assignment,
-                supportsLiveAdoption: destination?.supportsLivePagePromotion ?? supportsLivePagePromotion
-            ).perform(
-                in: destination?.browser ?? browser, isLocked: spaceAccess.isLocked,
-                adoptPage: { [pageLease] tabID, space in
-                    guard let pageLease else { return false }
-                    return destinationPages.adoptTransientPage(pageLease, as: tabID, in: space)
-                })
-        else { return false }
-        if movesSpace, let url {
-            preferences.rememberSpace(assignment.spaceID, for: url)
-        }
-        wasPromoted = true
-        if promoted.outcome != .adoptedLivePage { pageLease?.release() }
-        destinationPages.select()
-        return true
+    private func makePage(at url: URL, in space: SpaceModel) -> BrowserTransientPageLease? {
+        defer { paletteInput = nil }
+        return pages?.makeTransientPageLease(
+            url: url, in: space, onUserActivity: window.useWhileActive, paletteFallbackInput: paletteInput)
     }
 
     /// A download started on this Quick Window's page, which shows its card.
     private func downloadStarted(_ started: DownloadStarted) {
-        guard isCurrentRequest, pageLease?.pageID == started.pageID else { return }
+        guard window.isOpen, window.lease?.pageID == started.pageID else { return }
         downloadTray.show(started.downloadID)
     }
 
-    /// The core closed this Quick Window's page, which closes the window.
-    private func pageClosed(_ closed: TransientPageClosed) {
-        guard isCurrentRequest, pageLease?.pageID == closed.pageID else { return }
-        wasClosedByPage = true
+    // MARK: - Actions - Keeping the Page
+
+    /// Keeps the page as a tab of the Space `assignment` names, in the browser
+    /// window of `destination`, or else the one the Quick Window opened from.
+    @discardableResult
+    func promote(
+        to assignment: BrowserSpaceRuntimeAssignment, in destination: BrowserQuickWindowBrowsingContext? = nil
+    ) -> Bool {
+        guard let pages = destination?.pages ?? pages else { return false }
+        let movesLivePage = destination?.supportsLivePagePromotion ?? supportsLivePagePromotion
+        guard
+            window.keep(
+                in: assignment, of: destination?.browser ?? browser, shows: true,
+                adoptPage: { movesLivePage && pages.adoptTransientPage($0, as: $1, in: $2) }) != nil
+        else { return false }
+        pages.select()
+        return true
     }
 
-    /// A navigation the core recorded for this Quick Window's page is
-    /// activity, which keeps the window from archiving itself while in use.
-    private func recordActivity(after records: Engines.PageRecords) {
-        guard isCurrentRequest, let page, records.recordedNavigation(of: page.corePage.id) else { return }
-        activityClock.recordActivity(restartsTimerImmediately: true)
-    }
-
-    func updatePresentedURL(_ url: URL) {
-        revisePresentedRequest(
-            url: url,
-            assignment: selectedAssignment
-        )
-    }
-
-    func restorePage() {
-        activityClock.recordActivity(restartsTimerImmediately: true)
-        guard isCurrentRequest else {
-            releasePageRetainingSnapshot()
-            return
-        }
-        guard let pageLease else { return }
-        guard let space = browser.spaceModel(matching: pageLease.assignment) else {
-            releaseUnavailableLease()
-            return
-        }
-        guard !spaceAccess.isLocked(space) else {
-            releaseForUnavailableSpace()
-            return
-        }
-        pageLease.restore()
-    }
-
-    func setActive(_ isActive: Bool) {
-        guard isCurrentRequest else {
-            releasePageRetainingSnapshot()
-            return
-        }
-        guard let space = spaceModel,
-            !spaceAccess.isLocked(space)
-        else {
-            releaseForUnavailableSpace()
-            return
-        }
-        pageLease?.setActive(isActive)
-        if isActive {
-            activityClock.recordActivity(restartsTimerImmediately: true)
-        }
-    }
+    // MARK: - Actions - Commands
 
     /// The commands as they run in this Quick Window, on the page it shows,
     /// or nil while it shows none.
@@ -363,108 +161,6 @@ final class BrowserQuickWindowModel {
         guard let chrome, let pages, let page else { return nil }
         return BrowserCommandActions(
             browser: browser, pages: pages, chrome: chrome, windows: windows, isInBrowserWindow: false,
-            targetWindowID: presentedRequest.targetWindowID, quickWindowPage: page, windowsInFront: [.quickWindow])
-    }
-
-    func recordUserActivity() {
-        activityClock.recordActivity()
-    }
-
-    // MARK: - Actions - Closing and Archiving
-
-    /// Files the page the window shows, or showed last, in the archive. The
-    /// core archives a page once, and never one kept as a tab.
-    @discardableResult
-    func archivePageIfNeeded() -> Bool {
-        guard let snapshot = currentSnapshot else { return false }
-        return browser.archiveTransientPage(snapshot.pageID, matching: snapshot.assignment)
-    }
-
-    func releaseForUnavailableSpace() {
-        releasePageRetainingSnapshot()
-    }
-
-    func releaseForDismissal() {
-        // A page that closed itself leaves nothing to keep.
-        if !wasPromoted, !wasClosedByPage {
-            archivePageIfNeeded()
-        }
-        pageLease?.release()
-        pageLease = nil
-        forgetReleasedSnapshot()
-    }
-
-    func waitUntilArchiveIsDue() async -> Bool {
-        guard isCurrentRequest,
-            let lifetime = preferences.archiveLifetime,
-            await activityClock.waitUntilInactive(for: lifetime),
-            isCurrentRequest
-        else { return false }
-        return true
-    }
-
-    private func releaseUnavailableLease() {
-        guard let pageLease,
-            browser.spaceModel(matching: pageLease.assignment) == nil
-        else {
-            return
-        }
-        pageLease.release()
-        self.pageLease = nil
-        forgetReleasedSnapshot()
-    }
-
-    @discardableResult
-    private func revisePresentedRequest(
-        url: URL,
-        assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        let expected = presentedRequest
-        guard url != presentedRequest.url || assignment != presentedRequest.assignment else {
-            return isCurrentRequest
-        }
-        let revised = presentedRequest.retargeted(
-            to: url,
-            assignment: assignment
-        )
-        guard requestLifecycle.replace(expected, with: revised) else {
-            releasePageRetainingSnapshot()
-            return false
-        }
-        presentedRequest = revised
-        return true
-    }
-
-    // MARK: - Actions - Lease
-
-    private func snapshot(
-        _ lease: BrowserTransientPageLease
-    ) -> BrowserTransientPageSnapshot {
-        BrowserTransientPageSnapshot(
-            assignment: lease.assignment,
-            url: lease.recoverableURL,
-            title: lease.page?.live.title,
-            pageID: lease.pageID
-        )
-    }
-
-    /// Lets the page go but keeps what it shows: the snapshot the window
-    /// archives on dismissal, and the core's memory of the page, both until
-    /// the snapshot goes.
-    private func releasePageRetainingSnapshot() {
-        guard let pageLease else { return }
-        let retained = snapshot(pageLease)
-        forgetReleasedSnapshot()
-        releasedPageSnapshot = retained
-        unloadedPage = pageLease.unload()
-        self.pageLease = nil
-    }
-
-    /// Drops the released page's snapshot, and releases its page for good so
-    /// the core forgets what it showed too.
-    private func forgetReleasedSnapshot() {
-        releasedPageSnapshot = nil
-        unloadedPage?.release(keepingState: false)
-        unloadedPage = nil
+            targetWindowID: request.targetWindowID, quickWindowPage: page, windowsInFront: [.quickWindow])
     }
 }

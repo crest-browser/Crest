@@ -19,12 +19,14 @@ actor AgentAppLink {
         case tooLarge
 
         /// What the agent's model reads instead of the tool's answer.
-        var message: String {
+        func message(afterUpdate update: String?) -> String {
             switch self {
             // Unreachable, the helper cannot tell a Crest that is not running
             // from one with agents off.
             case .unreachable:
-                AgentLinkRefusal.agentsOff.message
+                update ?? AgentLinkRefusal.agentsOff.message
+            case .refused(.staleHelper):
+                update ?? AgentLinkRefusal.staleHelper.message
             case .refused(let reason):
                 reason.message
             case .closed:

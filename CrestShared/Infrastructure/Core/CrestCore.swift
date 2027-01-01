@@ -467,6 +467,7 @@ final class CrestCore {
         tell(batch.take(OfferedWindowAdopted.self))
         tell(batch.take(TransientPageIconFound.self))
         tell(batch.take(TransientPageClosed.self))
+        tell(batch.take(TransientWindowClosed.self))
         tell(batch.take(PlatformActionRequested.self))
         if let appearance = batch.deviceAppearance { tell([appearance]) }
         if !changes.isEmpty { tell([changes]) }
