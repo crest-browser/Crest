@@ -27,7 +27,8 @@ struct BrowserSettingsAppearanceGroups: View {
                 core: browser.core,
                 question: SettingsPageContent(
                     destination: .lookAndFeel, workspaceID: browser.family.workspaceID,
-                    systemFeatures: UIDevice.current.userInterfaceIdiom == .phone ? [.fieldZoom] : [], windowID: browser.windowID, coversWindow: coversWindow
+                    systemFeatures: UIDevice.current.userInterfaceIdiom == .phone ? [.fieldZoom] : [],
+                    windowID: browser.windowID, coversWindow: coversWindow
                 )
             ))
         _more = State(
