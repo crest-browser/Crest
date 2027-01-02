@@ -6,44 +6,28 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.14.157</title>
-            <pubDate>Sat, 02 Jan 2027 04:51:33 +0000</pubDate>
+            <title>0.14.158</title>
+            <pubDate>Sat, 02 Jan 2027 05:32:56 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>2221</sparkle:version>
-            <sparkle:shortVersionString>0.14.157</sparkle:shortVersionString>
+            <sparkle:version>2222</sparkle:version>
+            <sparkle:shortVersionString>0.14.158</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
-Showing the 12 most recent highlights from 31 user-facing changes.
+### Maintenance
 
-### Improved
-
-- Large Libraries use less memory when previewing results and mark downloads seen in one update.
-- Menus and sidebar drops do less work in Spaces with many tabs.
-- Updating download progress takes less work when you have a long download history.
-- More of Settings and setup is available in Arabic, with right-to-left controls.
-- Shortcuts and the Browsing and Privacy tabs for each Space now use the same controls across desktop platforms.
-
-### Fixed
-
-- Crest now explains when clearing browsing data affects a group of Spaces and cancels outdated confirmations.
-- Save custom ad blocking rules up to the full 512 KB limit.
-- Saved site permissions now stay up to date when a Space joins or leaves a group.
-- Space privacy settings now open correctly in Arabic, including confirmations for shorter history retention.
-- Changed Only in WebKit Feature Flags now matches the count and excludes the separate frame-rate setting.
-- Open pages now follow changes to the default zoom while keeping any zoom you chose for a site.
-- Adjusting the sidebar reveal width shows a preview along the edge of the window again.
+- Reliability and internal improvements.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.14.157/) · [View all changes](https://github.com/crest-browser/Crest/compare/48af0d9773b891cc4ebffae5658caf6930870244...b32dd937adece0346a17429d32d231459eb57ecc) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.14.157-2027-01-02-2221-r1221.1/Installer-Crest-0.14.157-development-2027-01-02-b32dd93.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.14.158/) · [View all changes](https://github.com/crest-browser/Crest/compare/b32dd937adece0346a17429d32d231459eb57ecc...310bea5b5a2479eaa227b4f3db5e0891c9e5e95b) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.14.158-2027-01-02-2222-r1222.1/Installer-Crest-0.14.158-development-2027-01-02-310bea5.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.14.157-2027-01-02-2221-r1221.1/Installer-Crest-0.14.157-development-2027-01-02-b32dd93.dmg" length="445791735" type="application/octet-stream" sparkle:edSignature="tUptatL2rpfT5gY8BJI6iAUKHqf2Matp5JPd4Un0rEE9WZ6Mry2OPw4hTCuthwX7dYTQFfNd4U3bLqhXchIkAA=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.14.158-2027-01-02-2222-r1222.1/Installer-Crest-0.14.158-development-2027-01-02-310bea5.dmg" length="445708278" type="application/octet-stream" sparkle:edSignature="91KcS5/xKIPf+ce8eTa7qC8s7oIYJdqeuIhAxboBRlIuk9gQTaAi230uomZphY/H/d13c9Qja4gE2k5q3UmADQ=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -105,6 +89,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: Slq0TD4WTKLPvw3ysG98eeQF5S66YEIzz838CV6NNRNo7jLEVnhaMBwmXlzQmWzqhFekuWszlXC9WmdaYJShAQ==
-length: 7915
+edSignature: emSfH81BceicIIZQ3T45gHR396PxFj6TdsKHRnh1yA5kXxCClq+akXa9lJ9RgBqjDe8AkJCCMOpxlJVdXa5yBg==
+length: 6780
 -->

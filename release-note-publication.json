@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "reopen-tabs-off-by-default",
-    "development": "recent-tabs-own-shortcuts",
+    "development": "tab-card-zoom-corners",
     "nightly": "detached-inspector-closes-with-command-w"
   }
 }
