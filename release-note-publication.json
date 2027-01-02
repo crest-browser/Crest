@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "reopen-tabs-off-by-default",
-    "development": "tab-card-zoom-corners",
+    "development": "moved-tab-back-dimmed",
     "nightly": "tab-card-zoom-corners"
   }
 }
