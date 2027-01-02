@@ -6,28 +6,44 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.14.156</title>
-            <pubDate>Fri, 01 Jan 2027 21:52:08 +0000</pubDate>
+            <title>0.14.157</title>
+            <pubDate>Sat, 02 Jan 2027 04:51:23 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>2220</sparkle:version>
-            <sparkle:shortVersionString>0.14.156</sparkle:shortVersionString>
+            <sparkle:version>2221</sparkle:version>
+            <sparkle:shortVersionString>0.14.157</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
+Showing the 12 most recent highlights from 31 user-facing changes.
+
+### Improved
+
+- Large Libraries use less memory when previewing results and mark downloads seen in one update.
+- Menus and sidebar drops do less work in Spaces with many tabs.
+- Updating download progress takes less work when you have a long download history.
+- More of Settings and setup is available in Arabic, with right-to-left controls.
+- Shortcuts and the Browsing and Privacy tabs for each Space now use the same controls across desktop platforms.
+
 ### Fixed
 
-- Selecting everything in the address field keeps the address Crest completed for you, so Return opens that page instead of searching.
+- Crest now explains when clearing browsing data affects a group of Spaces and cancels outdated confirmations.
+- Save custom ad blocking rules up to the full 512 KB limit.
+- Saved site permissions now stay up to date when a Space joins or leaves a group.
+- Space privacy settings now open correctly in Arabic, including confirmations for shorter history retention.
+- Changed Only in WebKit Feature Flags now matches the count and excludes the separate frame-rate setting.
+- Open pages now follow changes to the default zoom while keeping any zoom you chose for a site.
+- Adjusting the sidebar reveal width shows a preview along the edge of the window again.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.14.156/) · [View all changes](https://github.com/crest-browser/Crest/compare/d74011f0a3aabc57d93f08f2ecd6a5e8fe852c42...48af0d9773b891cc4ebffae5658caf6930870244) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.14.156-2027-01-01-2220-r1220.1/Installer-Crest-0.14.156-development-2027-01-01-48af0d9.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.14.157/) · [View all changes](https://github.com/crest-browser/Crest/compare/48af0d9773b891cc4ebffae5658caf6930870244...b32dd937adece0346a17429d32d231459eb57ecc) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.14.157-2027-01-02-2221-r1221.1/Installer-Crest-0.14.157-development-2027-01-02-b32dd93.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.14.156-2027-01-01-2220-r1220.1/Installer-Crest-0.14.156-development-2027-01-01-48af0d9.dmg" length="446308342" type="application/octet-stream" sparkle:edSignature="qIiYcXhBJZiGJ7yqO6IRvwY8RM1E9QMszQWSlvxVLjdYj6igLzzEUWLBXalWDApnW31vkQnkOHcA6H3/dR3jDA=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.14.157-2027-01-02-2221-r1221.1/Installer-Crest-0.14.157-development-2027-01-02-b32dd93.dmg" length="445791735" type="application/octet-stream" sparkle:edSignature="tUptatL2rpfT5gY8BJI6iAUKHqf2Matp5JPd4Un0rEE9WZ6Mry2OPw4hTCuthwX7dYTQFfNd4U3bLqhXchIkAA=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -89,6 +105,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: wB3jkOfU6X1TjCB+POLVKxy6a7F/WVKo0Mo3jiGgw+8Ex6qYubjyuWsMyhAItu0u+bjSHDlE1qKPd9N/yqYBBg==
-length: 6868
+edSignature: Dftw1I6o9upJIUJNJxfDrkz5v/+mxzGsBDhV1oG731GobK0zBS5xZN0uzQ/+9KIHV6vVSi6IkMklxTZ0Imj4DQ==
+length: 7915
 -->
