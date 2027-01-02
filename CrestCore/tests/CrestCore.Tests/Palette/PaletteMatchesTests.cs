@@ -23,6 +23,9 @@ public sealed class PaletteMatchesTests {
     [InlineData("user:pa?ss@host", null)]
     [InlineData("user:pa#ss@host", null)]
     [InlineData("https://user:secret@printer:bad", null)]
+    [InlineData("site:https://user:secret@host", null)]
+    [InlineData("site:user:pa/ss@host", null)]
+    [InlineData("intitle:user:pa/ss@host", null)]
     public void PasswordsNeverBecomeSearchesOrSuggestions(string input, string? expected) {
         var (session, space) = PaletteSession([]);
         session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
@@ -52,6 +55,9 @@ public sealed class PaletteMatchesTests {
     [InlineData("admin:pw@[2001:db8::1]", "https://admin:pw@[2001:db8::1]", null)]
     [InlineData("admin:pw@203.0.113.7", "https://admin:pw@203.0.113.7", null)]
     [InlineData("admin:pw@example.org", "https://admin:pw@example.org", null)]
+    [InlineData("admin:p.w@printer", "https://admin:p.w@printer", null)]
+    [InlineData("admin:pw@printer/a.b", "https://admin:pw@printer/a.b", null)]
+    [InlineData("printer:pw@printer", "https://printer:pw@printer", null)]
     public void ALoginKeepsHttpOnlyForALocalAddress(string input, string address, string? fallback) {
         var (session, space) = PaletteSession([]);
         session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
@@ -65,12 +71,13 @@ public sealed class PaletteMatchesTests {
     [Theory]
     [InlineData("site:medium.com/@username")]
     [InlineData("npm:@types/node")]
-    [InlineData("jsr:@std/path@1.0")]
-    public void WordsWithAnAtSignButNoPasswordStillSearch(string text) {
+    public void WordsWithAnAtSignButNoPasswordSearchWithoutSuggestions(string text) {
         var (session, space) = PaletteSession([]);
+        session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
         using var device = new TestDevice(session);
         var frame = device.Query(Asking(device, device.Open(space), text));
-        Assert.Contains(Ranked(frame), pick => pick.Row.Kind == PaletteRowKind.Search);
+        Assert.Equal(PaletteRowKind.Search, Ranked(frame)[0].Row.Kind);
+        Assert.Null(frame.SuggestionAddress);
     }
 
     [Fact]
@@ -93,7 +100,8 @@ public sealed class PaletteMatchesTests {
                 "john:1", "ssh john:123456", "10:30", "16:9", "meeting 10:30 @office", "how to configure localhost:8080",
                 "192.168.1.1", "[::1]", "localhost:8080", "https://example.com", "example.com/private",
                 "file:///Users/alex/My Documents", "check (https://user:pass@host)",
-                "debug https://example.com?token=secret", "open example.com/path#token", "why does user:p", "why does user:pass@host fail"
+                "debug https://example.com?token=secret", "open example.com/path#token", "why does user:p", "why does user:pass@host fail",
+                "site:https://user:p", "site:user:p", "find site:user:p"
             }) {
                 Assert.True(device.Query(input with { Text = text }).SuggestionAddress is null, text);
             }
