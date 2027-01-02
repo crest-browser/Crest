@@ -1,12 +1,14 @@
 import { Tween } from "svelte/motion";
 
+import { type PageState, ReloadMenu } from "@crest/contracts";
 import { entranceScale, motion } from "@crest/design";
 
 import { MotionCurve } from "../../animation/MotionCurve";
 import { Timed } from "../../animation/Timed";
+import type { NavigationButtonsSource, NavigationMenuControl } from "../NavigationButtonsModel.svelte";
 
 /** The turn and Stop transition follow BrowserReloadFeedbackIcon on the Mac. */
-export class PageReloadModel {
+export class PageReloadModel implements NavigationMenuControl {
     // #region Static Variables
 
     // RotateCw starts with its tip 66 degrees clockwise from twelve o'clock.
@@ -106,6 +108,20 @@ export class PageReloadModel {
     // #endregion
 
     // #region Actions - Reload
+
+    /** Holding Stop still stops the load when released. */
+    public isAvailable(page: PageState): boolean {
+        return !page.live.isLoading;
+    }
+
+    public question(source: NavigationButtonsSource): ReloadMenu {
+        return ReloadMenu({ context: source.menus.commandContext });
+    }
+
+    /** A choice stays with the site and page that opened the menu. */
+    public isCurrent(source: NavigationButtonsSource, page: PageState): boolean {
+        return source.page?.live.url === page.live.url && source.menus.commandContext.pageId === page.id;
+    }
 
     public activate(): void {
         if (!this.loading && !Timed.reducesMotion() && this.turn.current === 360 && this.stop.current === 0) {

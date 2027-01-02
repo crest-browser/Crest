@@ -123,7 +123,7 @@ struct MobileBarPieceView: View {
                 isLoading: isLoading,
                 isDeveloperMode: place == .address && port.activeURL()?.isLocalDevelopmentAddress == true,
                 perform: port.perform,
-                clearCookiesAndReload: port.clearCookiesAndReload,
+                canPerform: port.canPerform,
                 isEnabled: isAvailable,
                 reloadControlSize: place.controlSize,
                 menuControlSize: MobileCompactAddressBarLayout.reloadMenuControlSize

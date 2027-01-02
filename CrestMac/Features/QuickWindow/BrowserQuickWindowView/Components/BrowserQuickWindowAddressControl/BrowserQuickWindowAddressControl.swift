@@ -50,11 +50,12 @@ struct BrowserQuickWindowAddressControl: View {
             .padding(.vertical, BrowserQuickWindowLayout.addressVerticalPadding)
             HStack(spacing: BrowserQuickWindowLayout.trailingControlSpacing) {
                 BrowserQuickWindowAddressTrailingControl(
-                    page: model.page,
+                    model: model,
                     addressText: $addressText,
                     isAddressEditing: isAddressEditing,
                     perform: perform
                 )
+                .environment(\.browserWindowCommands, windowCommands)
                 if let siteControl {
                     BrowserSiteControlButton(configuration: siteControl)
                         .environment(\.browserWindowCommands, windowCommands)

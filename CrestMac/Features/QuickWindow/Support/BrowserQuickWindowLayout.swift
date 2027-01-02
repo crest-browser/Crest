@@ -22,11 +22,10 @@ enum BrowserQuickWindowLayout {
     static let addressVerticalPadding: CGFloat = 6
     static let horizontalPadding: CGFloat = BrowserPageBarMetrics.quickWindow.trailingPadding
     static let toolbarTopPadding: CGFloat = BrowserPageBarMetrics.quickWindow.topPadding
-    /// Reload, its menu and Site Controls at the field's end sit close
+    /// Reload and Site Controls at the field's end sit close
     /// together, each as wide as its glyph needs.
     static let trailingControlSpacing: CGFloat = 2
     static let reloadControlSize = BrowserPageBarMetrics.reloadControlSize
-    static let reloadMenuControlSize = BrowserPageBarMetrics.reloadMenuControlSize
     static let sourceChipLeadingInset: CGFloat = (controlHeight - CrestLayout.minimumHitTarget) / 2
     static let windowControlClearance: CGFloat = BrowserPageBarMetrics.windowControlsClearance
     static let spacePickerWidth: CGFloat = 240

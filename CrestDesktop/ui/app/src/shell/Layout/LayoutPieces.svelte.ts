@@ -28,7 +28,7 @@ import { LibraryCornerState } from "../../utilities/Library/LibraryCornerState.s
 import type { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
 import { WindowNotices } from "../../WindowNotices";
 import { CommandReadings } from "../CommandReadings.svelte";
-import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
+import { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
 import { NavigationButtonsModel } from "../NavigationButtonsModel.svelte";
 import { PageAddressModel } from "../Sidebar/PageAddressModel.svelte";
 import type { SidebarMenus } from "../Sidebar/SidebarMenus";
@@ -199,9 +199,15 @@ export class LayoutPieces {
         this.spaceNavigation = new SpaceNavigation(session, SpacePager.shared, PageStills.shared);
         this.readings = new CommandReadings(session, () => source.commands.context.current());
         this.address = new PageAddressModel(this);
+        // The navigation buttons act on the shown tab even when a Peek receives the window's keys.
+        const navigationContext = {
+            current() {
+                return source.commands.context.forPage(projection.page?.id ?? null);
+            },
+        };
         this.navigation = new NavigationButtonsModel({
             browsing,
-            menus: source.menus,
+            menus: new CoreMenuPresenter(session, navigationContext, source.menus.layer),
             windowId: session.windowId,
             get page() {
                 const { page } = projection;

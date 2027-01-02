@@ -95,7 +95,7 @@ export class WindowCommandContext {
     }
 
     /** The context for a control bound to a specific page. */
-    public forPage(pageId: string): CommandContext {
+    public forPage(pageId: string | null): CommandContext {
         return this.contextFor(pageId, pageId);
     }
 

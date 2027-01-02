@@ -52,8 +52,8 @@ struct BrowserSidebarNavigationPort {
     /// developer reload menu belongs beside the reload control.
     let activeURL: () -> URL?
 
-    /// Clears the site's cookies and storage, reloads it, and says how it went.
-    let clearCookiesAndReload: () async -> Void
+    /// Whether a menu command can run on the page these controls act on.
+    let canPerform: (BrowserCommand) -> Bool
 
     // MARK: - Actions - History
 

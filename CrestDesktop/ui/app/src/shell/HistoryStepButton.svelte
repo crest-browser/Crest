@@ -4,6 +4,7 @@
     import ChromeButton from "./ChromeButton.svelte";
     import type { NavigationButtonsModel } from "./NavigationButtonsModel.svelte";
     import type { NavigationHistoryControl } from "./NavigationHistoryControl";
+    import NavigationMenuButton from "./NavigationMenuButton.svelte";
 
     /** Back or Forward, whose history opens when right-clicked or held. */
     let {
@@ -18,17 +19,7 @@
     } = $props();
 </script>
 
-<!-- The span hears the right click and the held press, which a disabled button would swallow. -->
-<span
-    class="navigation-history-control"
-    role="presentation"
-    onpointerdown={(event) => model.press(control, event)}
-    onpointermove={(event) => model.pointerMoved(event)}
-    onpointerup={() => model.releaseHold()}
-    onpointercancel={() => model.releaseHold()}
-    onpointerleave={() => model.releaseHold()}
-    oncontextmenu={(event) => model.openMenu(control, event)}
->
+<NavigationMenuButton {model} {control}>
     <ChromeButton
         symbol={control.symbol}
         label={control.command.title}
@@ -38,6 +29,6 @@
         className="navigation-button"
         role={glyphs.toolbar}
         size={23}
-        onClick={(_button, event) => model.navigate(control, event)}
+        onClick={() => model.navigate(control)}
     />
-</span>
+</NavigationMenuButton>

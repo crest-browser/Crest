@@ -1,7 +1,7 @@
-import { BrowserCommand, NavigationHistoryMenu, type PageState, SidebarChromeLabel } from "@crest/contracts";
+import { BrowserCommand, type PageState, SidebarChromeLabel } from "@crest/contracts";
 
 import type { Browsing } from "../core/Browsing";
-import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
+import type { CoreMenuPresenter, MenuChoiceScope, MenuQuestion } from "./ContextMenu/CoreMenuPresenter";
 import type { NavigationHistoryControl } from "./NavigationHistoryControl";
 
 // #region Types
@@ -14,18 +14,20 @@ export interface NavigationButtonsSource {
     readonly page: PageState | null;
 }
 
+/** A navigation button with a secondary menu, as in BrowserNavigationMenuModifier. */
+export interface NavigationMenuControl {
+    isAvailable(page: PageState): boolean;
+    isCurrent?(source: NavigationButtonsSource, page: PageState): boolean;
+    question(source: NavigationButtonsSource, page: PageState): MenuQuestion;
+}
+
 // #endregion
 
-/**
- * Back, Forward, and Reload or Stop for the page the window shows. A right
- * click on Back or Forward, or a press held on it, lists that direction of the
- * page's history from the core's `NavigationHistoryMenu`, as the Mac's
- * `BrowserNavigationHistoryMenuTriggerView` does.
- */
+/** Back, Forward, and Reload or Stop for the page the window shows. */
 export class NavigationButtonsModel {
     // #region Static Variables
 
-    /** How long a press rests on Back or Forward before its history opens. */
+    /** How long a press rests on a navigation button before its menu opens. */
     private static readonly holdDelay = 400;
 
     /** How far the pointer may wander before a held press stops counting. */
@@ -40,8 +42,8 @@ export class NavigationButtonsModel {
     private holdTimer: ReturnType<typeof setTimeout> | null = null;
     private holdOrigin: { readonly x: number; readonly y: number } | null = null;
 
-    /** The control whose held press opened its menu, so the click that ends the press does not step. */
-    private heldOpen: NavigationHistoryControl | null = null;
+    /** The control whose held press opened its menu, so the click that ends the press does not also activate it. */
+    private heldOpen: NavigationMenuControl | null = null;
 
     /** Whether the page is loading, so the third button stops it. */
     public get isLoading(): boolean {
@@ -84,12 +86,10 @@ export class NavigationButtonsModel {
         return control.isAvailable(this.source.page);
     }
 
-    /** Steps the page in `control`'s direction, unless a held press just opened its menu. */
-    public navigate(control: NavigationHistoryControl, event: MouseEvent): void {
+    /** Steps the page in `control`'s direction. */
+    public navigate(control: NavigationHistoryControl): void {
         const page = this.source.page;
-        const held = event.detail > 0 && this.heldOpen === control;
-        this.heldOpen = null;
-        if (held || !page) return;
+        if (!page) return;
         control.navigate(this.source.browsing, page);
     }
 
@@ -102,17 +102,28 @@ export class NavigationButtonsModel {
 
     // #endregion
 
-    // #region Actions - History Menu
+    // #region Actions - Navigation Menus
 
-    /** Opens `control`'s history at the pointer, for a right click. */
-    public openMenu(control: NavigationHistoryControl, event: MouseEvent): void {
-        this.releaseHold();
-        const question = this.question(control);
-        if (question) this.source.menus.openAt(event, question);
+    /** Suppresses only the pointer click that finishes a held press. */
+    public captureClick(control: NavigationMenuControl, event: MouseEvent): void {
+        if (event.detail > 0 && this.heldOpen === control) event.stopPropagation();
+        this.heldOpen = null;
     }
 
-    /** Starts timing a primary press on `control`, which opens its history below it once held. */
-    public press(control: NavigationHistoryControl, event: PointerEvent & { currentTarget: HTMLElement }): void {
+    /** Opens the menu at the pointer even when the button currently shows Stop. */
+    public openMenu(control: NavigationMenuControl, event: MouseEvent & { currentTarget: HTMLElement }): void {
+        this.releaseHold();
+        const page = this.source.page;
+        if (!page) return;
+        this.source.menus.openAt(
+            event,
+            control.question(this.source, page),
+            this.scope(control, event.currentTarget, page),
+        );
+    }
+
+    /** Starts timing a primary press on the button. */
+    public press(control: NavigationMenuControl, event: PointerEvent & { currentTarget: HTMLElement }): void {
         this.heldOpen = null;
         const page = this.source.page;
         if (!event.isPrimary || event.button !== 0 || !page || !control.isAvailable(page)) return;
@@ -137,24 +148,23 @@ export class NavigationButtonsModel {
         this.holdOrigin = null;
     }
 
-    private holdElapsed(control: NavigationHistoryControl, anchor: HTMLElement, pageId: string): void {
+    private holdElapsed(control: NavigationMenuControl, anchor: HTMLElement, pageId: string): void {
         this.releaseHold();
-        if (this.source.page?.id !== pageId) return;
-        const question = this.question(control);
-        if (!question) return;
+        const page = this.source.page;
+        if (!page || page.id !== pageId || !anchor.isConnected || !control.isAvailable(page)) return;
         this.heldOpen = control;
-        const source = this.source;
-        this.source.menus.openBelow(anchor, question, 4, {
-            get isCurrent() {
-                return anchor.isConnected && source.page?.id === pageId;
-            },
-        });
+        this.source.menus.openBelow(anchor, control.question(this.source, page), 4, this.scope(control, anchor, page));
     }
 
-    private question(control: NavigationHistoryControl): NavigationHistoryMenu | null {
-        const page = this.source.page;
-        if (!page) return null;
-        return NavigationHistoryMenu({ windowId: this.source.windowId, pageId: page.id, direction: control.direction });
+    /** A menu choice stays with the button and page that opened it. */
+    private scope(control: NavigationMenuControl, anchor: HTMLElement, page: PageState): MenuChoiceScope {
+        const source = this.source;
+        return {
+            get isCurrent() {
+                if (!anchor.isConnected || source.page?.id !== page.id) return false;
+                return control.isCurrent?.(source, page) ?? true;
+            },
+        };
     }
 
     // #endregion

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "reload-context-menu",
+      "category": "improved",
+      "message": "Right-click or press and hold Reload to bypass the cache or clear site data and reload. Thanks to Alex Bondarevskyi (@Alex-Bond).",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ]
+    },
+    {
+      "id": "clear-site-data-reload-label",
+      "category": "improved",
+      "message": "The reload menu and confirmation now say “Site Data” because clearing a site removes local storage as well as cookies. Thanks to Alex Bondarevskyi (@Alex-Bond)."
+    }
+  ]
+}

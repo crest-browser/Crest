@@ -1385,7 +1385,7 @@ button {
     padding-inline-end: var(--crest-space-medium);
 }
 
-.navigation-history-control {
+.navigation-menu-control {
     display: inline-flex;
     -webkit-app-region: no-drag;
 }

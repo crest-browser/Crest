@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// One reload interaction shared by compact address bars and the persistent
-/// iPad/macOS sidebar chrome. Local developer pages gain the adjacent menu
-/// without forking the control or its feedback animation.
+/// The Mac offers reload options on right-click or a held press. Touch layouts keep a
+/// separate menu button for local development pages.
 struct BrowserReloadControl: View {
     // MARK: - Static Variables
 
@@ -16,10 +15,10 @@ struct BrowserReloadControl: View {
     // MARK: - Variables
 
     let isLoading: Bool
-    let isDeveloperMode: Bool
+    var isDeveloperMode = false
     /// Runs a command on the page, as its keys do.
     let perform: (BrowserCommand) -> Void
-    let clearCookiesAndReload: () async -> Void
+    let canPerform: (BrowserCommand) -> Bool
     var isEnabled = true
     var reloadControlSize = CGSize(
         width: CrestLayout.minimumHitTarget,
@@ -29,20 +28,22 @@ struct BrowserReloadControl: View {
         width: CrestLayout.minimumHitTarget,
         height: CrestLayout.minimumHitTarget
     )
-    /// How far the menu's control lies over the button's end. Its arrow draws
-    /// smaller in a control narrower than it.
-    var menuOverlap: CGFloat = 0
-    /// How far past the control its presses reach, the button's and its
-    /// menu's meeting where they do.
+    /// How far past the control its presses reach.
     var pressReach = EdgeInsets()
     var symbolPointSize = BrowserChromeSymbolLabel.defaultPointSize
 
+    #if os(macOS)
+        /// Reads the window's command target again when a menu choice arrives.
+        var menuPage: () -> BrowserPage? = { nil }
+        @Environment(\.isEnabled) private var controlEnabled
+        @Environment(\.browserShortcuts) private var shortcuts
+        @Environment(\.commandKeysActHere) private var keysActHere
+    #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var degrees = 0.0
     @State private var activeTurn: UUID?
     @State private var finishingTurn = false
     @State private var holdsFinalArc = false
-    @State private var isClearingSiteData = false
     /// Whether the control shows stop, once a load has run long enough to
     /// be seen.
     @State private var showsStop = false
@@ -50,73 +51,44 @@ struct BrowserReloadControl: View {
     /// press does.
     @State private var turnedAt: ContinuousClock.Instant?
 
-    var body: some View {
-        HStack(spacing: -menuOverlap) {
-            Button(action: performPrimaryAction) {
-                BrowserReloadFeedbackIcon(
-                    degrees: degrees - (holdsFinalArc ? Self.handoffArc : 0),
-                    showsStop: showsStop && (activeTurn == nil || finishingTurn),
-                    lateTurn: finishingTurn,
-                    pointSize: symbolPointSize
-                )
-            }
-            .buttonStyle(
-                CrestReachingButtonStyle(
-                    style: CrestChromeButtonStyle(
-                        controlSize: reloadControlSize,
-                        pressReach: EdgeInsets(
-                            top: pressReach.top, leading: pressReach.leading, bottom: pressReach.bottom,
-                            trailing: isDeveloperMode ? 0 : pressReach.trailing),
-                        surfaceReach: surfaceReach))
-            )
-            .accessibilityLabel(isLoading ? "Stop" : "Reload")
-            .accessibilityIdentifier("reload-control")
-            .commandHelp(
-                isLoading ? .stopLoading : .reloadPage,
-                titled: isLoading ? String(localized: "Stop") : String(localized: "Reload"))
+    // MARK: - Actions - Presentation
 
-            if isDeveloperMode {
-                Menu {
-                    Group {
-                        Button("Reload", systemImage: "arrow.clockwise") {
-                            reload(.reloadPage)
-                        }
-                        .menuKeys(of: .reloadPage)
-                        Button(
-                            "Reload (Ignore Cache)",
-                            systemImage: "arrow.trianglehead.2.clockwise.rotate.90"
+    var body: some View {
+        Group {
+            #if os(macOS)
+                reloadButton
+                    .modifier(
+                        BrowserNavigationMenuModifier(
+                            isEnabled: controlEnabled && isEnabled, pressReach: pressReach,
+                            canOpenOnHold: { !isLoading }
                         ) {
-                            reload(.reloadFromOrigin)
+                            makeReloadMenu()
+                        })
+            #else
+                HStack(spacing: 0) {
+                    reloadButton
+                    if isDeveloperMode {
+                        Menu {
+                            reloadOptions(choose: reload)
+                        } label: {
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: min(8, menuControlSize.width), weight: .bold))
+                                .frame(
+                                    width: menuControlSize.width,
+                                    height: menuControlSize.height
+                                )
+                                .contentShape(.rect)
                         }
-                        .menuKeys(of: .reloadFromOrigin)
-                        Divider()
-                        Button(
-                            "Clear Cookies and Reload",
-                            systemImage: BrowsingDataCategory.siteData.symbol ?? "trash"
-                        ) {
-                            clearAndReload()
-                        }
-                        .disabled(isClearingSiteData)
+                        .labelStyle(.titleAndIcon)
+                        .menuIndicator(.hidden)
+                        .menuStyle(.button)
+                        .buttonStyle(CrestChromeButtonStyle(controlSize: menuControlSize))
+                        .accessibilityLabel("Reload options")
+                        .accessibilityIdentifier("developer-reload-menu")
+                        .help("Reload Options")
                     }
-                    .crestMenuActionLabelStyle()
-                } label: {
-                    Image(systemName: isClearingSiteData ? "progress.indicator" : "chevron.down")
-                        .font(.system(size: min(8, menuControlSize.width), weight: .bold))
-                        .frame(
-                            width: menuControlSize.width,
-                            height: menuControlSize.height
-                        )
-                        .contentShape(.rect)
                 }
-                .labelStyle(.titleAndIcon)
-                .menuIndicator(.hidden)
-                .menuStyle(.button)
-                .buttonStyle(CrestChromeButtonStyle(controlSize: menuControlSize, pressReach: menuPressReach))
-                .padding(menuPressReach.givenBack)
-                .accessibilityLabel("Reload options")
-                .accessibilityIdentifier("developer-reload-menu")
-                .help("Reload Options")
-            }
+            #endif
         }
         .labelStyle(.iconOnly)
         .foregroundStyle(
@@ -135,17 +107,68 @@ struct BrowserReloadControl: View {
         .onDisappear(perform: cancelTurn)
     }
 
-    /// How far past the button its surface draws: under the whole of the
-    /// menu's arrow where that lies over the button's end, so its edge never
-    /// crosses the arrow.
-    private var surfaceReach: EdgeInsets {
-        guard isDeveloperMode, menuOverlap > 0 else { return EdgeInsets() }
-        return EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: menuControlSize.width - menuOverlap)
+    private var reloadButton: some View {
+        Button(action: performPrimaryAction) {
+            BrowserReloadFeedbackIcon(
+                degrees: degrees - (holdsFinalArc ? Self.handoffArc : 0),
+                showsStop: showsStop && (activeTurn == nil || finishingTurn),
+                lateTurn: finishingTurn,
+                pointSize: symbolPointSize
+            )
+        }
+        .buttonStyle(
+            CrestReachingButtonStyle(
+                style: CrestChromeButtonStyle(
+                    controlSize: reloadControlSize,
+                    pressReach: pressReach))
+        )
+        .accessibilityLabel(isLoading ? "Stop" : "Reload")
+        .accessibilityIdentifier("reload-control")
+        .commandHelp(
+            isLoading ? .stopLoading : .reloadPage,
+            titled: isLoading ? String(localized: "Stop") : String(localized: "Reload"))
     }
 
-    /// How far past the menu's control its presses reach: up to the button's.
-    private var menuPressReach: EdgeInsets {
-        EdgeInsets(top: pressReach.top, leading: 0, bottom: pressReach.bottom, trailing: pressReach.trailing)
+    #if os(macOS)
+        /// A tab switch, a Peek or a redirect must not move a choice to another site.
+        private func makeReloadMenu() -> NSMenu {
+            let page = menuPage()
+            let url = page?.live.url
+            let options = reloadOptions { command in
+                guard let page, menuPage() === page, page.live.url == url else { return }
+                reload(command)
+            }
+            return NSHostingMenu(
+                rootView:
+                    options
+                    .environment(\.browserShortcuts, shortcuts)
+                    .environment(\.commandKeysActHere, keysActHere))
+        }
+    #endif
+
+    private func reloadOptions(choose: @escaping (BrowserCommand) -> Void) -> some View {
+        Group {
+            Button("Reload", systemImage: "arrow.clockwise") {
+                choose(.reloadPage)
+            }
+            .menuKeys(of: .reloadPage)
+            Button(
+                "Reload (Ignore Cache)",
+                systemImage: "arrow.trianglehead.2.clockwise.rotate.90"
+            ) {
+                choose(.reloadFromOrigin)
+            }
+            .menuKeys(of: .reloadFromOrigin)
+            Divider()
+            Button(
+                "Clear Site Data and Reload",
+                systemImage: SiteControlAction.clearCookiesAndReload.symbol
+            ) {
+                choose(.clearSiteCookies)
+            }
+            .disabled(!canPerform(.clearSiteCookies))
+        }
+        .crestMenuActionLabelStyle()
     }
 
     // MARK: - Actions - Reload and stop
@@ -219,16 +242,6 @@ struct BrowserReloadControl: View {
             degrees = 0
         }
     }
-
-    private func clearAndReload() {
-        guard !isClearingSiteData else { return }
-        isClearingSiteData = true
-        beginTurn()
-        Task { @MainActor in
-            await clearCookiesAndReload()
-            isClearingSiteData = false
-        }
-    }
 }
 
 #if DEBUG
@@ -237,7 +250,7 @@ struct BrowserReloadControl: View {
         VStack {
             BrowserReloadControl(
                 isLoading: loading, isDeveloperMode: true, perform: { _ in loading.toggle() },
-                clearCookiesAndReload: {})
+                canPerform: { _ in true })
             Toggle("Loading", isOn: $loading)
         }.padding().frame(width: 240)
     }

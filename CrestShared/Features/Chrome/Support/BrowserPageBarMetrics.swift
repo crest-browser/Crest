@@ -17,10 +17,8 @@ struct BrowserPageBarMetrics: Equatable, Sendable {
     /// and the bar keeps 12 pt clear of it.
     static let windowControlsClearance: CGFloat = 92
 
-    /// Reload, and the menu beside it that offers reloading from the origin,
-    /// at the field's end, each as wide as its glyph needs.
+    /// Reload at the field's end.
     static let reloadControlSize = CGSize(width: 24, height: CrestLayout.minimumHitTarget)
-    static let reloadMenuControlSize = CGSize(width: 14, height: CrestLayout.minimumHitTarget)
 
     /// A Quick Window's toolbar: the field shares the window buttons' centre
     /// line, and the page surface owns the gap below it.

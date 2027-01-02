@@ -6,7 +6,7 @@ import SwiftUI
 /// Every iOS and iPadOS chrome that hangs history off a navigation control
 /// uses it: the sidebar strip and the compact shell's floating history capsule.
 /// macOS shows the same rows in an AppKit menu
-/// (`BrowserNavigationHistoryMenuTriggerView`).
+/// (`BrowserPlatformNavigationHistoryMenuModifier`).
 struct BrowserNavigationHistoryMenu: View {
     // MARK: - Variables
 

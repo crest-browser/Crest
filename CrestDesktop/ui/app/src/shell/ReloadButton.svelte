@@ -6,6 +6,7 @@
     import SymbolIcon from "../SymbolIcon.svelte";
     import ChromeButton from "./ChromeButton.svelte";
     import type { NavigationButtonsModel } from "./NavigationButtonsModel.svelte";
+    import NavigationMenuButton from "./NavigationMenuButton.svelte";
     import { PageReloadModel } from "./Sidebar/PageReloadModel.svelte";
 
     /** Reload, or Stop while the page loads. */
@@ -21,26 +22,28 @@
     const reload = new PageReloadModel(untrack(() => model));
 </script>
 
-<ChromeButton
-    label={model.reloadLabel}
-    command={model.reloadCommand}
-    {keysActHere}
-    disabled={!model.hasPage}
-    className="navigation-button"
-    onClick={() => reload.activate()}
->
-    <span class="reload-glyph" aria-hidden="true">
-        <span style:opacity={1 - reload.progress} style:transform={`rotate(${reload.rotation}deg)`}>
-            <SymbolIcon name="arrow.clockwise" size={glyphs.toolbar.size} />
+<NavigationMenuButton {model} control={reload}>
+    <ChromeButton
+        label={model.reloadLabel}
+        command={model.reloadCommand}
+        {keysActHere}
+        disabled={!model.hasPage}
+        className="navigation-button"
+        onClick={() => reload.activate()}
+    >
+        <span class="reload-glyph" aria-hidden="true">
+            <span style:opacity={1 - reload.progress} style:transform={`rotate(${reload.rotation}deg)`}>
+                <SymbolIcon name="arrow.clockwise" size={glyphs.toolbar.size} />
+            </span>
+            <span
+                style:opacity={reload.stopOpacity.current}
+                style:transform={`rotate(${reload.stopRotation.current}deg) scale(${reload.stopScale.current})`}
+            >
+                <SymbolIcon name="xmark" size={glyphs.toolbar.size} />
+            </span>
         </span>
-        <span
-            style:opacity={reload.stopOpacity.current}
-            style:transform={`rotate(${reload.stopRotation.current}deg) scale(${reload.stopScale.current})`}
-        >
-            <SymbolIcon name="xmark" size={glyphs.toolbar.size} />
-        </span>
-    </span>
-</ChromeButton>
+    </ChromeButton>
+</NavigationMenuButton>
 
 <style>
     .reload-glyph {

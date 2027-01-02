@@ -21,7 +21,7 @@ extension BrowserSidebarNavigationPort {
             isLoading: { pages.activePage?.live.isLoading == true },
             hasActivePage: { pages.activePage != nil },
             activeURL: { pages.activePage?.live.displayURL },
-            clearCookiesAndReload: { await pages.activePage?.clearSiteData(.siteData) }
+            canPerform: { commands?.canPerform($0) == true }
         )
     }
 }

@@ -161,7 +161,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel Remove = new(name: "remove", text: "Remove");
     public static readonly MenuLabel RemoveSpace = new(name: "removeSpace", text: "Remove Space");
 
-    // A page's back and forward history (BrowserNavigationHistoryMenuTriggerView,
+    // A page's back and forward history (BrowserPlatformNavigationHistoryMenuModifier,
     // BrowserSidebarNavigationControl).
     public static readonly MenuLabel NoEarlierPages = new(name: "noEarlierPages", text: "No Earlier Pages");
     public static readonly MenuLabel NoLaterPages = new(name: "noLaterPages", text: "No Later Pages");

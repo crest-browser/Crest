@@ -1232,6 +1232,32 @@ public sealed class MenuTests {
         Assert.Contains(fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs, tab => tab.Id == savedTabInFolder);
     }
 
+    /// Reload can clear just the shown site outside developer mode, but never a hostless page.
+    [Fact]
+    public void ReloadMenuClearsOnlyTheShownSite() {
+        var binding = new RecordingEngine();
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows, binding);
+        var context = fixture.Context() with { PageId = fixture.Page, PageFacts = new CommandPageFacts(HasDocument: true) };
+        var menu = new ReloadMenu(context);
+        MenuActionRow Row(BrowserCommand command) => fixture.Answer(menu).Rows.OfType<MenuActionRow>()
+            .Single(row => row.Choice == new MenuCommandChoice(command));
+
+        Assert.True(Row(BrowserCommand.ReloadPage).IsEnabled);
+        Assert.True(Row(BrowserCommand.ReloadFromOrigin).IsEnabled);
+        var clear = Row(BrowserCommand.ClearSiteCookies);
+        Assert.True(clear.IsEnabled);
+        fixture.Device.Send(new ChooseMenuEntry(clear.Choice, context));
+        var erase = Assert.Single(binding.Commands.OfType<EraseSiteData>());
+        Assert.Equal(fixture.Profile, erase.ProfileId);
+        Assert.Equal(["shown.example"], erase.Hosts);
+        Assert.Equal([BrowsingDataCategory.SiteData], erase.Categories);
+
+        fixture.Device.Report(new PageStateChanged(fixture.Page, PageSnapshot.Blank with { Url = "about:blank" }));
+        Assert.False(Row(BrowserCommand.ClearSiteCookies).IsEnabled);
+        fixture.Device.Send(new ChooseMenuEntry(clear.Choice, context));
+        Assert.Single(binding.Commands.OfType<EraseSiteData>());
+    }
+
     /// A page's navigation history menu lists at most 12 valid entries nearest
     /// first, titling blank entries by host, and falls back to its empty note
     /// when there are none.

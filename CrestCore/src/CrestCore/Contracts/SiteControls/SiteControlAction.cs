@@ -94,10 +94,9 @@ public sealed class SiteControlAction {
         shortTitle: "Console", symbol: "terminal", InspectorPanel.Console);
     public static readonly SiteControlAction ToggleNetworkPanel = Inspecting(name: "toggleNetworkPanel", title: "Toggle Network Panel",
         shortTitle: "Network", symbol: "network", InspectorPanel.Network, platform => platform.Pages.OpensInspectorNetworkPanel);
-    // Developer Mode's reload menu offers it, so More Actions does only then.
     public static readonly SiteControlAction ClearCookiesAndReload = new(name: "clearCookiesAndReload",
-        SiteControlActionGroup.Developer, title: "Clear Cookies and Reload", shortTitle: "Clear + Reload",
-        symbol: "arrow.clockwise.circle", supportedOn: platform => platform.SupportsDeveloperTools,
+        SiteControlActionGroup.Developer, title: "Clear Site Data and Reload", shortTitle: "Clear + Reload",
+        symbol: "trash", supportedOn: platform => platform.SupportsDeveloperTools,
         showsOnlyWhenAvailable: true, keepsSiteControlsOpen: true,
         isAvailable: place => place.PageAllows(facts => facts.IsDeveloperModeEnabled, defaultWhenAbsent: false),
         perform: turn => {

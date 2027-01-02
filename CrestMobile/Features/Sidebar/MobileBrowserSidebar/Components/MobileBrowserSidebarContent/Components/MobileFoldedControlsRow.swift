@@ -62,7 +62,7 @@ struct MobileFoldedControlsRow<Address: View, PageActions: View>: View {
             isLoading: port.isLoading(),
             isDeveloperMode: port.activeURL()?.isLocalDevelopmentAddress == true,
             perform: port.perform,
-            clearCookiesAndReload: port.clearCookiesAndReload,
+            canPerform: port.canPerform,
             isEnabled: port.hasActivePage(),
             reloadControlSize: Self.metrics.controlSize,
             menuControlSize: Self.metrics.reloadMenuControlSize,

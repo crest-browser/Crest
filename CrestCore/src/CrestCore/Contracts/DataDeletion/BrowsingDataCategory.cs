@@ -13,8 +13,8 @@ public sealed class BrowsingDataCategory {
     /// Cookies and everything sites stored, service workers included, but not
     /// the cache. Clearing a site's signs the person out of it.
     public static readonly BrowsingDataCategory SiteData = new(name: "siteData", title: "Cookies and Site Data",
-        detail: "Signs you out of most sites.", clearSiteTitle: "Clear Cookies", clearedTitle: "Cookies Cleared",
-        failedTitle: "Couldn’t Clear Cookies", symbol: "person.crop.circle.badge.xmark");
+        detail: "Signs you out of most sites.", clearSiteTitle: "Clear Cookies", clearedTitle: "Site Data Cleared",
+        failedTitle: "Couldn’t Clear Site Data", symbol: "person.crop.circle.badge.xmark");
 
     public static readonly BrowsingDataCategory Cache = new(name: "cache", title: "Cached Images and Files",
         clearSiteTitle: "Clear Cache", clearedTitle: "Cache Cleared", failedTitle: "Couldn’t Clear Cache", symbol: "trash");

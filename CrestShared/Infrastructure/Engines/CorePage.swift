@@ -85,20 +85,6 @@ final class CorePage {
         core?.engines.movedHost(for: self, from: current)
     }
 
-    // MARK: - Actions - Data
-
-    /// Erases what the sites of `hosts` keep in `categories` from every
-    /// engine's store for profile `profileID`, the page's, and answers whether
-    /// each engine erased all of it.
-    func eraseSiteData(
-        hosts: [String], categories: [BrowsingDataCategory], profileID: UUID, ephemeral: Bool
-    ) async -> Bool {
-        guard let core else { return false }
-        return await core.deleteData(
-            DeleteSiteData(
-                requestID: UUID(), profileID: profileID, ephemeral: ephemeral, hosts: hosts, categories: categories))
-    }
-
     // MARK: - Actions - Ownership
 
     /// Gives the page to `tabID` in a Space of `workspaceID`, or to a transient

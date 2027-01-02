@@ -20,8 +20,7 @@ struct BrowserMacSiteControlAction {
     static let inspectElement = inspector(.inspectElement, panel: .elements)
     static let toggleConsole = inspector(.toggleConsole, panel: .console)
     static let toggleNetworkPanel = inspector(.toggleNetworkPanel, panel: .network)
-    /// Developer Mode's reload menu: clears the site's cookies, which reloads
-    /// the page.
+    /// Site Controls offers the reload menu’s site-data command in Developer Mode.
     static let clearCookiesAndReload = BrowserMacSiteControlAction(.clearCookiesAndReload) { controls in
         SiteControlActionState(
             isAvailable: controls.configuration.page.isDeveloperModeEnabled && controls.canRun(.clearSiteCookies))

@@ -1,13 +1,20 @@
-import { BrowserCommand, type Change, HistoryMenuDirection, type PageState } from "@crest/contracts";
+import {
+    BrowserCommand,
+    type Change,
+    HistoryMenuDirection,
+    NavigationHistoryMenu,
+    type PageState,
+} from "@crest/contracts";
 
 import type { Browsing } from "../core/Browsing";
+import type { NavigationButtonsSource, NavigationMenuControl } from "./NavigationButtonsModel.svelte";
 
 /**
  * One direction of page history beside the address: its chevron, whether it
  * can act now, the step it takes, and the direction of the core's history
  * menu behind it, as the Mac's `BrowserSidebarNavigationControl`.
  */
-export class NavigationHistoryControl {
+export class NavigationHistoryControl implements NavigationMenuControl {
     // #region Static Variables
 
     public static readonly back = new NavigationHistoryControl(
@@ -74,6 +81,11 @@ export class NavigationHistoryControl {
     /** Whether `page` has an entry in this direction to step to. */
     public isAvailable(page: PageState | null): boolean {
         return page !== null && this.steps(page);
+    }
+
+    /** The history in this direction, bound to the page under the button. */
+    public question(source: NavigationButtonsSource, page: PageState): NavigationHistoryMenu {
+        return NavigationHistoryMenu({ windowId: source.windowId, pageId: page.id, direction: this.direction });
     }
 
     /** Steps `page` one entry in this direction. */

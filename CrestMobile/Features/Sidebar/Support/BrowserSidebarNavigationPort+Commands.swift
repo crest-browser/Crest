@@ -23,7 +23,7 @@ extension BrowserSidebarNavigationPort {
             // A Start Page is a page of its own with nothing to load again.
             hasActivePage: { page().map { $0.live.displayURL != nil || $0.live.isLoading } == true },
             activeURL: { page()?.live.displayURL },
-            clearCookiesAndReload: { commands?.perform(.clearSiteCookies) }
+            canPerform: { commands?.canPerform($0) == true }
         )
     }
 }

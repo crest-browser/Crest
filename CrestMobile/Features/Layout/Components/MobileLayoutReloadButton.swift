@@ -16,8 +16,8 @@ struct MobileLayoutReloadButton: View {
         } else {
             let port = context.navigationPort(running: commands)
             BrowserReloadControl(
-                isLoading: port.isLoading(), isDeveloperMode: false, perform: port.perform,
-                clearCookiesAndReload: port.clearCookiesAndReload,
+                isLoading: port.isLoading(), perform: port.perform,
+                canPerform: port.canPerform,
                 isEnabled: port.hasActivePage() || context.isArranging,
                 reloadControlSize: MobileLayoutButtonLook.size
             )
@@ -34,9 +34,10 @@ struct MobileLayoutReloadButton: View {
                 Button(
                     "Reload (Ignore Cache)", systemImage: "arrow.trianglehead.2.clockwise.rotate.90"
                 ) { port.perform(.reloadFromOrigin) }
-                Button("Clear Cookies and Reload", systemImage: BrowsingDataCategory.siteData.symbol ?? "trash") {
-                    Task { await port.clearCookiesAndReload() }
+                Button("Clear Site Data and Reload", systemImage: SiteControlAction.clearCookiesAndReload.symbol) {
+                    port.perform(.clearSiteCookies)
                 }
+                .disabled(!port.canPerform(.clearSiteCookies))
             }
             .crestMenuActionLabelStyle()
         }

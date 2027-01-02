@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The button that runs a piece's command, as the command says it draws
 /// (``BrowserLayoutCommandDrawing``), some with more of their own: a page's
-/// history behind Back and Forward, a local page's menu beside Reload, and
+/// history behind Back and Forward, reload options on a held or secondary click, and
 /// new files piling on Downloads and the Library. In the editor a button
 /// draws its glyph where it stands, which does nothing of its own there, or
 /// a picture of what it shows. One whose command a later Crest added keeps
@@ -17,10 +17,6 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     private static let identifiers: [BrowserCommand: String] = [
         .toggleSidebar: "browser-sidebar-toggle", .showSpaces: "space-manager-button",
     ]
-
-    /// The narrowest a local page's menu stands beside Reload in a group,
-    /// where its arrow still reads as one.
-    private static let leastReloadMenuWidth: CGFloat = 5
 
     // MARK: - Variables
 
@@ -113,8 +109,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         }
     }
 
-    /// Reload, or Stop while the page loads, with a local page's menu beside
-    /// it. The editor draws its glyph as large as the button does.
+    /// Reload, or Stop while the page loads. The editor uses the same glyph size.
     func reload(_ command: BrowserCommand) -> some View {
         live(command, glyphSize: metrics.reloadSymbolPointSize) { reloadControl }
     }
@@ -209,61 +204,18 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         )
     }
 
-    /// Whether the page Reload acts on is a local one, whose reload offers a
-    /// menu where there is room for one.
-    private var isDeveloperMode: Bool {
-        hasReloadMenuRoom && navigationPort.activeURL()?.isLocalDevelopmentAddress == true
-    }
-
-    /// Whether a menu has room beside Reload: what a group's cell leaves it,
-    /// and none in a button of its own narrower than a unit.
-    private var hasReloadMenuRoom: Bool {
-        slot.isInGroup
-            ? reloadMenuWidth >= Self.leastReloadMenuWidth : form.isHeld || plate.width >= BrowserLayoutPlan.unit
-    }
-
-    /// The room beside Reload's icon in the middle of its plate.
-    private var roomBesideReload: CGFloat { max(0, plate.width - metrics.reloadSymbolPointSize) / 2 }
-
-    /// How wide the menu beside Reload stands: in a group, no wider than the
-    /// room beside the icon and what the cell's presses reach past it.
-    private var reloadMenuWidth: CGFloat {
-        min(
-            metrics.reloadMenuControlSize.width,
-            slot.isInGroup ? roomBesideReload + slot.pressReach().trailing : .infinity)
-    }
-
-    /// Reload with a local page's menu beside it. The two share a button's own
-    /// column. In a group the icon stays in the middle of its cell, over the
-    /// ones below it, and the menu lies over the cell's end and past it.
     private var reloadControl: some View {
         let port = navigationPort
-        let hasMenu = isDeveloperMode
-        let reach = slot.pressReach()
-        let menuWidth = reloadMenuWidth
-        let menuOverlap = slot.isInGroup ? min(menuWidth, roomBesideReload) : 0
-        // How far the menu stands past the cell, which its presses then reach
-        // that much less past.
-        let menuOverhang = hasMenu && slot.isInGroup ? menuWidth - menuOverlap : 0
         return BrowserReloadControl(
             isLoading: port.isLoading(),
-            isDeveloperMode: hasMenu,
             perform: port.perform,
-            clearCookiesAndReload: port.clearCookiesAndReload,
+            canPerform: port.canPerform,
             isEnabled: port.hasActivePage(),
-            reloadControlSize: hasMenu && !slot.isInGroup
-                ? CGSize(width: max(0, plate.width - menuWidth), height: plate.height)
-                : plate,
-            menuControlSize: CGSize(
-                width: menuWidth, height: min(metrics.reloadMenuControlSize.height, plate.height)),
-            menuOverlap: menuOverlap,
-            pressReach: EdgeInsets(
-                top: reach.top, leading: reach.leading, bottom: reach.bottom, trailing: reach.trailing - menuOverhang),
-            symbolPointSize: metrics.reloadSymbolPointSize
+            reloadControlSize: plate,
+            pressReach: slot.pressReach(),
+            symbolPointSize: metrics.reloadSymbolPointSize,
+            menuPage: { model.pages.commandPage }
         )
-        .labelStyle(.iconOnly)
-        .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
-        .padding(.trailing, -menuOverhang)
     }
 
     /// How large the Site Controls' button stands: the field's own, or as

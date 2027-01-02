@@ -80,10 +80,11 @@ struct MobileBrowserSidebarTopChrome: View {
                             systemImage: "arrow.trianglehead.2.clockwise.rotate.90"
                         ) { navigationPort.perform(.reloadFromOrigin) }
                         Button(
-                            "Clear Cookies and Reload", systemImage: BrowsingDataCategory.siteData.symbol ?? "trash"
+                            "Clear Site Data and Reload", systemImage: SiteControlAction.clearCookiesAndReload.symbol
                         ) {
-                            Task { await navigationPort.clearCookiesAndReload() }
+                            navigationPort.perform(.clearSiteCookies)
                         }
+                        .disabled(!navigationPort.canPerform(.clearSiteCookies))
                     }
                     .crestMenuActionLabelStyle()
                 }

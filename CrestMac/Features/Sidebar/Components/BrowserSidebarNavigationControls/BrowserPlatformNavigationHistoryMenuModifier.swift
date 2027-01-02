@@ -1,29 +1,42 @@
 import SwiftUI
 
-// MARK: - Types
-
-/// The trigger a history control's accessibility action opens its menu from.
-@MainActor
-final class BrowserNavigationHistoryMenuAnchor {
-    weak var view: BrowserNavigationHistoryMenuTriggerView?
-}
-
-/// macOS hangs a history control's menu off an AppKit trigger rather than a
-/// SwiftUI context menu, so the open menu stays AppKit's alone
-/// (`BrowserNavigationHistoryMenuTriggerView` says why). Show Menu still opens
-/// it for an accessibility client.
+/// Build history in AppKit when the menu opens so changes to the
+/// button's hover state cannot rebuild the rows under the pointer.
 struct BrowserPlatformNavigationHistoryMenuModifier: ViewModifier {
+    // MARK: - Variables
+
     let direction: BrowserSidebarNavigationControl
     let port: BrowserSidebarNavigationPort
 
-    @State private var anchor = BrowserNavigationHistoryMenuAnchor()
+    @Environment(\.browserWindowCommands) private var windowCommands
+    @Environment(\.commandKeysActHere) private var keysActHere
+
+    // MARK: - Actions - Presentation
 
     func body(content: Content) -> some View {
-        content
-            .overlay {
-                BrowserNavigationHistoryMenuTrigger(anchor: anchor, direction: direction, port: port)
-                    .accessibilityHidden(true)
-            }
-            .accessibilityAction(.showMenu) { anchor.view?.presentMenuBelowControl() }
+        content.modifier(
+            BrowserNavigationMenuModifier(canOpenOnHold: { listsPages }) {
+                CoreAppKitMenu(
+                    rows: port.historyMenu(direction.menu), keys: { keys(of: $0.choice) }, choose: port.choose
+                )
+                .make()
+            })
+    }
+
+    /// Whether the menu has pages to list, rather than a note that there are
+    /// none.
+    private var listsPages: Bool {
+        port.historyMenu(direction.menu).contains { row in
+            if case .menuActionRow(let value) = row, case .historyEntryChoice = value.choice { true } else { false }
+        }
+    }
+
+    /// The keys that do what a command's row does. Show History's put the
+    /// History away while it shows, so its row has none then.
+    private func keys(of choice: MenuChoice) -> BrowserShortcut? {
+        guard keysActHere, case .menuCommandChoice(let row) = choice, let windowCommands,
+            !windowCommands.actions.showsUtility(.history)
+        else { return nil }
+        return windowCommands.menuKeys(of: row.command)
     }
 }
