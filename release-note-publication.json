@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "reopen-tabs-off-by-default",
-    "development": "moved-tab-back-dimmed",
+    "development": "keep-passwords-out-of-search",
     "nightly": "tab-card-zoom-corners"
   }
 }
