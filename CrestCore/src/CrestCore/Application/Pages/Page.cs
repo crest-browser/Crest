@@ -663,7 +663,8 @@ internal sealed class Page {
     public void LeaveFailure() => failure = null;
 
     /// The page's tab was saved or pinned, which closes as its section keeps
-    /// it, so going back from its first entry no longer closes it.
+    /// it, or moved to another Space, so going back from its first entry no
+    /// longer closes it.
     public void ForgetOpener() => OpenerTabId = null;
 
     /// The page restores what an earlier page of its tab showed at `url`, and

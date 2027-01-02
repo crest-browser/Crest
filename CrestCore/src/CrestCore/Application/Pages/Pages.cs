@@ -225,6 +225,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         }
         foreach (var remembered in unloaded.Values.Where(remembered => remembered.WorkspaceId == workspaceId).ToArray())
             unloaded.Remove(remembered.Id);
+        followed.Remove(workspaceId);
         Kept.ForgetWorkspace(workspaceId);
         foreach (var group in groups.Values.Where(group => group.WorkspaceId == workspaceId).ToArray()) {
             if (group.Persists) group.Detach();

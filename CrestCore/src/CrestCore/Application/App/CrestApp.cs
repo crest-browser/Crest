@@ -197,8 +197,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             recentTabHolds.Follow(turn);
             // The tabs a launch loads again, a few at a time.
             pages.Reopening.Continue(turn);
-            // Every card a window shows now has its page.
-            pages.OpenShown(turn);
+            // Every page follows its tab, and every card a window shows now has its page.
+            pages.SettleTabs(turn);
             PublishEngines(changes.Publish);
             // What the folders that show the engines' tab groups hold now.
             pages.ReconcileGroups(turn);
