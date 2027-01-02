@@ -125,7 +125,7 @@ public sealed class PaletteMatchesTests {
                 "file:///Users/alex/My Documents", "check (https://user:pass@host)",
                 "debug https://example.com?token=secret", "open example.com/path#token", "why does user:p", "why does user:pass@host fail",
                 "site:https://user:p", "site:user:p", "find site:user:p",
-                "find //user:p", "find x/user:pass@host", "find https:///user:pass@host", "find user:pass@host/https://example.com"
+                "find //user:p", "find https://site:p", "find x/user:pass@host", "find https:///user:pass@host", "find user:pass@host/https://example.com"
             }) {
                 Assert.True(device.Query(input with { Text = text }).SuggestionAddress is null, text);
             }

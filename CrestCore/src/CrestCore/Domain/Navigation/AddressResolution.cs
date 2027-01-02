@@ -233,7 +233,7 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
             foreach (string word in value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) {
                 string link = EmbeddedAddress(word);
                 if (HasPrivateParameters(word) || HasPassword(word) || HasPassword(link)) return false;
-                string narrowed = WithoutSearchOperators(link);
+                string narrowed = EmbeddedAddress(WithoutSearchOperators(word));
                 int separator = narrowed.IndexOf(':');
                 if (separator >= 0 && separator + 1 < narrowed.Length) return false;
             }
@@ -317,7 +317,7 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
 
     /// Whether `address` names one word that isn't this device, such as `printer`.
     private static bool IsBareName(Uri address) {
-        string host = address.Host.TrimEnd('.');
+        string host = address.Host.Trim('.');
         return !host.AsSpan().ContainsAny('.', ':') && !IsLocalName(host);
     }
 
