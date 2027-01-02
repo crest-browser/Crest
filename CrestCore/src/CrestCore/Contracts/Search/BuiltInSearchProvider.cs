@@ -57,7 +57,7 @@ public sealed class BuiltInSearchProvider {
     public static readonly BuiltInSearchProvider GoogleAIMode = new(name: "googleAIMode", title: "Google AI Mode",
         SearchProviderKind.Assistant, ["aimode", "gai"], "https://www.google.com/search?udm=50&q=%s",
         suggestions: "https://www.google.com/complete/search?client=chrome&q=%s", color: 0x4285F4, logo: null, isEnabledByDefault: true,
-        options: []);
+        options: [], home: "https://www.google.com/aimode");
     public static readonly BuiltInSearchProvider Grok = new(name: "grok", title: "Grok", SearchProviderKind.Assistant, ["grok"],
         "https://grok.com/?q=%s", suggestions: null, color: 0x71767B, logo: null, isEnabledByDefault: false, options: []);
     public static readonly BuiltInSearchProvider LeChat = new(name: "leChat", title: "Le Chat", SearchProviderKind.Assistant,
@@ -65,13 +65,15 @@ public sealed class BuiltInSearchProvider {
         isEnabledByDefault: false, options: []);
     public static readonly BuiltInSearchProvider DuckAI = new(name: "duckAI", title: "Duck.ai", SearchProviderKind.Assistant,
         ["duckai", "ai"], "https://duckduckgo.com/?q=%s&ia=chat", suggestions: null, color: 0xDE5833, logo: null, isEnabledByDefault: false,
-        options: []);
+        options: [], home: "https://duck.ai/");
     public static readonly BuiltInSearchProvider CopilotSearch = new(name: "copilotSearch", title: "Copilot Search",
         SearchProviderKind.Assistant, ["copilot"], "https://www.bing.com/copilotsearch?q=%s",
-        suggestions: "https://www.bing.com/osjson.aspx?query=%s", color: 0x2870EA, logo: null, isEnabledByDefault: false, options: []);
+        suggestions: "https://www.bing.com/osjson.aspx?query=%s", color: 0x2870EA, logo: null, isEnabledByDefault: false, options: [],
+        home: "https://www.bing.com/copilotsearch");
     public static readonly BuiltInSearchProvider KagiAssistant = new(name: "kagiAssistant", title: "Kagi Assistant",
         SearchProviderKind.Assistant, ["kagiai"], "https://kagi.com/assistant?q=%s", suggestions: null, color: 0xFFB319, logo: null,
-        isEnabledByDefault: false, options: [SearchProviderOption.KagiAssistantModel, SearchProviderOption.KagiAssistantWebAccess]);
+        isEnabledByDefault: false, options: [SearchProviderOption.KagiAssistantModel, SearchProviderOption.KagiAssistantWebAccess],
+        home: "https://kagi.com/assistant");
     public static readonly BuiltInSearchProvider YouTube = new(name: "youTube", title: "YouTube", SearchProviderKind.Website, ["yt", "youtube"],
         "https://www.youtube.com/results?search_query=%s",
         suggestions: "https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=%s", color: 0xFF0000, logo: null,
@@ -107,17 +109,17 @@ public sealed class BuiltInSearchProvider {
     public static readonly BuiltInSearchProvider FigmaCommunity = new(name: "figmaCommunity", title: "Figma Community",
         SearchProviderKind.Website, ["figma"],
         "https://www.figma.com/community/search?query=%s&resource_type=mixed&sort_by=relevancy&editor_type=all", suggestions: null,
-        color: 0xF24E1E, logo: null, isEnabledByDefault: true, options: []);
+        color: 0xF24E1E, logo: null, isEnabledByDefault: true, options: [], home: "https://www.figma.com/community");
     public static readonly BuiltInSearchProvider GoogleMaps = new(name: "googleMaps", title: "Google Maps", SearchProviderKind.Website,
         ["gm", "maps"], "https://www.google.com/maps/search/?api=1&query=%s", suggestions: null, color: 0x34A853, logo: null,
-        isEnabledByDefault: true, options: []);
+        isEnabledByDefault: true, options: [], home: "https://www.google.com/maps");
     public static readonly BuiltInSearchProvider AppleMaps = new(name: "appleMaps", title: "Apple Maps", SearchProviderKind.Website,
         ["amaps"], "https://maps.apple.com/search?query=%s", suggestions: null, color: 0x59B94C, logo: null, isEnabledByDefault: true,
         options: [SearchProviderOption.AppleMapsShows]);
     public static readonly BuiltInSearchProvider GoogleImages = new(name: "googleImages", title: "Google Images", SearchProviderKind.Website,
         ["gi", "images"], "https://www.google.com/search?udm=2&q=%s",
         suggestions: "https://www.google.com/complete/search?client=chrome&q=%s", color: 0x4285F4, logo: null, isEnabledByDefault: true,
-        options: [SearchProviderOption.GoogleImagesSafeSearch]);
+        options: [SearchProviderOption.GoogleImagesSafeSearch], home: "https://images.google.com/");
     public static readonly BuiltInSearchProvider GoogleTranslate = new(name: "googleTranslate", title: "Google Translate",
         SearchProviderKind.Website, ["gt", "translate"], "https://translate.google.com/?sl=auto&tl={language}&text=%s&op=translate",
         suggestions: null, color: 0x4285F4, logo: null, isEnabledByDefault: true, options: [SearchProviderOption.TranslateInto],
@@ -163,6 +165,9 @@ public sealed class BuiltInSearchProvider {
     /// site's own icon does.
     public string? Logo { get; }
 
+    /// The home address when the search origin alone opens a different service.
+    internal string? Home { get; }
+
     /// Whether a device that never chose offers the provider.
     public bool IsEnabledByDefault { get; }
 
@@ -185,13 +190,14 @@ public sealed class BuiltInSearchProvider {
 
     private BuiltInSearchProvider(string name, string title, SearchProviderKind kind, IReadOnlyList<string> shortcuts, string search,
         string? suggestions, int color, string? logo, bool isEnabledByDefault, IReadOnlyList<SearchProviderOption> options,
-        IReadOnlyList<SearchSlotDefault>? slots = null) {
+        IReadOnlyList<SearchSlotDefault>? slots = null, string? home = null) {
         Name = name;
         Title = title;
         Kind = kind;
         Shortcuts = shortcuts;
         Color = new(((color >> 16) & 255) / 255.0, ((color >> 8) & 255) / 255.0, (color & 255) / 255.0);
         Logo = logo;
+        Home = home;
         IsEnabledByDefault = isEnabledByDefault;
         Options = options;
         this.search = new(search);

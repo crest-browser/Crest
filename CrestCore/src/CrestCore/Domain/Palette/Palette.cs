@@ -90,7 +90,7 @@ public sealed partial class Palette {
     private PaletteAnswer ProviderSearching(SearchProvider entered, PaletteQuery query, PaletteRankingInput question) {
         if (context.Catalog.Named(entered.Name) is not { } provider) return Answered([]);
         if (query.IsEmpty) {
-            var home = new SearchTemplate(provider.SearchTemplate).Home;
+            var home = provider.Home;
             return home is null ? Answered([]) : Answered([new(PaletteSection.Intent,
                 [PaletteRow.Of(PaletteRowKind.OpenAddress, provider.Title, home, provider: provider, address: home)])]);
         }

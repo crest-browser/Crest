@@ -29,6 +29,9 @@ public sealed record SearchProvider(string Name, string Title, SearchProviderKin
     [Resolved]
     public string Site => new SearchTemplate(SearchTemplate).Host;
 
+    /// The address to open when the person enters the provider without a query.
+    internal string? Home => BuiltIn?.Home ?? new SearchTemplate(SearchTemplate).Home;
+
     #endregion
 
     #region Actions - Lookup

@@ -302,29 +302,40 @@ public sealed class PaletteMatchesTests {
         Assert.Equal(scope, device.Query(Matching(origin, "") with { Narrowing = scope.Narrowing }).Search);
     }
 
-    [Fact]
-    public void EnteringASearchProviderOffersItsHomeUntilTypingAQuery() {
+    [Theory]
+    [InlineData("g", "google", "https://www.google.com/", "https://www.google.com/search?q=fresh%20coffee")]
+    [InlineData("gm", "googleMaps", "https://www.google.com/maps", "https://www.google.com/maps/search/?api=1&query=fresh%20coffee")]
+    [InlineData("gi", "googleImages", "https://images.google.com/", "https://www.google.com/search?udm=2&q=fresh%20coffee")]
+    [InlineData("aimode", "googleAIMode", "https://www.google.com/aimode", "https://www.google.com/search?udm=50&q=fresh%20coffee")]
+    [InlineData("duckai", "duckAI", "https://duck.ai/", "https://duckduckgo.com/?q=fresh%20coffee&ia=chat")]
+    [InlineData("copilot", "copilotSearch", "https://www.bing.com/copilotsearch", "https://www.bing.com/copilotsearch?q=fresh%20coffee")]
+    [InlineData("kagiai", "kagiAssistant", "https://kagi.com/assistant", "https://kagi.com/assistant?q=fresh%20coffee")]
+    [InlineData("figma", "figmaCommunity", "https://www.figma.com/community",
+        "https://www.figma.com/community/search?query=fresh%20coffee&resource_type=mixed&sort_by=relevancy&editor_type=all")]
+    public void EnteringASearchProviderOffersItsHomeUntilTypingAQuery(string shortcut, string provider, string homeAddress,
+        string resultsAddress) {
         var (session, space) = PaletteSession([]);
         using var device = new TestDevice(session);
+        device.Send(new SetSearchProviderEnabled(BuiltInSearchProvider.Named(provider)!, true));
         var window = device.Open(space);
         var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.NewTab);
-        var tab = Assert.IsType<PaletteNarrowMove>(device.Query(Matching(origin, "g")).Tab.WithoutCompletion);
-        Assert.Equal(BuiltInSearchProvider.Google, tab.Provider?.BuiltIn);
+        var tab = Assert.IsType<PaletteNarrowMove>(device.Query(Matching(origin, shortcut)).Tab.WithoutCompletion);
+        Assert.Equal(BuiltInSearchProvider.Named(provider), tab.Provider?.BuiltIn);
         var entered = Matching(origin, "") with { Narrowing = tab.Narrowing };
 
         var home = device.Query(entered);
         var move = Assert.IsType<PaletteCommitMove>(Assert.Single(Ranked(home)).Primary.Move);
-        Assert.Equal("https://www.google.com/", Assert.IsType<PaletteAddressTarget>(move.Commit.Target).Address);
+        Assert.Equal(homeAddress, Assert.IsType<PaletteAddressTarget>(move.Commit.Target).Address);
         Assert.Null(home.SuggestionAddress);
         device.Send(move.Commit);
-        Assert.Equal("https://www.google.com/", device.Authority.Current.ViewedSpace(space)!.Tabs.Single().Url);
+        Assert.Equal(homeAddress, device.Authority.Current.ViewedSpace(space)!.Tabs.Single().Url);
 
         var typed = device.Query(entered with {
             Origin = origin with { TabId = device.Tab(window, space) },
             Text = "fresh coffee"
         });
         var search = Assert.IsType<PaletteCommitMove>(Ranked(typed)[0].Primary.Move);
-        Assert.Equal("https://www.google.com/search?q=fresh%20coffee", Assert.IsType<PaletteAddressTarget>(search.Commit.Target).Address);
+        Assert.Equal(resultsAddress, Assert.IsType<PaletteAddressTarget>(search.Commit.Target).Address);
     }
 
     /// The words a platform hands over once rename and find entries in every

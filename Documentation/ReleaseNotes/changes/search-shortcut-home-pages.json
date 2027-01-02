@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "search-shortcut-home-pages",
+      "category": "fixed",
+      "message": "Search shortcuts used without a query now open the correct home page for Google Maps, Google Images, Google AI Mode, Figma Community, Duck.ai, Copilot Search and Kagi Assistant. Thanks to Alex Bondarevskyi (@Alex-Bond)."
+    }
+  ]
+}
