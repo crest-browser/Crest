@@ -6,15 +6,15 @@ run=$(find products -name "*.xctestrun" | head -1)
 python3 "$here/site.py" & site=$!
 # Films while /tmp/menu/film names a film, with the Simulator's slow animations on.
 film() {
-  local now="" want pid=""
+  local now="" want pid="" n=0
   while :; do
     want=$(cat /tmp/menu/film 2>/dev/null || true)
     if [ "$want" != "$now" ]; then
       if [ -n "$pid" ]; then kill -INT "$pid"; wait "$pid"; pid=""; slow 0; fi
-      [ -n "$want" ] && { slow 1; xcrun simctl io "$1" recordVideo --codec h264 --force "$2/$want.mov" >/dev/null 2>&1 & pid=$!; }
+      [ -n "$want" ] && { slow 1; xcrun simctl io "$1" recordVideo --codec h264 --force "$2/$want.mov" >"$2/film.err" 2>&1 & pid=$!; }
       now="$want"
     fi
-    sleep 0.1
+    if [ "$KIND" = duo ] && [ -n "$now" ]; then n=$((n + 1)); xcrun simctl io "$1" screenshot --type jpeg "$2/$now-$(printf %03d $n).jpeg" >/dev/null 2>&1; else sleep 0.1; fi
   done
 }
 slow() { xcrun simctl spawn "$dev" notifyutil -s com.apple.UIKit.SimulatorSlowMotionAnimationState "$1" -p com.apple.UIKit.SimulatorSlowMotionAnimationState >/dev/null; }
@@ -26,16 +26,16 @@ check() {
     film "$dev" "$out" & filming=$!
     TEST_RUNNER_OUT="$out" TEST_RUNNER_STEPS="$steps" xcodebuild test-without-building -xctestrun "$run" -destination "id=$dev" < /dev/null > "$out/x.log" 2>&1 || { echo "FAILED"; grep -E "error|rror:" "$out/x.log" | head -8; }
     sleep 2; kill $filming
-    echo "=== $VERSION $1 $name"; cat "$out/log.txt"
+    echo "=== $VERSION $1 $name"; cat "$out/log.txt" "$out/film.err"
+    for f in "$out"/*.jpeg; do [ -f "$f" ] || continue; sips -Z 1000 "$f" >/dev/null; echo "SHOT $VERSION-$1-$name-$(basename "$f") $(base64 -i "$f" | tr -d '\n')"; done
     for f in "$out"/*.png; do [ -f "$f" ] || continue; sips -Z 900 -s format jpeg -s formatOptions 60 "$f" --out "${f%.png}.jpg" >/dev/null; echo "SHOT $VERSION-$1-$name-$(basename "${f%.png}").jpg $(base64 -i "${f%.png}.jpg" | tr -d '\n')"; done
     for f in "$out"/*.mov; do [ -f "$f" ] || continue; ls -l "$f"; base64 -i "$f" | tr -d '\n' | fold -w 50000 | while read -r line || [ -n "$line" ]; do echo "SHOT $VERSION-$1-$name-$(basename "$f") $line"; done; done
   done < "$here/steps-$1.txt"
   xcrun simctl shutdown "$dev"
 }
-check iphone "iPhone 17 Pro"; check ipad "iPad Pro 11-inch (M5)"
-xcrun simctl list runtimes
-for r in $(xcrun simctl list runtimes -j | python3 -c 'import json,sys
-for x in json.load(sys.stdin)["runtimes"]:
-    if x["isAvailable"] and any(d["name"]=="iPhone Duo" for d in x.get("supportedDeviceTypes",[])): print(x["identifier"])'); do runtime=$r; done
-check duo "iPhone Duo"
+case "$KIND" in
+  iphone) check iphone "iPhone 17 Pro" ;;
+  ipad) check ipad "iPad Pro 11-inch (M5)" ;;
+  duo) runtime=com.apple.CoreSimulator.SimRuntime.iOS-27-1; check duo "iPhone Duo" ;;
+esac
 kill $site; exit 0

@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 80
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 6
       matrix:
         include:
           - version: before
@@ -54,7 +54,7 @@ jobs:
       - id: done
         run: echo "ok=true" >> "$GITHUB_OUTPUT"
   ios:
-    name: ios check ${{ matrix.version }}
+    name: ios check ${{ matrix.version }} ${{ matrix.kind }}
     needs: build-ios
     if: ${{ !cancelled() && contains('ios both all', inputs.only) && (needs.build-ios.outputs.ok == 'true' || inputs.build_run != '') }}
     runs-on: blacksmith-6vcpu-macos-27
@@ -62,11 +62,13 @@ jobs:
     timeout-minutes: 80
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 6
       matrix:
         version: [before, after]
+        kind: [iphone, ipad, duo]
     env:
       VERSION: ${{ matrix.version }}
+      KIND: ${{ matrix.kind }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

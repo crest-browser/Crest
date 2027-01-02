@@ -30,10 +30,3 @@ d = pathlib.Path("CrestCore/src/CrestCore/Contracts/Appearance/DeviceAppearance.
 a = "        OpenTabsLook.Rows, AppearanceSwitch"
 assert s.count(a) == 1
 d.write_text(s.replace(a, '        OpenTabsLook.Named(System.Environment.GetEnvironmentVariable("CREST_TEST_LOOK") ?? "grid") ?? OpenTabsLook.Grid, AppearanceSwitch'))
-# Tries a backdrop and a shadow for the zoom, chosen by the launch environment.
-z = pathlib.Path("CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/Tabs/Support/View+MobileTabTransitionSource.swift"); s = z.read_text()
-a = "style: .continuous))\n"
-if a in s:
-    z.write_text(s.replace(a, '''style: .continuous))
-                        .background(["ground": Color(red: 0.97, green: 0.95, blue: 0.9), "blue": Color.blue][ProcessInfo.processInfo.environment["CREST_TEST_BACK"] ?? ""] ?? .clear)
-'''))

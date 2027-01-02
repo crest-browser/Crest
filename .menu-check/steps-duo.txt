@@ -1,1 +1,1 @@
-grid launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:grid;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=5;shot=page;film=both;tap=Tabs;wait=10;shot=tabs;dump=tabs;wait=10;film=;shot=end
+grid launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:grid;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=4;tap=Tabs;wait=2;card=Harbor Notes;wait=3;film=both;tap=Tabs;wait=8;shot=tabs;card=Harbor Notes;wait=8;film=

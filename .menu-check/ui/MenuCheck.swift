@@ -62,10 +62,10 @@ final class MenuCheck: XCTestCase {
             case "command": app.typeKey(arg, modifierFlags: .command); sleep(2)
             case "film": try? arg.write(toFile: "/tmp/menu/film", atomically: true, encoding: .utf8); sleep(3)
             case "card":
-                let q = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", arg)).allElementsBoundByIndex.filter { $0.isHittable }
-                for e in q { say("  card \(e.label) \(e.frame)") }
-                guard let e = q.max(by: { $0.frame.minY < $1.frame.minY }) else { say("MISSING card \(arg)"); continue }
-                e.tap(); sleep(1)
+                let q = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", arg)).allElementsBoundByIndex.filter { $0.frame.width > 60 && $0.frame.minY > 80 }
+                for e in q { say("  card \(e.elementType.rawValue) \(e.identifier) \(e.label) \(e.frame) \(e.isHittable)") }
+                guard let e = q.last else { say("MISSING card \(arg)"); continue }
+                e.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.5)).tap(); sleep(1)
             case "narrow":
                 let from = app.coordinate(withNormalizedOffset: .init(dx: 0.988, dy: 0.99)), to = app.coordinate(withNormalizedOffset: .init(dx: 0.45, dy: 0.97))
                 from.press(forDuration: 0.3, thenDragTo: to); sleep(4); say("  window \(app.frame)")

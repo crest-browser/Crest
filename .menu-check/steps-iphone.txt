@@ -1,3 +1,5 @@
-grid launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:grid;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=5;shot=page;film=both;tap=Tabs;wait=10;shot=tabs;at=0.25,0.55;wait=10;film=;shot=end
-ground launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:grid,CREST_TEST_BACK:ground;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=5;shot=page;film=both;tap=Tabs;wait=10;shot=tabs;at=0.25,0.55;wait=10;film=;shot=end
-blue launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:grid,CREST_TEST_BACK:blue;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=5;shot=page;film=both;tap=Tabs;wait=10;shot=tabs;at=0.25,0.55;wait=10;film=;shot=end
+grid launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:grid;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=4;tap=Tabs;wait=2;card=Harbor Notes;wait=3;film=both;tap=Tabs;wait=8;shot=tabs;card=Harbor Notes;wait=8;film=
+rows launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:rows;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=4;tap=Tabs;wait=2;card=Harbor Notes;wait=3;film=both;tap=Tabs;wait=8;shot=tabs;card=Harbor Notes;wait=8;film=
+stack launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:stack;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=4;tap=Tabs;wait=2;card=Harbor Notes;wait=3;film=both;tap=Tabs;wait=8;shot=tabs;card=Harbor Notes;wait=8;film=
+deck launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:deck;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=4;tap=Tabs;wait=2;card=Harbor Notes;wait=3;film=both;tap=Tabs;wait=8;shot=tabs;card=Harbor Notes;wait=8;film=
+split launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:grid;card=Monday overview;wait=5;shot=page;film=both;tap=Tabs;wait=8;film=
