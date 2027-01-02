@@ -23,10 +23,8 @@ jobs:
       max-parallel: 6
       matrix:
         include:
-          - version: before
-            ref: 48af0d9773b891cc4ebffae5658caf6930870244
           - version: after
-            ref: tab-card-zoom-corners
+            ref: tab-card-border
     outputs:
       ok: ${{ steps.done.outputs.ok }}
     steps:
@@ -64,8 +62,8 @@ jobs:
       fail-fast: false
       max-parallel: 6
       matrix:
-        version: [before, after]
-        kind: [duo]
+        version: [after]
+        kind: [iphone, ipad, duo]
     env:
       VERSION: ${{ matrix.version }}
       KIND: ${{ matrix.kind }}
