@@ -14,7 +14,7 @@ struct BrowserPlatformTabPromotionSourceModifier: ViewModifier {
     var isEnabled = true
     /// How far past its bounds the row draws.
     var outset: CGFloat = 0
-    /// How round the row's corners are, its outset included.
+    /// How round a card is, its outset included.
     var cornerRadius: CGFloat = 0
 
     func body(content: Content) -> some View {
