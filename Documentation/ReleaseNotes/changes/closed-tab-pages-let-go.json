@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "closed-tab-pages-let-go",
+      "category": "fixed",
+      "message": "A tab closed with Back, by its own page, by the cleanup of unused tabs or on another device no longer keeps using memory until you quit Crest. Reopening it still brings its page and history back. Thanks to zhuPian (@zhupian).",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    },
+    {
+      "id": "moved-tab-back-dimmed",
+      "category": "fixed",
+      "message": "Back is dimmed in a tab you moved to another Space when there's nothing to go back to.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    }
+  ]
+}

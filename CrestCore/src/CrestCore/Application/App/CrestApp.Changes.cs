@@ -44,7 +44,7 @@ public sealed partial class CrestApp {
     public IReadOnlyList<Change> Drain() {
         IReadOnlyList<Change> drained;
         lock (gate) {
-            OpenShownPages();
+            SettleTabs();
             mediaSessions.Publish(Announce);
             pages.Histories?.Prune();
             transientWindows.Prune(Announce);
@@ -117,12 +117,13 @@ public sealed partial class CrestApp {
     }
 
     /// Takes the tabs a cloud merge closed out of the recent tabs windows hold,
-    /// opens the pages of the cards it brought on screen, and announces both.
-    private void OpenShownPages() {
+    /// lets go of their pages, opens those of the cards it brought on screen,
+    /// and announces all of it.
+    private void SettleTabs() {
         var changes = new ChangeFeed();
         var turn = new CoreTurn(this, changes);
         recentTabHolds.Follow(turn);
-        pages.OpenShown(turn);
+        if (pages.SettleTabs(turn)) AfterPageReport(turn);
         foreach (var opened in changes.Published) Announce(opened);
     }
 
@@ -163,7 +164,7 @@ public sealed partial class CrestApp {
             var turn = new CoreTurn(this, changes);
             commit(turn);
             recentTabHolds.Follow(turn);
-            pages.OpenShown(turn);
+            if (pages.SettleTabs(turn)) AfterPageReport(turn);
             pages.Histories?.Follow(turn);
             mediaSessions.Publish(changes.Publish);
             foreach (var change in changes.Published) Announce(change);
