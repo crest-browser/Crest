@@ -4,12 +4,12 @@
      * `BrowserLibraryPreparationView` (`LibraryPreparation`). It has no title
      * bar: the browser process answers none of the window's buttons meanwhile.
      */
-    let { title }: { title: string } = $props();
+    let { title, saysWhy }: { title: string; saysWhy: boolean } = $props();
 </script>
 
 <main class="library-preparation" role="status" data-testid="library-preparation">
     <span class="library-preparation-spinner" aria-hidden="true"></span>
-    <span>{title}</span>
+    <span class:waiting={!saysWhy}>{title}</span>
 </main>
 
 <style>
@@ -34,6 +34,11 @@
         border-top-color: currentColor;
         border-radius: 50%;
         animation: library-preparation-spin 0.8s linear infinite;
+    }
+
+    /* The words keep their place, so the spinner stays still when they come. */
+    .waiting {
+        visibility: hidden;
     }
 
     @keyframes library-preparation-spin {

@@ -29,7 +29,7 @@
     {#if app.failure}
         <div class="boot-failure">{app.failure}</div>
     {:else if app.preparation.shown}
-        <LibraryPreparationView title={app.preparation.title} />
+        <LibraryPreparationView title={app.preparation.title} saysWhy={app.preparation.saysWhy} />
     {:else}
         <div class="window-loading"></div>
     {/if}

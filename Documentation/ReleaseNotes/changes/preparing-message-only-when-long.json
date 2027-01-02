@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "preparing-message-only-when-long",
+      "category": "fixed",
+      "message": "Crest no longer says \"Preparing your library…\" every time it starts with a large library. The message now shows only when the library takes unusually long to open, as it can after an update."
+    }
+  ]
+}
