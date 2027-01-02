@@ -35,9 +35,14 @@ try 08-ssh 'ssh://user:pass@server'
 try 09-plain '127.0.0.1:8810/red'
 try 10-words 'note:call bob@noon'
 try 11-mail 'from:boss@company.com'
+try 12-site 'site:medium.com/@username'
+try 13-npm 'npm:@types/node'
+try 14-pkg 'github:vercel/next.js@canary'
+echo "--- a login on the clipboard"; printf 'user:secret@printer' | pbcopy; key 'key code 53'; key 'keystroke "t" using command down'; sleep 3; shot 15-clipboard; rows; key 'key code 53'; sleep 1; key 'key code 53'; printf x | pbcopy
 echo "--- Quick Window"; key 'key code 53'; osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid)" -e 'repeat with m in menu bar items of menu bar 1' -e 'if exists menu item "New Quick Window" of menu 1 of m then click menu item "New Quick Window" of menu 1 of m' -e 'end repeat' -e 'end tell' 2>&1 | tail -1
 sleep 4; key 'keystroke "user:secret@printer"'; sleep 2; shot 20-quick-typed; key 'key code 36'; sleep 6; shot 21-quick-after; echo "QUICK $(wins)"; key 'keystroke "w" using command down'; sleep 2
 echo "--- suggestions"; key 'keystroke "," using command down'; sleep 4; ./ax "$pid" state >/dev/null; sleep 1; click "Search" ; sleep 2; screencapture -x out/30-settings.png; ./ax "$pid" dump | grep -i suggest | head; ./ax "$pid" switches | head -12; click "default-search-suggestions"; sleep 2; echo "after the click:"; ./ax "$pid" switches | head -12; screencapture -x out/31-settings-on.png; key 'keystroke "w" using command down'; sleep 2
 ask() { key 'key code 53'; sleep 0.5; key 'keystroke "t" using command down'; sleep 2; key "keystroke \"$2\""; sleep 3; shot "$1"; echo "ASK $VERSION [$2] suggestions shown: $(./ax "$pid" dump | grep -ciE "suggestion")"; rows 20; key 'key code 53'; sleep 0.6; key 'key code 53'; sleep 0.6; }
 ask 40-weather weather; ask 41-partial 'john:pass'; ask 42-time 'meeting 10:30'; ask 43-dots 'node.js'
+echo "--- where a typed login is kept"; sleep 3; for w in "admin:pw@" "user:secret@"; do echo "KEPT $VERSION $w"; grep -rlaF "$w" "$HOME/Library/Application Support" "$HOME/Library/Containers" "$PWD/profile-login" 2>/dev/null | sed "s|$HOME|~|" | head -12; done
 echo "ENDED still running: $(ps -o pid= -p "$pid")"; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i crest; cat box.log; kill $pid; ls out | wc -l; exit 0
