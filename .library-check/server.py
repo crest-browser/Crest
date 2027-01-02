@@ -1,11 +1,11 @@
 # Pages a/1, a/2 …: each links to the next, says its history length, and every request is logged.
 import http.server, socketserver, sys, time, re
 log = open(sys.argv[1], "a", buffering=1)
-ADS = """<!doctype html><title>Ad test</title><body style='font:600 28px system-ui;padding:50px;background:#f3ead8'><h1>Ad test</h1><p id=c>Control waits</p><p id=a>Ad waits</p><p id=t>Tracker waits</p><p id=h>Banner waits</p>
+ADS = """<!doctype html><title>Ad test</title><body style='font:600 28px system-ui;padding:50px;background:#f3ead8'><h1>Ad test</h1><p id=c>Control waits</p><p id=a>Ad waits</p><p id=x>Adnxs waits</p><p id=y>Taboola waits</p><p id=t>Tracker waits</p><p id=h>Banner waits</p>
 <div class="AdSense ad-banner ad_banner adsbygoogle" id=b style="height:40px;background:#c33">advert</div><script>
 const go=(u,i,n)=>{const s=document.createElement('script');s.onload=()=>document.getElementById(i).textContent=n+' loaded';s.onerror=()=>document.getElementById(i).textContent=n+' blocked';s.src=u;document.head.append(s)};
 go('https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js','c','Control');
-go('https://acdn.adnxs.com/ast/ast.js','a','Ad');
+go('https://ads.pubmatic.com/AdServer/js/showad.js','a','Ad');go('https://acdn.adnxs.com/ast/ast.js','x','Adnxs');go('https://cdn.taboola.com/libtrc/msn/loader.js','y','Taboola');
 go('https://bat.bing.com/bat.js','t','Tracker');
 setTimeout(()=>{const b=document.getElementById('b');document.getElementById('h').textContent='Banner '+(getComputedStyle(b).display=='none'?'hidden':'shown')},4000);
 </script>"""
