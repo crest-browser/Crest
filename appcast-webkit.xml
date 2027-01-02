@@ -6,6 +6,46 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
+            <title>0.14.158</title>
+            <pubDate>Sat, 02 Jan 2027 15:41:06 +0000</pubDate>
+            <link>https://crestbrowser.com/</link>
+            <sparkle:channel>nightly</sparkle:channel>
+            <sparkle:version>2223</sparkle:version>
+            <sparkle:shortVersionString>0.14.158</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## Highlights
+
+Showing the 12 most recent highlights from 41 user-facing changes.
+
+### Improved
+
+- Large Libraries use less memory when previewing results and mark downloads seen in one update.
+- Menus and sidebar drops do less work in Spaces with many tabs.
+- Updating download progress takes less work when you have a long download history.
+- More of Settings and setup is available in Arabic, with right-to-left controls.
+- Shortcuts and the Browsing and Privacy tabs for each Space now use the same controls across desktop platforms.
+
+### Fixed
+
+- Crest now explains when clearing browsing data affects a group of Spaces and cancels outdated confirmations.
+- Save custom ad blocking rules up to the full 512 KB limit.
+- Saved site permissions now stay up to date when a Space joins or leaves a group.
+- Space privacy settings now open correctly in Arabic, including confirmations for shorter history retention.
+- Changed Only in WebKit Feature Flags now matches the count and excludes the separate frame-rate setting.
+- Open pages now follow changes to the default zoom while keeping any zoom you chose for a site.
+- Adjusting the sidebar reveal width shows a preview along the edge of the window again.
+
+---
+
+Nightly builds contain the newest changes and may be less reliable than stable releases.
+
+[Release notes](https://crestbrowser.com/releases/mac/nightly/0.14.158/) · [View all changes](https://github.com/crest-browser/Crest/compare/890311dcc67bd6bd3e914854163e2d66078599d0...310bea5b5a2479eaa227b4f3db5e0891c9e5e95b) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.14.158-2027-01-02-2223-r1223.1/Installer-Crest-0.14.158-nightly-2027-01-02-310bea5.dmg)
+
+[Browse Nightly releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22)
+]]></description>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.14.158-2027-01-02-2223-r1223.1/Installer-Crest-0.14.158-nightly-2027-01-02-310bea5.dmg" length="445737454" type="application/octet-stream" sparkle:edSignature="6DCl6kPlqMQeigcO8WxN8Pqiq5fTMM9gUVn1q7xOnsPT62wQGWhJWQor7Byu6PFLpGK9eBnRAlU8rh8sQ1h6DQ=="/>
+        </item>
+        <item>
             <title>0.14.144</title>
             <pubDate>Fri, 01 Jan 2027 18:24:49 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
@@ -1661,6 +1701,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: jrb5rCQngHiV1aJKnFRy4ioWzs7DlvcIa2ekpsp2KYtfQWwreIWuvOuiQ/7P4muRyWgwhXInG49ns/HBSBn4Bg==
-length: 154295
+edSignature: wIwimlGN7QGqFheDU9ivYVUNmpEvQwm4BcouUyhoNfCFUv5wCuTcDMJuYRmUhm9JGNnZkjEvP7k0WSM5VIGdCA==
+length: 156995
 -->
