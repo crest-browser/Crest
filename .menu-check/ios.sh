@@ -11,10 +11,10 @@ film() {
     want=$(cat /tmp/menu/film 2>/dev/null || true)
     if [ "$want" != "$now" ]; then
       if [ -n "$pid" ]; then kill -INT "$pid"; wait "$pid"; pid=""; slow 0; fi
-      [ -n "$want" ] && { slow 1; xcrun simctl io "$1" recordVideo --codec h264 --force "$2/$want.mov" >"$2/film.err" 2>&1 & pid=$!; }
+      [ -n "$want" ] && { slow 1; xcrun simctl io "$1" recordVideo $([ "$KIND" = duo ] && echo --display=1) --codec h264 --force "$2/$want.mov" >"$2/film.err" 2>&1 & pid=$!; }
       now="$want"
     fi
-    if [ "$KIND" = duo ] && [ -n "$now" ]; then n=$((n + 1)); xcrun simctl io "$1" screenshot --type jpeg "$2/$now-$(printf %03d $n).jpeg" >/dev/null 2>&1; else sleep 0.1; fi
+    if [ "$KIND" = duo ] && [ -n "$now" ]; then n=$((n + 1)); xcrun simctl io "$1" screenshot --display=1 --type jpeg "$2/$now-$(printf %03d $n).jpeg" >/dev/null 2>&1; else sleep 0.1; fi
   done
 }
 slow() { xcrun simctl spawn "$dev" notifyutil -s com.apple.UIKit.SimulatorSlowMotionAnimationState "$1" -p com.apple.UIKit.SimulatorSlowMotionAnimationState >/dev/null; }
