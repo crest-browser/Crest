@@ -20,6 +20,14 @@ struct BrowserSyncSettingsView: View {
                     Label(cloudSync.phase.title, systemImage: cloudSync.phase.symbol)
                         .foregroundStyle(CrestStatusTone(cloudSync.phase.tone)?.color ?? .secondary)
                 }
+                if let uploads = cloudSync.uploads {
+                    CrestSettingsStatusRow("Progress") {
+                        Text("\(uploads.sent) of \(uploads.total) sent")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityIdentifier("icloud-sync-progress")
+                }
                 CrestSettingsStatusRow("iCloud account") {
                     Text(cloudSync.accountState.title)
                         .foregroundStyle(.secondary)

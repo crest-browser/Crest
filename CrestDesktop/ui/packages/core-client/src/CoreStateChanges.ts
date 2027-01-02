@@ -667,7 +667,6 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public closePageAsked(): void {}
     public closeReady(): void {}
     public cloudArrivalsTaken(): void {}
-    public cloudMergeBegan(): void {}
     public cloudSyncAdvanced(): void {}
     public cloudTransportChanged(): void {}
     public contentRuleListsChanged(): void {}
@@ -702,6 +701,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public spaceDeletionBegan(): void {}
     public storageFailed(): void {}
     public syncJournalChanged(): void {}
+    public syncMoveDecided(): void {}
     public syncRecordsSkipped(): void {}
     public syncStagingFailed(): void {}
     /** The requesting window takes the tab identity from its own reply. */
@@ -719,6 +719,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public tabsImported(): void {}
     /** Tab reveal events hold no read-model state on Windows yet. */
     public tabsOpened(): void {}
+    public uploadsOffered(): void {}
     public windowBroughtForward(): void {}
     public windowRecordsAdopted(): void {}
 

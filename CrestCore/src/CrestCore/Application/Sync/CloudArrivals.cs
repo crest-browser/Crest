@@ -40,7 +40,8 @@ internal sealed class CloudArrivals {
     private DateTimeOffset since;
     private TimeSpan lastMerge;
     private bool isMerging;
-    private long generation;
+    /// The session of the transport that arrivals belong to now.
+    internal long Generation { get; private set; }
 
     /// Whether records or fields wait, or a merge is taking them, so that an
     /// engine state must wait as well.
@@ -73,7 +74,7 @@ internal sealed class CloudArrivals {
         records.Clear();
         fields.Clear();
         engineState = null;
-        generation++;
+        Generation++;
     }
 
     #endregion
@@ -90,7 +91,7 @@ internal sealed class CloudArrivals {
     /// Everything that waits, for one merge, or null when nothing does.
     internal Batch? Take() {
         if (records.Count == 0 && fields.Count == 0) return null;
-        var batch = new Batch([.. records.Values], [.. fields.Values], engineState, generation);
+        var batch = new Batch([.. records.Values], [.. fields.Values], engineState, Generation);
         records.Clear();
         fields.Clear();
         engineState = null;
@@ -110,7 +111,7 @@ internal sealed class CloudArrivals {
     }
 
     /// Whether the transport is still the one `batch` was taken from.
-    internal bool Belongs(Batch batch) => batch.Generation == generation;
+    internal bool Belongs(Batch batch) => batch.Generation == Generation;
 
     #endregion
 }

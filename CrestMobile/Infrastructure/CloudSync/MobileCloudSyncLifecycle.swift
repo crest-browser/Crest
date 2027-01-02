@@ -1,18 +1,13 @@
 import SwiftUI
 
-/// Syncs iCloud around the app's trips to the background. iOS suspends the
-/// app soon after it leaves the screen, and the transport's own schedule stops
+/// Asks for a sync around the app's trips to the background. iOS suspends the
+/// app soon after it leaves the screen, and the engine's own schedule stops
 /// with it: an edit made just before would wait on this device, and what other
 /// devices sent meanwhile would wait for the next edit or for the person to
-/// ask. So a window going to the background sends what is left to upload, and
-/// the app syncs when it comes back, at most once a minute, so moving back and
-/// forth between apps never queues sync after sync.
+/// ask. The core decides whether either trip is worth a sync.
 @MainActor
 final class MobileCloudSyncLifecycle {
     // MARK: - Static Variables
-
-    /// The least time between two syncs on return.
-    static let returnInterval: Duration = .seconds(60)
 
     /// How long a window going to the background waits for this device's
     /// edits to reach iCloud, well inside the time iOS grants a background
@@ -23,11 +18,9 @@ final class MobileCloudSyncLifecycle {
 
     private let cloudSync: BrowserCloudSyncController
     private let core: CrestCore
-    private let clock = ContinuousClock()
     /// Whether every window went to the background since the app was last
     /// active.
     private var wentToBackground = false
-    private var lastReturnSync: ContinuousClock.Instant?
 
     // MARK: - Initializers
 
@@ -48,7 +41,7 @@ final class MobileCloudSyncLifecycle {
         case .active:
             guard wentToBackground else { return }
             wentToBackground = false
-            syncOnReturn()
+            Task { await cloudSync.syncNow(for: .returning) }
         default:
             break
         }
@@ -65,29 +58,17 @@ final class MobileCloudSyncLifecycle {
     /// to a later save, which a suspended app may never reach, so this saves it
     /// before it returns.
     func sendPendingChanges() async {
-        guard let pending = try? core.query(PendingUploads()), !pending.records.isEmpty else { return }
         let (finished, finish) = AsyncStream.makeStream(of: Void.self)
         let deadline = Task {
             do { try await Task.sleep(for: Self.sendLimit) } catch { return }
             finish.finish()
         }
         Task {
-            await cloudSync.syncNow()
+            await cloudSync.syncNow(for: .leaving)
             finish.finish()
         }
         for await _ in finished {}
         deadline.cancel()
         await core.flushPendingSaves()
-    }
-
-    /// Fetches what other devices sent and sends this device's edits, unless a
-    /// return synced less than `returnInterval` ago. The core decides the
-    /// rest: nothing happens while sync is off or already running, and sync
-    /// starts again if it had stopped.
-    private func syncOnReturn() {
-        let now = clock.now
-        if let lastReturnSync, lastReturnSync.duration(to: now) < Self.returnInterval { return }
-        lastReturnSync = now
-        Task { await cloudSync.syncNow() }
     }
 }

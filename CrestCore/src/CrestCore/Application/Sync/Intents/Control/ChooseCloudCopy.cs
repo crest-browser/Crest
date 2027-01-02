@@ -10,7 +10,7 @@ public sealed record ChooseCloudCopy(bool UsesCloud) : CloudSyncControlIntent {
 
     /// Applies the copy the person chose, then starts the transport over it.
     internal override List<CloudSyncStep> Steps(CloudSyncControl control) {
-        if (!control.IsEnabled || control.Conflict is null || !control.CanReachCloud || control.IsRunning) return [];
+        if (!control.IsEnabled || control.Conflict is null || control.Engine is null || control.IsRunning) return [];
         control.Supersede();
         return control.Begin(CloudSyncStepKind.ApplyChosenCopy, UsesCloud);
     }

@@ -7,8 +7,10 @@ struct CloudTransportReceipts {
 
     /// The transport's state, as the core last answered it.
     var transport: CloudTransportState?
-    /// The merge the core began.
-    var mergeID: Int64?
+    /// What the sync engine does next.
+    var move: SyncMove?
+    /// The records the sync engine sends next, or nil when none were asked for.
+    var offered: [OfferedUpload]?
     /// How many records that waited the session took, or nil when none were.
     var taken: Int?
     /// What a merge of downloaded records skipped.

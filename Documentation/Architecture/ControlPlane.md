@@ -435,9 +435,26 @@ records, merging, ordering, scheduling and the payload codec.
   gathers them. `CloudArrivals` holds the records with their server fields and
   any later engine state, and merges them together when the engine ends its
   download with `SettleCloudArrivals`, before anything uploads or reads the
-  cloud whole, and when they have grown many or waited long. The fields and the
+  cloud whole (`TakeWholeCloud`), and when they have grown many or waited long. The fields and the
   engine state are saved only once the merge is on disk, so a launch that stops
   while records wait fetches them again.
+- A sync engine only carries records, and the core decides the rest, so an
+  engine is replaceable. `SyncEngine` names each one and what it can do;
+  iCloud's lives in Swift, because only CloudKit reaches iCloud. An engine runs
+  an exchange by asking for its next `SyncMove` with `BeginSyncExchange` and
+  `ContinueSyncExchange`, and ends one that failed with `EndSyncExchange`.
+  `SyncExchange` decides the moves: what the person did here is sent before a
+  download that may be long, a long run of uploads stops every thousand records
+  to look for new ones, and a download that failed is recovered with everything
+  the cloud holds.
+- An engine asks `OfferUploads` which records go next and answers
+  `SettleUploads` with what the cloud did with them: saved, holds a newer copy,
+  lost the copy it was saved over, or refused. Tabs, folders and Spaces go before
+  history and the archive. A record stays offered until the engine answers for
+  it, so a lost answer only sends it again. The core never offers a record over a
+  copy a newer build wrote, and one the cloud refused waits for the next exchange
+  so that it holds up no other. CloudKit's engine also sends when the system
+  finds it a good moment and asks the same questions then.
 - `CloudTransportStore` keeps the transport's cursor, per-record server fields
   and flags in the device store, cleared with the reconciliation flag in one
   transaction. `CloudSyncControl` is the sync controller's state machine: its

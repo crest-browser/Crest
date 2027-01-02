@@ -117,6 +117,11 @@ struct BrowserCloudRecordCodec: Sendable {
         CKRecord.ID(recordName: recordName(of: reference), zoneID: recordZoneID)
     }
 
+    /// The CloudKit identity `record` is saved under.
+    func recordID(of record: SyncRecord) -> CKRecord.ID {
+        recordID(for: SyncRecordReference(kind: record.kind, id: record.id))
+    }
+
     /// The record a CloudKit identity in this codec's zone names, or nil for an
     /// identity no record of Crest's has.
     func reference(for recordID: CKRecord.ID) -> SyncRecordReference? {

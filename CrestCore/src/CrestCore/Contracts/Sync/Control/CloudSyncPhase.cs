@@ -13,12 +13,12 @@ public sealed class CloudSyncPhase {
     /// Sync works, and this device's journal holds records that have not
     /// reached iCloud yet.
     public static readonly CloudSyncPhase WaitingToUpload = new(name: "waitingToUpload", isRetryable: false, title: "Waiting to upload",
-        symbol: "icloud.and.arrow.up", tone: StatusTone.Info, keepsCloudOutOfReach: false);
+        symbol: "icloud.and.arrow.up", tone: StatusTone.Info, keepsCloudOutOfReach: false, showsUploads: true);
     /// Sync works, and nothing on this device waits to upload.
     public static readonly CloudSyncPhase Ready = new(name: "ready", isRetryable: false, title: "Up to date", symbol: "checkmark.icloud.fill",
         tone: StatusTone.Success, keepsCloudOutOfReach: false, whileUploadsWait: WaitingToUpload);
     public static readonly CloudSyncPhase Syncing = new(name: "syncing", isRetryable: false, title: "Syncing",
-        symbol: "arrow.triangle.2.circlepath.icloud", tone: StatusTone.Info, keepsCloudOutOfReach: false);
+        symbol: "arrow.triangle.2.circlepath.icloud", tone: StatusTone.Info, keepsCloudOutOfReach: false, showsUploads: true);
     public static readonly CloudSyncPhase NeedsReconciliation = new(name: "needsReconciliation", isRetryable: false,
         title: "Choose which copy to keep", symbol: "exclamationmark.icloud.fill", tone: StatusTone.Warning, keepsCloudOutOfReach: false);
     public static readonly CloudSyncPhase WaitingForAccount = new(name: "waitingForAccount", isRetryable: true, title: "Waiting for iCloud",
@@ -61,12 +61,15 @@ public sealed class CloudSyncPhase {
     /// date while this device's changes have not left it.
     internal CloudSyncPhase? WhileUploadsWait { get; }
 
+    /// Whether the settings tell how far sending has come.
+    internal bool ShowsUploads { get; }
+
     #endregion
 
     #region Constructors
 
     private CloudSyncPhase(string name, bool isRetryable, string title, string symbol, StatusTone? tone, bool keepsCloudOutOfReach,
-        CloudSyncPhase? whileUploadsWait = null) {
+        CloudSyncPhase? whileUploadsWait = null, bool showsUploads = false) {
         Name = name;
         IsRetryable = isRetryable;
         Title = title;
@@ -74,6 +77,7 @@ public sealed class CloudSyncPhase {
         Tone = tone;
         KeepsCloudOutOfReach = keepsCloudOutOfReach;
         WhileUploadsWait = whileUploadsWait;
+        ShowsUploads = showsUploads;
     }
 
     #endregion

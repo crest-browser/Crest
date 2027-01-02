@@ -318,13 +318,25 @@ final class CrestCore {
 
     /// Runs one intent from the cloud transport about its own state on this
     /// device, on the calling thread, which the app keeps off the main thread.
-    /// It is on disk when this returns. Answers the state it left, the merge
-    /// `BeginCloudMerge` began and what the session took of the records that
+    /// It is on disk when this returns. Answers the state it left and what the
+    /// session took of the records that
     /// waited; none of them changes `state`. What the session took reaches it as
     /// a cloud delivery does; see `deliver`. Throws the rule
     /// that refused it or the save that failed; either changed nothing.
     @discardableResult
     nonisolated func transport(_ intent: some CloudTransportIntent) throws(Rejection) -> [Change] {
+        try answer(to: intent)
+    }
+
+    /// Runs one intent from a sync engine, as `transport` runs one about its
+    /// state, and answers what the engine does next or what the core made of
+    /// what it told.
+    @discardableResult
+    nonisolated func exchange(_ intent: some SyncEngineIntent) throws(Rejection) -> [Change] {
+        try answer(to: intent)
+    }
+
+    private nonisolated func answer(to intent: some Intent) throws(Rejection) -> [Change] {
         var writer = WireWriter()
         intent.encodeIntent(into: &writer)
         var reader = try call(crest_app_dispatch, writer, "send \(type(of: intent))")

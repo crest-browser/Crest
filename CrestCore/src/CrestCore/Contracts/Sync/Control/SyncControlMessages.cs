@@ -20,7 +20,8 @@ public sealed record CloudSyncStep(CloudSyncStepKind Kind, long Attempt, bool Us
 /// platform reported in its own words; at most one of them holds. `Conflict`
 /// compares this device's content and the cloud's while the person has to
 /// choose which to keep. `ObservedCloudRecords` counts the records the cloud
-/// held when a snapshot last loaded.
+/// held when a snapshot last loaded. `Uploads` tells how far sending has come
+/// while there is much to send.
 public sealed record CloudSyncStatus(
     bool IsEnabled,
     CloudAccountState Account,
@@ -35,6 +36,7 @@ public sealed record CloudSyncStatus(
     CloudContentComparison? Conflict,
     int SkippedRecords,
     bool RequiresAppUpdate,
-    bool CloudDataRemoved);
+    bool CloudDataRemoved,
+    SyncUploadProgress? Uploads);
 
 #endregion

@@ -115,29 +115,20 @@ public sealed class CloudTransportTests {
     }
 
     [Fact]
-    public void AFailedMergeKeepsTheFullPullUntilAFullSnapshotIsTakenWithNoneFailingMeanwhile() {
+    public void ADownloadThatFailedIsRecoveredOnlyByEverythingTheCloudHolds() {
         using var directory = new StorageDirectory();
-        long Begin(CrestApp app) => Assert.Single(app.Send(new BeginCloudMerge()).OfType<CloudMergeBegan>()).MergeId;
-        using (var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop))) {
-            Transport(app, new OpenCloudTransport(TransportSchema, Legacy: null));
-            long ok = Begin(app);
-            Assert.True(app.Query(new CloudTransport()).RequiresFullPull);
-            Assert.False(Transport(app, new FinishCloudMerge(ok, Succeeded: true, FullSnapshot: false)).RequiresFullPull);
-            Assert.True(Transport(app, new FinishCloudMerge(Begin(app), Succeeded: false, FullSnapshot: false)).RequiresFullPull);
+        var (document, space, _) = SavedSession();
+        var unreadable = new SyncRecord(SyncRecordKind.Space, space, space, new(9, Guid.NewGuid()), SyncRecordBody.NewestSchema, [1], false);
+        using (var stored = StoredSyncing(directory, document)) {
+            Transport(stored.App, new OpenCloudTransport(TransportSchema, Legacy: null));
+            Assert.Throws<Rejected>(() => stored.App.Send(new TakeWholeCloud([unreadable])));
+            Assert.True(stored.App.Query(new CloudTransport()).RequiresFullPull);
         }
-        // The failure survives a launch; only a full snapshot recovers it.
+        // The failure survives a launch.
         using var relaunched = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
+        TestWorkspaces.OpenStored(relaunched);
         Assert.True(relaunched.Query(new CloudTransport()).RequiresFullPull);
-        Assert.True(Transport(relaunched, new FinishCloudMerge(Begin(relaunched), Succeeded: true, FullSnapshot: false)).RequiresFullPull);
-        long snapshot = Begin(relaunched), overlapping = Begin(relaunched);
-        Assert.True(Transport(relaunched, new FinishCloudMerge(snapshot, Succeeded: true, FullSnapshot: true)).RequiresFullPull);
-        Assert.False(Transport(relaunched, new FinishCloudMerge(overlapping, Succeeded: true, FullSnapshot: false)).RequiresFullPull);
-        // A snapshot a failure overtook recovers nothing.
-        long overtaken = Begin(relaunched);
-        Transport(relaunched, new FinishCloudMerge(Begin(relaunched), Succeeded: false, FullSnapshot: false));
-        Assert.True(Transport(relaunched, new FinishCloudMerge(overtaken, Succeeded: true, FullSnapshot: true)).RequiresFullPull);
-        Assert.Equal(new UnknownCloudMerge(overtaken), Assert.Throws<Rejected>(() =>
-            relaunched.Send(new FinishCloudMerge(overtaken, Succeeded: true, FullSnapshot: true))).Rejection);
+        Assert.False(Transport(relaunched, new TakeWholeCloud([])).RequiresFullPull);
     }
 
     [Fact]

@@ -36,7 +36,6 @@ public sealed record OpenCloudTransport(int RecordSchema, byte[]? Legacy) : Clou
             transport.Adopted = true;
             transport.ResetsOnAdoption = false;
             transport.Device.NoteAdopted(DeviceAdoption.CloudTransport);
-            transport.NeedsRecovery = transport.Record.RequiresFullPull;
             if (recovers) transport.Storage!.ConsumeCloudRecovery();
             return;
         }

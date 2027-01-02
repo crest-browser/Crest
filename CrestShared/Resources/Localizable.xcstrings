@@ -940,6 +940,17 @@
         }
       }
     },
+    "%lld of %lld sent" : {
+      "comment" : "How many of the records waiting to reach iCloud were sent.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld sent"
+          }
+        }
+      }
+    },
     "%lld passwords" : {
       "comment" : "Password count shown while reviewing a browser import.",
       "localizations" : {
@@ -5694,9 +5705,6 @@
       }
     },
     "Crest Is Up to Date" : {
-
-    },
-    "Crest lost track of an iCloud download it was applying." : {
 
     },
     "Crest Menu" : {
@@ -13604,6 +13612,9 @@
     },
     "Profiles, bookmarks, open tabs, and passwords" : {
       "comment" : "What importing from another browser brings. Keep product names as they are."
+    },
+    "Progress" : {
+
     },
     "Protected video on %@ needs %@" : {
       "localizations" : {

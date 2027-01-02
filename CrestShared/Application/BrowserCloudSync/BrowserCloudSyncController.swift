@@ -39,6 +39,8 @@ final class BrowserCloudSyncController {
     var lastUploadedRecordCount: Int { status.lastUploadedRecords }
     var observedCloudRecordCount: Int? { status.observedCloudRecords }
     var skippedRecordCount: Int { status.skippedRecords }
+    /// How far sending has come, while there is much to send.
+    var uploads: SyncUploadProgress? { status.uploads }
     var requiresAppUpdate: Bool { status.requiresAppUpdate }
     var cloudDataWasRemoved: Bool { status.cloudDataRemoved }
     var conflict: BrowserCloudSyncConflictSummary? { status.conflict.map(BrowserCloudSyncConflictSummary.init) }
@@ -128,7 +130,7 @@ final class BrowserCloudSyncController {
         self.accountCheckDeadline = accountCheckDeadline
         containerIdentifier = configuration?.containerIdentifier
         let configure = ConfigureCloudSync(
-            canReachCloud: configuration != nil && remoteService != nil && transportFactory != nil)
+            engine: configuration != nil && remoteService != nil && transportFactory != nil ? .iCloud : nil)
         let advanced = ((try? core.send(configure)) ?? []).compactMap(\.cloudSyncAdvanced).last
         guard let advanced else { preconditionFailure("The core answered no iCloud sync status.") }
         status = advanced.status
@@ -141,13 +143,14 @@ final class BrowserCloudSyncController {
         await run(StartCloudSync())
     }
 
-    /// Syncs now, and returns once the sync ends. While a start, sync, pull
+    /// Syncs for `occasion`, when the core finds it worth one, and returns once
+    /// no sync is under way. While a start, sync, pull
     /// or choice is under way, the core syncs again once it ends if records
     /// still wait to upload then, and this returns once that sync ends too:
     /// a window going to the background waits for it inside its background
     /// task.
-    func syncNow() async {
-        let steps = advance(RequestCloudSync())
+    func syncNow(for occasion: CloudSyncOccasion = .asked) async {
+        let steps = advance(RequestCloudSync(occasion: occasion))
         if steps.isEmpty {
             await stepsEnd()
         } else {

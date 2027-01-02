@@ -83,6 +83,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     internal SiteDataReads SiteDataReads => siteDataReads;
     internal SpaceAccess Access => access;
     internal CloudTransportStore CloudTransport => cloudTransport;
+    internal SyncExchange SyncExchange { get; }
     internal CloudSyncControl CloudSync => cloudSync;
     internal IClock Clock => clock;
     internal IIdSource Ids => ids;
@@ -136,7 +137,9 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         recentTabHolds = new(this);
         access = new(device, grants);
         cloudTransport = new(storage, device, clock, Handle);
-        cloudSync = new(cloudTransport, clock, StoredSessionIsDisposableSeed, StoredJournalPendingUploads);
+        SyncExchange = new(this, cloudTransport, clock);
+        cloudSync = new(cloudTransport, clock, StoredSessionIsDisposableSeed, StoredJournalPendingUploads,
+            SyncExchange.Progress);
         if (storage is null) return;
         try {
             if (loaded?.Session is { } stored) Establish(stored, loaded.Journal, loaded.LegacySelection, loaded.SyncedFieldsVersion, loaded.Older);

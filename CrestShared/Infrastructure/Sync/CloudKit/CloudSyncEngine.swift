@@ -1,16 +1,27 @@
 import CloudKit
 import Foundation
 
-/// Runs CloudKit's sync engine over the journal of the session the core keeps
-/// in its file. It never reads the journal itself: it asks the core which
-/// records wait to upload and for the ones each batch carries, sends the
-/// core what the cloud sent and saved as intents, and hears what changed
-/// through the core's wake, never through their answers. The core also keeps
-/// the transport's own state in its device store: the engine's saved cursor,
-/// each record's server fields, and when a full pull, an account decision or
-/// this device's overwrite holds; `transport` is what it last answered. Every
-/// call into the core runs off the main thread.
+/// Carries records between the core and iCloud through CloudKit's sync engine,
+/// as every sync engine does for the core: it makes the moves of an exchange the
+/// core decides, asks the core which records go next, and tells it what the
+/// cloud sent, saved or refused. It decides none of it, and never reads the
+/// journal itself. What changed reaches the app through the core's wake, never
+/// through the answers here. The core also keeps the engine's own state in its
+/// device store: the saved cursor, each record's server fields, and when a full
+/// pull, an account decision or this device's overwrite holds; `transport` is
+/// what it last answered. Every call into the core runs off the main thread.
+///
+/// CloudKit's engine also sends and fetches by itself when the system finds it
+/// a good moment, and asks the same questions then.
 actor BrowserCloudSyncEngine {
+    // MARK: - Static Variables
+
+    /// The most records one batch asks the core for, which is the most CloudKit
+    /// takes in a request.
+    private static let batchSize = 250
+
+    // MARK: - Variables
+
     private let database: @Sendable () -> CKDatabase
     private let core: CrestCore
     private let codec: BrowserCloudRecordCodec
@@ -18,7 +29,7 @@ actor BrowserCloudSyncEngine {
     private var transport: CloudTransportState
     private var engine: CKSyncEngine?
     private var eventFailureDescription: String?
-    private var isPullingSnapshot = false
+    private var isLoadingEverything = false
     private var isStopped = false
 
     init(
@@ -41,36 +52,18 @@ actor BrowserCloudSyncEngine {
             await report(.pausedForAccountConfirmation)
             return
         }
-        do {
-            // An overwrite whose records all uploaded before the last launch
-            // ended no longer holds.
-            try await send(SettleCloudOverwrite())
-        } catch {
-            await report(.failed(Self.describe(error)))
-            return
-        }
-        guard !isStopped else { return }
         let syncEngine = initializedEngine()
-        if transport.requiresFullPull {
-            do {
-                _ = try await pullFromICloud()
-            } catch {
-                await report(.failed(Self.describe(error)))
-                return
-            }
-        }
         if transport.engineState == nil {
             syncEngine.state.add(pendingDatabaseChanges: [
                 .saveZone(codec.recordZone)
             ])
         }
-        await enqueueLocalChanges(on: syncEngine)
         // The engine fetches on a push, and one sent while Crest was closed
         // never arrives; it sends when a save is first queued, and saves
         // queued while a full pull held them back are not new. A start
         // fetches and sends once, as Sync Now does, and the status says how
         // that went.
-        try? await exchange(on: syncEngine)
+        _ = try? await exchange(everything: false)
     }
 
     func stop() async {
@@ -91,116 +84,88 @@ actor BrowserCloudSyncEngine {
             await report(.pausedForAccountConfirmation)
             return
         }
-        try await exchange(on: initializedEngine())
+        _ = try await exchange(everything: false)
     }
 
-    /// Fetches what changed in iCloud, then sends what waits to upload,
-    /// recovering with a full pull first when one is required. Reports
-    /// syncing, then idle or the failure it throws.
-    private func exchange(on syncEngine: CKSyncEngine) async throws {
+    /// Downloads every record in Crest's zone and merges it, then exchanges
+    /// what else changed. Answers how many records the zone held.
+    func pullFromICloud() async throws -> Int {
+        guard !isStopped, !transport.awaitsAccountDecision, !isLoadingEverything else {
+            throw BrowserCloudSyncError.remoteChangeNotApplied(String(localized: "Sync is paused."))
+        }
+        return try await exchange(everything: true)
+    }
+
+    // MARK: - Actions - Exchanges
+
+    /// Makes the moves the core decides until it says the exchange is over.
+    /// Reports syncing, then idle or the failure it throws. Answers how many
+    /// records a full download held, or none without one.
+    private func exchange(everything: Bool) async throws -> Int {
         eventFailureDescription = nil
         await report(.syncing)
         do {
-            if transport.requiresFullPull {
-                _ = try await pullFromICloud()
+            var downloaded = 0
+            var move = try await decide(BeginSyncExchange(everything: everything))
+            while true {
+                switch move.kind {
+                case .download:
+                    try await initializedEngine().fetchChanges(.init(scope: .zoneIDs([codec.recordZoneID])))
+                case .downloadEverything:
+                    downloaded = try await downloadEverything()
+                case .upload:
+                    let syncEngine = initializedEngine()
+                    await enqueueLocalChanges(on: syncEngine)
+                    try await syncEngine.sendChanges(.init(scope: .zoneIDs([codec.recordZoneID])))
+                case .pause:
+                    await report(.pausedForAccountConfirmation)
+                    return downloaded
+                case .finish:
+                    await report(.idle)
+                    return downloaded
+                }
+                guard !isStopped else { throw CancellationError() }
+                // `fetchChanges` and `sendChanges` return normally even when the
+                // events they drove failed, so reporting success from here would
+                // paint "Up to date" over records that never landed.
+                if let failure = eventFailureDescription {
+                    throw BrowserCloudSyncError.remoteChangeNotApplied(failure)
+                }
+                move = try await decide(ContinueSyncExchange())
             }
-            try await syncEngine.fetchChanges(.init(scope: .zoneIDs([codec.recordZoneID])))
-            try await settleArrivals()
-            guard !isStopped else { throw CancellationError() }
-            guard !transport.awaitsAccountDecision else {
-                await report(.pausedForAccountConfirmation)
-                return
-            }
-            // `fetchChanges` and `sendChanges` return normally even when the
-            // events they drove failed, so reporting success from here would
-            // paint "Up to date" over records that never landed.
-            if let failure = eventFailureDescription {
-                throw BrowserCloudSyncError.remoteChangeNotApplied(failure)
-            }
-            guard !transport.requiresFullPull else {
-                throw BrowserCloudSyncError.remoteChangeNotApplied(
-                    String(localized: "Pull from iCloud to recover an incomplete download."))
-            }
-            await enqueueLocalChanges(on: syncEngine)
-            try await syncEngine.sendChanges(.init(scope: .zoneIDs([codec.recordZoneID])))
-            guard !isStopped else { throw CancellationError() }
-            if let failure = eventFailureDescription {
-                throw BrowserCloudSyncError.remoteChangeNotApplied(failure)
-            }
-            await report(.idle)
         } catch {
+            _ = try? await ask(EndSyncExchange())
             await report(.failed(Self.describe(error)))
             throw error
         }
     }
 
-    /// Downloads every record in Crest's zone and merges it, then sends what
-    /// waits to upload. Answers how many records the zone held.
-    func pullFromICloud() async throws -> Int {
-        guard !isStopped, !transport.awaitsAccountDecision, !isPullingSnapshot else {
-            throw BrowserCloudSyncError.remoteChangeNotApplied(String(localized: "Sync is paused."))
-        }
-        isPullingSnapshot = true
-        defer { isPullingSnapshot = false }
-        await report(.syncing)
-        do {
-            // What waits is older than the snapshot, which recovers it if the
-            // core refuses it now.
-            try? await settleArrivals()
-            let snapshot = try await BrowserCloudSnapshotLoader(database: database(), codec: codec).load()
-            // An incomplete snapshot must never decide what this device holds;
-            // the core refuses one whose payloads it cannot all read.
-            guard snapshot.unreadable == 0 else {
-                throw BrowserCloudSyncError.remoteChangeNotApplied(
-                    String(
-                        localized: "Some iCloud records could not be read. Update Crest on all devices and try again."))
-            }
-            let records = snapshot.records
-            guard !isStopped, !transport.awaitsAccountDecision else {
-                throw BrowserCloudSyncError.remoteChangeNotApplied(
-                    String(localized: "The iCloud account changed during the download."))
-            }
-            try await mergeSnapshot(records)
-            guard !transport.requiresFullPull else {
-                throw BrowserCloudSyncError.remoteChangeNotApplied(
-                    String(localized: "Some incoming changes still need to be recovered."))
-            }
-            eventFailureDescription = nil
-            isPullingSnapshot = false
-            let syncEngine = initializedEngine()
-            await enqueueLocalChanges(on: syncEngine)
-            await report(.fetched(records.count))
-            // Nothing uploads while a pull runs or is required, and the saves
-            // that waited are not offered again on their own.
-            try await syncEngine.sendChanges(.init(scope: .zoneIDs([codec.recordZoneID])))
-            if let failure = eventFailureDescription {
-                throw BrowserCloudSyncError.remoteChangeNotApplied(failure)
-            }
-            await report(.idle)
-            return records.count
-        } catch {
-            await report(.failed(Self.describe(error)))
-            throw error
-        }
+    /// The move the core answers `intent` with.
+    private func decide(_ intent: some SyncEngineIntent) async throws -> SyncMove {
+        let receipts = try await ask(intent)
+        await reportTaken(receipts)
+        guard let move = receipts.move else { preconditionFailure("The core decided no move.") }
+        return move
     }
 
-    /// Merges every record the zone holds. The core notes that a full pull must
-    /// recover the merge before it is applied: state-update events may persist
-    /// a newer cursor even when this merge fails or the app exits. It refuses a
-    /// snapshot whole when it cannot read all of it.
-    private func mergeSnapshot(_ records: [SyncRecord]) async throws {
-        let merge = try await beginMerge()
-        do {
-            try await deliver(MergeCloudSnapshot(records: records))
-            guard !isStopped, !transport.awaitsAccountDecision else {
-                throw BrowserCloudSyncError.remoteChangeNotApplied(
-                    String(localized: "Sync stopped while applying downloaded content."))
-            }
-        } catch {
-            _ = try? await send(FinishCloudMerge(mergeID: merge, succeeded: false, fullSnapshot: true))
-            throw error
+    /// Hands the core every record the zone holds. Answers how many it held.
+    private func downloadEverything() async throws -> Int {
+        isLoadingEverything = true
+        defer { isLoadingEverything = false }
+        let snapshot = try await BrowserCloudSnapshotLoader(database: database(), codec: codec).load()
+        // An incomplete snapshot must never decide what this device holds;
+        // the core refuses one whose payloads it cannot all read.
+        guard snapshot.unreadable == 0 else {
+            throw BrowserCloudSyncError.remoteChangeNotApplied(
+                String(
+                    localized: "Some iCloud records could not be read. Update Crest on all devices and try again."))
         }
-        try await send(FinishCloudMerge(mergeID: merge, succeeded: true, fullSnapshot: true))
+        guard !isStopped, !transport.awaitsAccountDecision else {
+            throw BrowserCloudSyncError.remoteChangeNotApplied(
+                String(localized: "The iCloud account changed during the download."))
+        }
+        await reportTaken(try await ask(TakeWholeCloud(records: snapshot.records)))
+        return snapshot.records.count
     }
 
     /// Hands the core records that arrived with their server fields. It holds
@@ -212,15 +177,18 @@ actor BrowserCloudSyncEngine {
     private func takeArrivals(
         _ records: [SyncRecord], _ fields: CloudFieldChanges
     ) async throws -> [SyncRecordReference] {
-        try await reportTaken(sendReceipts(TakeCloudArrivals(records: records, fields: Array(fields.updated.values))))
+        try await reportTaken(ask(TakeCloudArrivals(records: records, fields: Array(fields.updated.values))))
     }
 
     /// Has the core take whatever waits. Answers the records it left out.
     @discardableResult
     private func settleArrivals() async throws -> [SyncRecordReference] {
-        try await reportTaken(sendReceipts(SettleCloudArrivals()))
+        try await reportTaken(ask(SettleCloudArrivals()))
     }
 
+    /// Reports what the session took and left out, and answers the records it
+    /// left out.
+    @discardableResult
     private func reportTaken(_ receipts: CloudTransportReceipts) async -> [SyncRecordReference] {
         if let taken = receipts.taken, taken > 0, !transport.requiresFullPull { await report(.fetched(taken)) }
         if let skipped = receipts.skipped {
@@ -280,53 +248,45 @@ actor BrowserCloudSyncEngine {
         return options
     }
 
+    /// The next records to send, as the core offers them. The batch takes as many
+    /// of them, in the core's order, as CloudKit allows in one request, and the
+    /// core offers the others again.
     func makeRecordZoneChangeBatch(
         _ context: CKSyncEngine.SendChangesContext,
         syncEngine: CKSyncEngine
     ) async -> CKSyncEngine.RecordZoneChangeBatch? {
-        guard !isStopped, !transport.awaitsAccountDecision,
-            !transport.requiresFullPull, !isPullingSnapshot
-        else { return nil }
-        let changes = syncEngine.state.pendingRecordZoneChanges.filter {
-            switch $0 {
-            case .saveRecord(let id), .deleteRecord(let id):
-                return id.zoneID == codec.recordZoneID && context.options.scope.contains($0)
-            @unknown default:
-                return false
-            }
+        guard !isStopped, !isLoadingEverything else { return nil }
+        // A core that refuses to answer uploads nothing.
+        guard let receipts = try? await ask(OfferUploads(most: Self.batchSize)) else { return nil }
+        await reportTaken(receipts)
+        guard !isStopped, !transport.awaitsAccountDecision, let offered = receipts.offered else { return nil }
+        guard !offered.isEmpty else {
+            await forgetSettledSaves(on: syncEngine)
+            return nil
         }
-        // Every stage the core queued settles first, so the batch carries the
-        // newest records. A core that refuses to answer uploads nothing.
-        await core.settleSync()
-        // Records that wait were sent by the cloud after the copy this device
-        // would upload over, so the session takes them first.
-        guard (try? await settleArrivals()) != nil, !transport.requiresFullPull else { return nil }
-        let source = BrowserCloudUploadSource(
-            core: core, codec: codec,
-            saves: changes.compactMap {
-                guard case .saveRecord(let id) = $0 else { return nil }
-                return id
-            })
-        do { try await source.prepare() } catch { return nil }
-        guard !isStopped, !transport.awaitsAccountDecision,
-            !transport.requiresFullPull, !isPullingSnapshot
-        else { return nil }
-        // The server fields each save uploads over, as the core keeps them. A
-        // core that refuses to answer uploads nothing.
-        let saves = changes.compactMap { change -> CKRecord.ID? in
-            guard case .saveRecord(let id) = change else { return nil }
-            return id
+        let uploads = Dictionary(
+            offered.map { (codec.recordID(of: $0.record), $0) }, uniquingKeysWith: { first, _ in first })
+        let saves = offered.map { CKSyncEngine.PendingRecordZoneChange.saveRecord(codec.recordID(of: $0.record)) }
+            .filter { context.options.scope.contains($0) }
+        // The engine takes only saves it knows are waiting.
+        syncEngine.state.add(pendingRecordZoneChanges: saves)
+        let batchCodec = codec
+        return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: saves) { recordID in
+            guard let upload = uploads[recordID] else { return nil }
+            return try? batchCodec.record(for: upload.record, reusing: upload.over?.record(for: recordID))
         }
-        guard let kept = try? core.query(CloudFieldsOf(recordNames: saves.map(\.recordName))) else { return nil }
-        let systemFields = Dictionary(kept.records.map { ($0.recordName, $0) }, uniquingKeysWith: { _, last in last })
-        // The sendable closure takes a copy of the codec in the batch, never a
-        // local named like the property: Swift 6.2 reads a same-named local
-        // declared later in the scope as the one the filter above captures,
-        // and refuses it.
-        let batch = BrowserCloudUploadBatch(codec: codec, systemFields: systemFields, syncEngine: syncEngine)
-        return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: changes) { recordID in
-            await source.upload(for: recordID).record(for: recordID, in: batch)
+    }
+
+    /// Drops the queued saves of records the journal no longer waits to upload,
+    /// such as one another device's newer copy replaced.
+    private func forgetSettledSaves(on syncEngine: CKSyncEngine) async {
+        guard let waiting = try? await pendingUploads() else { return }
+        let kept = Set(waiting.map(codec.recordID(for:)))
+        let settled = syncEngine.state.pendingRecordZoneChanges.filter {
+            guard case .saveRecord(let id) = $0 else { return false }
+            return id.zoneID == codec.recordZoneID && !kept.contains(id)
         }
+        syncEngine.state.remove(pendingRecordZoneChanges: settled)
     }
 
     private func initializedEngine() -> CKSyncEngine {
@@ -359,40 +319,31 @@ actor BrowserCloudSyncEngine {
         return try core.query(PendingUploads()).records
     }
 
-    /// Sends the core an intent from the cloud on a utility thread: the core
-    /// computes it on the thread that sends it, never the main thread, and what
-    /// it changed reaches the main thread through its wake.
-    @discardableResult
-    private func deliver(_ intent: some CloudSyncIntent) async throws -> [Change] {
-        let core = core
-        return try await Task.detached(priority: .utility) { try core.deliver(intent) }.value
-    }
-
     /// Sends the core an intent about the transport's own state on a utility
     /// thread, and keeps the state it answered.
     @discardableResult
     private func send(_ intent: some CloudTransportIntent) async throws -> CloudTransportState {
-        _ = try await sendReceipts(intent)
+        _ = try await ask(intent)
         return transport
     }
 
-    /// Sends the core an intent about the transport's own state, keeps the
-    /// state it answered, and answers what else it told.
-    private func sendReceipts(_ intent: some CloudTransportIntent) async throws -> CloudTransportReceipts {
+    /// Sends the core `intent` on a utility thread: the core computes it on the
+    /// thread that sends it, never the main thread. Keeps the state it answered,
+    /// and answers what else it told.
+    private func ask(_ intent: some CloudTransportIntent) async throws -> CloudTransportReceipts {
         let core = core
-        let receipts = CloudTransportReceipts(
-            try await Task.detached(priority: .utility) { try core.transport(intent) }.value)
-        if let state = receipts.transport { transport = state }
-        return receipts
+        return keep(try await Task.detached(priority: .utility) { try core.transport(intent) }.value)
     }
 
-    /// Asks the core to note a merge before it is applied, and answers the
-    /// merge's name.
-    private func beginMerge() async throws -> Int64 {
-        guard let merge = try await sendReceipts(BeginCloudMerge()).mergeID else {
-            preconditionFailure("The core began a merge without naming it.")
-        }
-        return merge
+    private func ask(_ intent: some SyncEngineIntent) async throws -> CloudTransportReceipts {
+        let core = core
+        return keep(try await Task.detached(priority: .utility) { try core.exchange(intent) }.value)
+    }
+
+    private func keep(_ changes: [Change]) -> CloudTransportReceipts {
+        let receipts = CloudTransportReceipts(changes)
+        if let state = receipts.transport { transport = state }
+        return receipts
     }
 
     /// Keeps the server fields `changes` collected, in the core's device store.
@@ -483,86 +434,63 @@ actor BrowserCloudSyncEngine {
         }
     }
 
+    /// Tells the core what iCloud did with the records it was sent, and queues
+    /// again the ones that still wait.
     private func handleSentRecordZoneChanges(
         _ event: CKSyncEngine.Event.SentRecordZoneChanges,
         syncEngine: CKSyncEngine
     ) async throws {
-        var uploaded: [UploadedRecord] = []
-        var fields = CloudFieldChanges()
+        var saved: [SavedUpload] = []
         for record in event.savedRecords where record.recordID.zoneID == codec.recordZoneID {
-            fields.update(with: record)
-            if let saved = codec.uploadedRecord(record) { uploaded.append(saved) }
+            guard let uploaded = codec.uploadedRecord(record) else { continue }
+            saved.append(SavedUpload(record: uploaded, fields: CloudRecordFields(record: record)))
         }
-        if !uploaded.isEmpty {
-            try await deliver(AcknowledgeUploads(records: uploaded))
-            if !transport.requiresFullPull {
-                await report(.uploaded(uploaded.count))
-            }
-        }
-
-        // The newer copies the server holds are taken together, since each merge
-        // rebuilds the session.
-        var newer: [SyncRecord] = []
-        var newerFields = CloudFieldChanges()
-        var yielding: [CKRecord.ID] = []
+        var newer: [NewerCloudCopy] = []
+        var missing: [SyncRecordReference] = []
+        var refused: [SyncRecordReference] = []
         for failure in event.failedRecordSaves {
-            let recordID = failure.record.recordID
-            guard recordID.zoneID == codec.recordZoneID else { continue }
+            guard let reference = codec.reference(for: failure.record.recordID) else { continue }
             switch failure.error.code {
             case .serverRecordChanged:
-                if let serverRecord = failure.error.serverRecord {
-                    if transport.overwritesCloud {
-                        fields.update(with: serverRecord)
-                        syncEngine.state.add(
-                            pendingRecordZoneChanges: [.saveRecord(recordID)]
-                        )
-                        continue
-                    }
-                    newerFields.update(with: serverRecord)
-                    if let record = codec.syncRecord(from: serverRecord) {
-                        newer.append(record)
-                    } else {
-                        yielding.append(recordID)
-                    }
-                }
+                guard let serverRecord = failure.error.serverRecord else { continue }
+                newer.append(
+                    NewerCloudCopy(
+                        reference: reference, record: codec.syncRecord(from: serverRecord),
+                        fields: CloudRecordFields(record: serverRecord)))
             case .zoneNotFound:
-                fields.remove(recordName: recordID.recordName)
-                syncEngine.state.add(pendingDatabaseChanges: [
-                    .saveZone(codec.recordZone)
-                ])
-                syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(recordID)])
+                missing.append(reference)
+                syncEngine.state.add(pendingDatabaseChanges: [.saveZone(codec.recordZone)])
             case .unknownItem:
-                fields.remove(recordName: recordID.recordName)
-                syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(recordID)])
-            case .networkFailure,
+                missing.append(reference)
+            case .batchRequestFailed,
+                .networkFailure,
                 .networkUnavailable,
                 .zoneBusy,
                 .serviceUnavailable,
                 .notAuthenticated,
                 .operationCancelled:
+                // Another record failed the request, or the engine tries again.
                 break
             default:
-                syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(recordID)])
+                refused.append(reference)
             }
         }
-        try await record(&fields)
-        if !newerFields.isEmpty {
-            // CloudKit requires the server copy's change tag as the retry base.
-            // The journal deterministically reconciles the semantic values, then
-            // the refreshed system fields let the next save target that server
-            // version.
-            if !yielding.isEmpty { await report(.skippedRecords(yielding.count, requiresAppUpdate: false)) }
-            let leftOut = try await takeArrivals(newer, newerFields) + settleArrivals()
-            yielding += leftOut.map(codec.recordID(for:))
-            // A server copy this build cannot read, usually of a newer schema,
-            // cannot be applied here. Leaving the local save pending would retry
-            // the same conflict forever and poison every atomic batch it rides
-            // in, so it yields until the app can read it.
-            await enqueueLocalChanges(on: syncEngine)
-            syncEngine.state.remove(pendingRecordZoneChanges: yielding.map { .saveRecord($0) })
+        guard !saved.isEmpty || !newer.isEmpty || !missing.isEmpty || !refused.isEmpty else { return }
+        let overwrites = transport.overwritesCloud
+        let receipts = try await ask(
+            SettleUploads(saved: saved, newer: newer, missing: missing, refused: refused))
+        if !saved.isEmpty, !transport.requiresFullPull { await report(.uploaded(saved.count)) }
+        var leftOut = await reportTaken(receipts)
+        if !overwrites {
+            let unreadable = newer.filter { $0.record == nil }.map(\.reference)
+            if !unreadable.isEmpty { await report(.skippedRecords(unreadable.count, requiresAppUpdate: false)) }
+            leftOut += unreadable
         }
-        // The overwrite ends once everything this device staged uploaded.
-        if transport.overwritesCloud { try await send(SettleCloudOverwrite()) }
+        await enqueueLocalChanges(on: syncEngine)
+        // The core offers no save over a server copy this build cannot read, so
+        // the engine has nothing to come back for.
+        syncEngine.state.remove(
+            pendingRecordZoneChanges: leftOut.map { .saveRecord(codec.recordID(for: $0)) })
     }
 
     /// Whether the account change pauses sync until the person decides which

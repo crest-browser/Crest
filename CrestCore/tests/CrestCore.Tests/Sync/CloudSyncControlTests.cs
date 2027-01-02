@@ -20,7 +20,7 @@ public sealed class CloudSyncControlTests {
         var app = new CrestApp();
         app.Send(new OpenCloudTransport(TransportSchema, Legacy: null));
         if (awaitsAccountDecision) app.Send(new ObserveCloudAccountChange(CloudAccountTransition.SwitchAccounts));
-        app.Send(new ConfigureCloudSync(canReachCloud));
+        app.Send(new ConfigureCloudSync(canReachCloud ? SyncEngine.ICloud : null));
         return app;
     }
 
@@ -127,7 +127,7 @@ public sealed class CloudSyncControlTests {
         _ = TestWorkspaces.OpenStored(app);
         app.Send(new OpenCloudTransport(TransportSchema, Legacy: null));
         app.Send(new SaveCloudEngineState([1]));
-        app.Send(new ConfigureCloudSync(CanReachCloud: true));
+        app.Send(new ConfigureCloudSync(SyncEngine.ICloud));
         long start = Advance(app, new StartCloudSync()).Steps[0].Attempt;
         Advance(app, new CloudEntitlementChecked(start, Granted: true));
         Assert.Equal([CloudSyncStepKind.ReplaceSeed], Kinds(Advance(app, new CloudAccountChecked(start, CloudAccountState.Available)).Steps));
@@ -174,7 +174,7 @@ public sealed class CloudSyncControlTests {
         Assert.Equal(CloudSyncPhase.Disabled, status.Phase);
         Assert.Null(app.Query(new CloudTransport()).EngineState);
         Assert.Empty(Advance(app, new RequestCloudPull()).Steps);
-        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        Assert.Empty(Advance(app, new RequestCloudSync(CloudSyncOccasion.Asked)).Steps);
     }
 
     [Fact]
@@ -207,21 +207,21 @@ public sealed class CloudSyncControlTests {
         using var stored = StoredSyncing(directory, SavedSession().Document);
         var app = stored.App;
         app.Send(new OpenCloudTransport(TransportSchema, Legacy: null));
-        app.Send(new ConfigureCloudSync(CanReachCloud: true));
+        app.Send(new ConfigureCloudSync(SyncEngine.ICloud));
         long start = StartTransport(app);
         Assert.NotEmpty(app.Query(new PendingUploads()).Records);
 
-        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
-        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
-        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync(CloudSyncOccasion.Asked)).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync(CloudSyncOccasion.Asked)).Steps);
+        Assert.Empty(Advance(app, new RequestCloudSync(CloudSyncOccasion.Asked)).Steps);
         Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: false)).Steps));
         Assert.Empty(Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: false)).Steps);
 
         var journal = new JournalUnderTest(stored.Sync.Snapshot);
         app.Send(new AcknowledgeUploads([.. journal.Pending.Select(name => new UploadedRecord(Reference(name), SyncVersionOf(journal.Version(name))))]));
         Assert.Empty(app.Query(new PendingUploads()).Records);
-        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
-        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync(CloudSyncOccasion.Asked)).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync(CloudSyncOccasion.Asked)).Steps);
         var (status, steps) = Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: false));
         Assert.Empty(steps);
         Assert.Equal(CloudSyncPhase.Ready, status.Phase);
@@ -236,26 +236,52 @@ public sealed class CloudSyncControlTests {
         using var stored = StoredSyncing(directory, SavedSession().Document);
         var app = stored.App;
         app.Send(new OpenCloudTransport(TransportSchema, Legacy: null));
-        app.Send(new ConfigureCloudSync(CanReachCloud: true));
+        app.Send(new ConfigureCloudSync(SyncEngine.ICloud));
         long start = StartTransport(app);
         Assert.NotEmpty(app.Query(new PendingUploads()).Records);
 
-        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
-        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync(CloudSyncOccasion.Asked)).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync(CloudSyncOccasion.Asked)).Steps);
         var (failed, after) = Advance(app, new CloudStepFailed(start, CloudSyncStepKind.SyncTransport, "The connection was lost.", null));
         Assert.Empty(after);
         Assert.Equal(CloudSyncPhase.Failed, failed.Phase);
 
-        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
-        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync(CloudSyncOccasion.Asked)).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync(CloudSyncOccasion.Asked)).Steps);
         Advance(app, new CloudTransportReported(start, CloudTransportReport.Failed, "The connection was lost.", 0, false));
         Assert.Empty(Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: false)).Steps);
 
-        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
-        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync(CloudSyncOccasion.Asked)).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync(CloudSyncOccasion.Asked)).Steps);
         var (unsaved, steps) = Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: true));
         Assert.Empty(steps);
         Assert.Equal((CloudSyncPhase.Failed, CloudSyncProblem.LocalChangesUnsaved), (unsaved.Phase, unsaved.Problem));
         Assert.NotEmpty(app.Query(new PendingUploads()).Records);
+    }
+
+    [Fact]
+    public void AnOccasionSyncsOnlyWhenItIsWorthIt() {
+        using var app = SyncingApp();
+        long start = StartTransport(app);
+        CloudSyncStepKind[] Ask(CloudSyncOccasion occasion) {
+            var steps = Kinds(Advance(app, new RequestCloudSync(occasion)).Steps);
+            Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: false));
+            return steps;
+        }
+
+        // Nothing waits to be sent, and the app only just returned.
+        Assert.Empty(Ask(CloudSyncOccasion.Leaving));
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Ask(CloudSyncOccasion.Returning));
+        Assert.Empty(Ask(CloudSyncOccasion.Returning));
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Ask(CloudSyncOccasion.Asked));
+    }
+
+    [Fact]
+    public void AnEngineThatNeverSendsByItselfSyncsOnceSomethingWaits() {
+        using var app = SyncingApp();
+        StartTransport(app);
+        Assert.Equal([CloudSyncStepKind.NotifyTransport], Kinds(Advance(app, new NotifyCloudLocalChanges()).Steps));
+        app.CloudSync.Engine = new SyncEngine("pretend", choosesItsMoment: false);
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new NotifyCloudLocalChanges()).Steps));
     }
 }

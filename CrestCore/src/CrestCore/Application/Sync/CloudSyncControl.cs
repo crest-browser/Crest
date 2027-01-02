@@ -29,12 +29,18 @@ internal sealed class CloudSyncControl {
     /// Whether the session the core keeps in its file is still the disposable
     /// seed a first launch made, which the cloud's content replaces.
     internal Func<bool> SeedIsDisposable { get; }
+    /// How far sending a long run of records has come, answered without the
+    /// control's lock.
+    private readonly Func<int, SyncUploadProgress?> progress;
     /// How many records the stored session's journal holds waiting to upload,
     /// read without the control's lock: the journal keeps a lock of its own.
     private readonly Func<int> pendingUploads;
 
     internal bool IsEnabled { get; set; } = true;
-    internal bool CanReachCloud { get; set; }
+    /// What carries the records, or null when this build can reach no cloud.
+    internal SyncEngine? Engine { get; set; }
+    /// When the app last synced on its return to the screen.
+    internal DateTimeOffset LastReturnAt { get; set; } = DateTimeOffset.MinValue;
     internal CloudAccountState Account { get; set; } = CloudAccountState.Checking;
     internal CloudSyncPhase Phase { get; set; } = CloudSyncPhase.Checking;
     internal CloudSyncProblem? Problem { get; private set; }
@@ -67,15 +73,18 @@ internal sealed class CloudSyncControl {
 
     #region Constructors
 
-    public CloudSyncControl(CloudTransportStore transport, IClock clock, Func<bool> seedIsDisposable, Func<int> pendingUploads) {
+    public CloudSyncControl(CloudTransportStore transport, IClock clock, Func<bool> seedIsDisposable, Func<int> pendingUploads,
+        Func<int, SyncUploadProgress?> progress) {
         ArgumentNullException.ThrowIfNull(transport);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(seedIsDisposable);
         ArgumentNullException.ThrowIfNull(pendingUploads);
+        ArgumentNullException.ThrowIfNull(progress);
         Transport = transport;
         Clock = clock;
         SeedIsDisposable = seedIsDisposable;
         this.pendingUploads = pendingUploads;
+        this.progress = progress;
     }
 
     #endregion
@@ -100,7 +109,7 @@ internal sealed class CloudSyncControl {
         if (!IsEnabled || IsRunning || IsTransportLive) return [];
         IsRunning = true;
         Attempt++;
-        if (!CanReachCloud) {
+        if (Engine is null) {
             Fail(CloudSyncProblem.NotConfigured);
             Account = CloudAccountState.CouldNotDetermine;
             return Finish();
@@ -266,7 +275,7 @@ internal sealed class CloudSyncControl {
 
     /// Retries a launch that ended without a working transport, a few times.
     private List<CloudSyncStep> RetryIfDue() {
-        if (!IsEnabled || Conflict is not null || IsRunning || AccountRestartRequested || IsTransportLive || !CanReachCloud
+        if (!IsEnabled || Conflict is not null || IsRunning || AccountRestartRequested || IsTransportLive || Engine is null
             || RetryScheduled || RetryAttempts >= MaximumRetryAttempts || !Phase.IsRetryable) return [];
         RetryAttempts++;
         RetryScheduled = true;
@@ -298,7 +307,8 @@ internal sealed class CloudSyncControl {
     /// The status, showing the phase as it reads while `pendingUploads`
     /// records wait to upload.
     internal CloudSyncStatus Status(int pendingUploads) => new(IsEnabled, Account, Phase.Showing(pendingUploads), Problem, FailureMessage,
-        LastAttemptAt, LastSuccessAt, LastFetched, LastUploaded, ObservedCloud, Conflict, Skipped, RequiresAppUpdate, CloudDataRemoved);
+        LastAttemptAt, LastSuccessAt, LastFetched, LastUploaded, ObservedCloud, Conflict, Skipped, RequiresAppUpdate, CloudDataRemoved,
+        Phase.Showing(pendingUploads).ShowsUploads ? progress(pendingUploads) : null);
 
     /// How many records wait to upload, read without the control's lock.
     internal int PendingUploads() => pendingUploads();

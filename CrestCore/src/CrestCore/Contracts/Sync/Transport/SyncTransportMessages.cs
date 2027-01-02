@@ -1,5 +1,17 @@
 namespace CrestCore.Contracts;
 
+#region Intents
+
+/// The cloud saved `Record`, and `Fields` are the server's of what it saved.
+public sealed record SavedUpload(UploadedRecord Record, CloudRecordFields Fields);
+
+/// The cloud holds a newer copy of `Reference` than the one an upload was made
+/// over: `Record`, or null when the engine cannot read its envelope, with the
+/// server fields of `Fields`.
+public sealed record NewerCloudCopy(SyncRecordReference Reference, SyncRecord? Record, CloudRecordFields Fields);
+
+#endregion
+
 #region Queries
 
 /// The fields the device store keeps of the records asked for; a record it
@@ -10,15 +22,27 @@ public sealed record CloudRecordFieldList(IReadOnlyList<CloudRecordFields> Recor
 
 #region Changes
 
-/// A merge of downloaded records began as `MergeId`.
-public sealed record CloudMergeBegan(long MergeId) : Change;
-
 /// The session took the records that waited, `Records` of them, leaving out
 /// the ones `SyncRecordsSkipped` counts beside it.
 public sealed record CloudArrivalsTaken(int Records) : Change;
 
+/// The records an engine sends next, and `Waiting`, how many wait to be sent
+/// with them. None are offered while the core first needs a full download or
+/// the person's decision.
+public sealed record UploadsOffered(IReadOnlyList<OfferedUpload> Uploads, int Waiting) : Change;
+
+/// What the engine does next in its exchange with the cloud.
+public sealed record SyncMoveDecided(SyncMove Move) : Change;
+
 /// The cloud transport's state after the intent that answered it.
 public sealed record CloudTransportChanged(CloudTransportState State) : Change;
+
+#endregion
+
+#region Models - Progress
+
+/// `Sent` of the `Total` records an exchange has to send reached the cloud.
+public sealed record SyncUploadProgress(int Sent, int Total);
 
 #endregion
 
@@ -36,13 +60,14 @@ public sealed record LegacyCloudStateUnreadable : Rejection {
     #endregion
 }
 
-/// No merge of downloaded records under way on this device is named `MergeId`.
-public sealed record UnknownCloudMerge(long MergeId) : Rejection {
+/// Everything the cloud holds was downloaded, and some of it still waits to be
+/// recovered.
+public sealed record SyncDownloadIncomplete : Rejection {
     #region Variables
 
     /// What the person is told.
     [Localized]
-    public string Message => "Crest lost track of an iCloud download it was applying.";
+    public string Message => "Some incoming changes still need to be recovered.";
 
     #endregion
 }
@@ -50,6 +75,10 @@ public sealed record UnknownCloudMerge(long MergeId) : Rejection {
 #endregion
 
 #region Models
+
+/// A record to send, and the server fields to save it over, or null when the
+/// cloud is not known to hold it.
+public sealed record OfferedUpload(SyncRecord Record, CloudRecordFields? Over);
 
 /// The server's fields of one uploaded record, as the transport archived
 /// them, and the record schema the server copy carries, which the archive

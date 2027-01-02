@@ -19,19 +19,12 @@ internal sealed class CloudTransportStore {
     /// Each record's server fields, when no file keeps them.
     private readonly Dictionary<string, CloudRecordFields> memoryFields = new(StringComparer.Ordinal);
     internal Dictionary<string, CloudRecordFields> MemoryFields => memoryFields;
-    /// The failures counted when each merge under way began.
-    internal Dictionary<long, int> Merges { get; } = [];
 
     internal CloudTransportRecord Record { get; set; }
     internal bool Adopted { get; set; }
     /// Sync was turned off before the installed release's state was adopted:
     /// the adoption starts it over unless an account decision waits.
     internal bool ResetsOnAdoption { get; set; }
-    /// A merge failed, or an earlier launch left one unrecovered, and no full
-    /// snapshot has been taken since without another failing meanwhile.
-    internal bool NeedsRecovery { get; set; }
-    internal int FailedMerges { get; set; }
-    private long lastMerge;
 
     /// The records that arrived and wait for the session to take them.
     private readonly CloudArrivals arrivals = new();
@@ -61,7 +54,6 @@ internal sealed class CloudTransportStore {
         this.Device = device;
         Adopted = device.HasAdopted(DeviceAdoption.CloudTransport);
         Record = storage?.CloudTransport ?? CloudTransportRecord.Initial(recordSchema: 0);
-        NeedsRecovery = Record.RequiresFullPull;
         if (!Adopted || storage is not { CloudRecoveryRequested: true }) return;
         try {
             Recover();
@@ -87,11 +79,6 @@ internal sealed class CloudTransportStore {
             change();
             return [Changed()];
         }
-    }
-
-    /// Runs `read` holding the store's lock.
-    internal IReadOnlyList<Change> Locked(Func<IReadOnlyList<Change>> read) {
-        lock (gate) return read();
     }
 
     /// Whether an account change waits for the person's decision.
@@ -120,7 +107,6 @@ internal sealed class CloudTransportStore {
     /// No cursor, no server fields, no full pull and no account decision
     /// waiting, in one save. The caller holds the lock.
     internal void StartOver(bool overwritesCloud) {
-        NeedsRecovery = false;
         Save(CloudTransportRecord.Initial(Record.RecordSchema) with { OverwritesCloud = overwritesCloud }, CloudFieldWrite.Cleared);
         arrivals.Discard();
     }
@@ -130,24 +116,7 @@ internal sealed class CloudTransportStore {
     /// is the constructor.
     private void Recover() {
         Save(Record.Recovering(), CloudFieldWrite.Cleared);
-        NeedsRecovery = true;
         Storage!.ConsumeCloudRecovery();
-    }
-
-    /// Notes that a full pull must recover the merge that begins, before it
-    /// begins, and answers its name. A note that cannot be saved counts as a
-    /// failed merge. The caller holds the lock.
-    internal IReadOnlyList<Change> Begin() {
-        try {
-            Save(Record with { RequiresFullPull = true }, fields: null);
-        } catch (Rejected) {
-            FailedMerges++;
-            NeedsRecovery = true;
-            throw;
-        }
-        long id = ++lastMerge;
-        Merges[id] = FailedMerges;
-        return [new CloudMergeBegan(id), Changed()];
     }
 
     /// Saves `next` and `fields` before keeping them; with `adoption`, its
@@ -222,8 +191,6 @@ internal sealed class CloudTransportStore {
                 lock (gate) {
                     var state = arrivals.Finish(batch, clock.Now - began);
                     if (arrivals.Belongs(batch)) {
-                        FailedMerges++;
-                        NeedsRecovery = true;
                         Save(Taking(state) with { RequiresFullPull = true }, new CloudFieldWrite(Clearing: false, batch.Fields, []));
                     }
                 }
@@ -234,6 +201,30 @@ internal sealed class CloudTransportStore {
                 if (arrivals.Belongs(batch)) Save(Taking(state), new CloudFieldWrite(Clearing: false, batch.Fields, []));
                 var skipped = receipts.OfType<SyncRecordsSkipped>().FirstOrDefault();
                 return [.. receipts, new CloudArrivalsTaken(batch.Records.Count - (skipped?.Unreadable ?? 0) - (skipped?.FromNewerBuild ?? 0)), Changed()];
+            }
+        }
+    }
+
+    /// Has the session take everything the cloud holds; see `TakeWholeCloud`.
+    internal IReadOnlyList<Change> TakingEverything(IReadOnlyList<SyncRecord> records) {
+        lock (takingGate) {
+            try {
+                SettlingArrivals();
+            } catch (Rejected) {
+                // What waited is older than the snapshot, which recovers it.
+            }
+            long generation;
+            lock (gate) {
+                Save(Record with { RequiresFullPull = true }, fields: null);
+                generation = arrivals.Generation;
+            }
+            var receipts = merge(new MergeCloudSnapshot(records));
+            lock (gate) {
+                // The transport started over meanwhile, or another account's
+                // records are waiting for the person's decision.
+                if (arrivals.Generation != generation) return [.. receipts, Changed()];
+                Save(Record with { RequiresFullPull = false }, fields: null);
+                return [.. receipts, new CloudArrivalsTaken(records.Count), Changed()];
             }
         }
     }

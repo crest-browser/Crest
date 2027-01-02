@@ -41,7 +41,7 @@ public sealed class DevicePreferenceTests {
             var changes = app.Send(legacy);
             Assert.Equal(adopted, Pages(changes));
             Assert.Equal(adoptedDownloads, Downloads(changes));
-            Assert.False(Syncs(app.Send(new ConfigureCloudSync(CanReachCloud: false))));
+            Assert.False(Syncs(app.Send(new ConfigureCloudSync(Engine: null))));
             // A later adoption carries nothing more, whatever the defaults hold
             // now, and publishes what the store holds.
             var again = app.Send(new AdoptDevicePreferences(1.5, "suspend", false, SyncsWithICloud: true,
@@ -69,6 +69,6 @@ public sealed class DevicePreferenceTests {
         var reopened = relaunched.Send(legacy);
         Assert.Equal(edited, Pages(reopened));
         Assert.Equal([adoptedDownloads[1]], Downloads(reopened));
-        Assert.True(Syncs(relaunched.Send(new ConfigureCloudSync(CanReachCloud: false))));
+        Assert.True(Syncs(relaunched.Send(new ConfigureCloudSync(Engine: null))));
     }
 }

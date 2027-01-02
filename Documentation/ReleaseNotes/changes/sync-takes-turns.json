@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "sync-sends-your-changes-first",
+      "category": "improved",
+      "message": "iCloud sync sends your own changes before a long download, and sends tabs and folders before history.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    },
+    {
+      "id": "sync-settings-show-progress",
+      "category": "new",
+      "message": "Sync settings show how many items have been sent while a large library is syncing.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}
