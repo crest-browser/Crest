@@ -5,8 +5,8 @@ ADS = """<!doctype html><title>Ad test</title><body style='font:600 28px system-
 <div class="AdSense ad-banner ad_banner adsbygoogle" id=b style="height:40px;background:#c33">advert</div><script>
 const go=(u,i,n)=>{const s=document.createElement('script');s.onload=()=>document.getElementById(i).textContent=n+' loaded';s.onerror=()=>document.getElementById(i).textContent=n+' blocked';s.src=u;document.head.append(s)};
 go('https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js','c','Control');
-go('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js','a','Ad');
-go('https://www.googletagmanager.com/gtag/js?id=G-TEST000000','t','Tracker');
+go('https://acdn.adnxs.com/ast/ast.js','a','Ad');
+go('https://bat.bing.com/bat.js','t','Tracker');
 setTimeout(()=>{const b=document.getElementById('b');document.getElementById('h').textContent='Banner '+(getComputedStyle(b).display=='none'?'hidden':'shown')},4000);
 </script>"""
 class H(http.server.BaseHTTPRequestHandler):

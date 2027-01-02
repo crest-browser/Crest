@@ -33,8 +33,8 @@ else:
             x = json.loads(data)
             if kind == "space": names[k] = x["name"]; x = {q: x.get(q) for q in ("id", "profile", "name", "symbol", "accent", "branding", "browsingPreferences", "credentialPreferences", "accessPolicy", "isSavedTabsExpanded")}
             if kind == "tab":
-                if x["placement"] not in ("pinned", "saved"): print("open tab |", names.get(space), "|", x["title"], "|", x["url"]); continue
-                x = {q: x.get(q) for q in ("id", "title", "url", "savedURL", "placement", "folderID")}
+                if x["placement"] not in ("pinned", "saved"): print("open tab |", names.get(space), "|", x.get("title"), "|", x.get("url")); continue
+                x = {q: x.get(q) for q in ("id", "savedURL", "placement", "folderID")}
             if kind == "session": x = x.get("appPreferences")
             print(kind, "|", names.get(space, ""), "|", js(x))
     c = sqlite3.connect("file:" + L + "device.sqlite?mode=ro", uri=True)

@@ -29,10 +29,10 @@ space() { key "key code $1 using control down"; sleep 4; }
 check() { n=$1; space 18; shows "$n Home"; shot "$n-home"
   click "Page a3"; sleep 4; shows "$n a, expect a3"; back; shows "$n a back, expect a2"; back; shows "$n a back, expect a1"; forward; forward; shows "$n a forward, expect a3"
   key 'keystroke "y" using {command down, option down}'; sleep 3; shows "$n own shortcut, expect asked a3"
-  click "Ad test"; sleep 9; shows "$n ads"; shot "$n-ads"
-  space 19; shows "$n Work"; shot "$n-work"; space 18
-  key 'keystroke "," using command down'; sleep 4; shot "$n-settings"; click "Shortcuts"; sleep 3; shot "$n-shortcuts"; ./ax "$pid" state | grep -iE "window|general|origin" | head -12; key 'keystroke "w" using command down'; sleep 2; }
-for u in https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js "https://www.googletagmanager.com/gtag/js?id=G-TEST000000"; do echo "REACHABLE $(curl -s -o /dev/null -w '%{http_code}' "$u") $u"; done
+  click "Ad test"; sleep 9; echo "ADS $n: $(./ax "$pid" state | grep -oE "(Control|Ad|Tracker|Banner) (loaded|blocked|hidden|shown|waits)" | sort -u | tr '\n' ';')"; shot "$n-ads"
+  space 19; shows "$n Work"; shot "$n-work"; space 18; case $n in updated) click "Pin home"; sleep 2; click "Saved one"; sleep 3;; forced) click "Saved two"; sleep 3;; esac; echo "  saved tab and pin asked $(tr '\n' ' ' < web.log)"; : > web.log
+  key 'keystroke "," using command down'; sleep 4; shot "$n-settings"; click "Shortcuts"; sleep 3; shot "$n-shortcuts"; ./ax "$pid" state | grep -E "Reload from Origin|Stop Loading" | head -8; key 'keystroke "w" using command down'; sleep 2; }
+for u in https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js https://acdn.adnxs.com/ast/ast.js "https://bat.bing.com/bat.js"; do echo "REACHABLE $(curl -s -o /dev/null -w '%{http_code}' "$u") $u"; done
 use before; launch first; quit; dir=$(lib); echo "library ${dir/$HOME/~}"; python3 "$here/library.py" make "$dir" || exit 1
 launch before; open_tab a; next; next; open_tab b; key 'keystroke "t" using command down'; sleep 2; key 'keystroke "127.0.0.1:8123/ads"'; key 'key code 36'; sleep 20; key 'keystroke "r" using command down'; sleep 8; check before; quit; keep before
 use after; launch updated; reopen; check updated; quit; keep updated
