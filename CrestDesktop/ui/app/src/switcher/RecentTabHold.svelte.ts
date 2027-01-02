@@ -145,6 +145,14 @@ export class RecentTabHold extends ChangeResponder<void, void> {
         if (this.isKept) this.modifiersChanged(event);
     }
 
+    /**
+     * The keyboard came to where the held keys go. The question of a page asked
+     * to close gives it back there, and once the hold is over it is the page's.
+     */
+    public gotKeys(): void {
+        if (!this.isKept) ShownPage.focus();
+    }
+
     /** The keyboard went elsewhere: a click away, or the window going to the background. */
     public lostKeys(): void {
         if (this.isKept) this.send(ReleaseHeldRecentTabs({ windowId: this.session.windowId }));

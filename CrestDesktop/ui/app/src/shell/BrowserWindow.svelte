@@ -304,6 +304,7 @@
             tabindex="-1"
             aria-hidden="true"
             onkeydown={(event) => recentTabs.keyDown(event)}
+            onfocusin={() => recentTabs.gotKeys()}
             onfocusout={() => recentTabs.lostKeys()}
         ></div>
         {#if palette.model && !model.layoutEditor.isPresented && !model.spaceBoard.isPresented}
