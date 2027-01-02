@@ -16,6 +16,7 @@ internal sealed class NumberRowDescription : SettingsRowDescription {
     private readonly double maximum;
     private readonly double? step;
     private readonly SettingsReadout readout;
+    private readonly Lazy<IReadOnlyList<SettingsText>> labels;
     private readonly SettingsNumberTarget target;
 
     #endregion
@@ -31,6 +32,7 @@ internal sealed class NumberRowDescription : SettingsRowDescription {
         this.maximum = maximum;
         this.step = step;
         this.readout = readout;
+        labels = new(() => readout.Along(minimum, maximum));
         this.target = target;
         Reset = new SettingsRowReset(isDefault: context => value(context) == standard, restoring: _ => target.Setting(standard));
     }
@@ -48,9 +50,13 @@ internal sealed class NumberRowDescription : SettingsRowDescription {
 
     protected override SettingsControl Control(SettingsPageContext context) {
         double now = value(context);
-        return new SettingsNumberControl(now, minimum, maximum, step, readout.Of(now, minimum, maximum), readout.Interval,
-            readout.Along(minimum, maximum), target);
+        var readouts = labels.Value;
+        return new SettingsNumberControl(now, minimum, maximum, step, readouts[readout.IndexOf(now, minimum, maximum)],
+            readout.Interval, readouts, target);
     }
+
+    protected override SettingsCommit? Sliding(SetSettingsNumber edit) =>
+        edit.Target == target && double.IsFinite(edit.Value) ? new SettingsImmediateCommit(edit) : null;
 
     #endregion
 }

@@ -10,6 +10,7 @@ namespace CrestCore.Contracts;
 /// `Step`, the step Crest Studio shows, come with every tile painted, so a page
 /// that shows none leaves it null. It reads no state, so a host may ask it
 /// without an app.
+[LookEditorQuery]
 public sealed record LookChoices(SpaceBranding Look, CrestStudioStep? Step = null) : StandaloneQuery<LookChoicesAnswer> {
     #region Actions - Answering
 

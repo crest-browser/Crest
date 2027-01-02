@@ -21,6 +21,9 @@ public sealed class AdjacentDirection {
     /// How far one step moves along the list: back one, or on one.
     public int Step { get; }
 
+    /// The other way along the list, which Shift turns a step into.
+    internal AdjacentDirection Reversed => Step > 0 ? Previous : Next;
+
     #endregion
 
     #region Constructors

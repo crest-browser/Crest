@@ -110,11 +110,11 @@ public sealed class SplitGroupMenuAction {
 
     #region Actions - Catalog
 
-    /// A row that asks the platform for the action `action` makes, in every
+    /// A row that delivers what `action` makes, in every
     /// split's menu unless `offers` says which.
     private static SplitGroupMenuAction Requesting(string name, MenuLabel label, string symbol,
-        Func<SplitGroupMenuSubject, PlatformAction> action, Func<SplitGroupMenuSubject, bool>? offers = null) =>
-        new(name, label, symbol, offers ?? (_ => true), _ => true, (subject, turn) => turn.Request(action(subject)),
+        Func<SplitGroupMenuSubject, IMenuRequest> action, Func<SplitGroupMenuSubject, bool>? offers = null) =>
+        new(name, label, symbol, offers ?? (_ => true), _ => true, (subject, turn) => action(subject).Deliver(turn),
             isDestructive: false);
 
     /// A row that commits the intent `intent` makes, enabled while the

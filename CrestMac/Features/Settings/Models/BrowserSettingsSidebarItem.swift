@@ -9,19 +9,6 @@ enum BrowserSettingsSidebarItem: Hashable {
     case destination(BrowserSettingsDestination)
     case space(UUID)
 
-    // MARK: - Variables
-
-    /// The row that shows the item. A page without a row selects the row it
-    /// lives under.
-    var row: BrowserSettingsSidebarItem {
-        switch self {
-        case .destination(let destination):
-            .destination(destination.parent ?? destination)
-        case .space:
-            self
-        }
-    }
-
     // MARK: - Actions - Selection
 
     /// Chooses the item from the sidebar: a page shows in `tabState`; a Space

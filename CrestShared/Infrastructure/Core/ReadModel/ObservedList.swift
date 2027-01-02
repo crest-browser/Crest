@@ -28,6 +28,13 @@ where Model.ID == UUID, Model.Value: Identifiable, Model.Value.ID == UUID {
     /// Which records the list holds, each observed on its own.
     private let membership = ObservedSet<UUID>()
 
+    /// All record identities. Share the membership snapshot with readers
+    /// that follow the list as a whole.
+    var ids: Set<UUID> {
+        access(keyPath: \.models)
+        return membership.members
+    }
+
     /// The records, in order. Reading them observes every field of every object.
     var values: [Model.Value] { models.map(\.value) }
 

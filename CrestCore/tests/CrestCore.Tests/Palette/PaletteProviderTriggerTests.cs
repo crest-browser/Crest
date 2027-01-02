@@ -22,7 +22,7 @@ public sealed class PaletteProviderTriggerTests {
         };
         using var device = new TestDevice(session);
         var answer = device.Query(Asking(device, device.Open(space), "$yt cats"));
-        Assert.Equal(tabEnabled, answer.Entry is PaletteProviderMove { Provider.BuiltIn: var provider } && provider == BuiltInSearchProvider.YouTube);
+        Assert.Equal(tabEnabled, answer.Search?.Provider?.BuiltIn == BuiltInSearchProvider.YouTube);
     }
 
     [Fact]
@@ -44,8 +44,9 @@ public sealed class PaletteProviderTriggerTests {
         Assert.True(restored.SearchesSitesWithTab);
         Assert.Equal(SearchProviderSpaceTrigger.Off, restored.ProviderSpaceTrigger);
         var window = relaunched.Open(space);
-        Assert.Null(relaunched.Query(Asking(relaunched, window, "$yt cats")).Entry);
-        Assert.IsType<PaletteProviderMove>(relaunched.Query(Asking(relaunched, window, "yt")).Tab.WithoutCompletion);
+        Assert.Null(relaunched.Query(Asking(relaunched, window, "$yt cats")).Search);
+        var tab = relaunched.Query(Asking(relaunched, window, "yt")).Tab.WithoutCompletion;
+        Assert.NotNull(Assert.IsType<PaletteNarrowMove>(tab).Provider);
     }
 
     /// A reply belongs to the current request and cannot supply suggestions when the palette cannot ask.

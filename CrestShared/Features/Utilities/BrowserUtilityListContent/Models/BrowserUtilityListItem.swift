@@ -1,17 +1,17 @@
 import SwiftUI
 
 enum BrowserUtilityListItem: Identifiable, Equatable, Sendable {
-    /// An archived tab, and the latest visit to its page with the records of
-    /// every visit that joined it in All.
-    case archive(ArchivedTabState, SyncedTabRestore?, HistoryEntryState? = nil, [LibraryRecord] = [])
-    case history(HistoryEntryState)
-    case download(DownloadRowPresentation)
+    /// History makes up the long lists. Keep its rows inline without
+    /// reserving the size of a tab for every visit.
+    indirect case archive(ArchiveUtilityRow)
+    case history(HistoryUtilityRow)
+    case download(DownloadUtilityRow)
 
     var id: BrowserUtilityListItemID {
         switch self {
-        case .archive(let item, _, _, _): .archive(item.tab.id)
+        case .archive(let item): .archive(item.id)
         case .history(let item): .history(item.id)
-        case .download(let row): .download(row.download.id)
+        case .download(let row): .download(row.id)
         }
     }
 
@@ -21,7 +21,7 @@ enum BrowserUtilityListItem: Identifiable, Equatable, Sendable {
 
     var isActivelyDownloading: Bool {
         if case .download(let row) = self {
-            row.download.phase == .downloading
+            row.isActivelyDownloading
         } else {
             false
         }
@@ -32,9 +32,9 @@ enum BrowserUtilityListItem: Identifiable, Equatable, Sendable {
     /// The item a row of the core's answer lists.
     init(_ row: UtilityListRow) {
         switch row {
-        case .archiveUtilityRow(let row): self = .archive(row.archivedTab, row.restoreGroup, row.history, row.visits)
-        case .historyUtilityRow(let row): self = .history(row.historyEntry)
-        case .downloadUtilityRow(let row): self = .download(row.presentation)
+        case .archiveUtilityRow(let row): self = .archive(row)
+        case .historyUtilityRow(let row): self = .history(row)
+        case .downloadUtilityRow(let row): self = .download(row)
         }
     }
 }
@@ -51,71 +51,41 @@ struct BrowserUtilityListSection: Identifiable, Sendable {
     let id: String
     let title: String
     let caption: String
-    let items: [BrowserUtilityListItem]
-    /// Precomputed flag so download reconciliation skips pure-history sections
-    /// in O(1) without scanning or copying thousands of history items.
-    let hasDownloads: Bool
+    private(set) var items: [BrowserUtilityListItem]
+    /// Only these items can change between answers. A progress update
+    /// need not scan the History rows sharing a day with a download.
+    private(set) var downloadIndices: [Int]
 
-    init(id: String, title: String, caption: String, items: [BrowserUtilityListItem], hasDownloads: Bool? = nil) {
+    var isActivelyDownloading: Bool {
+        downloadIndices.contains { items[$0].isActivelyDownloading }
+    }
+
+    init(id: String, title: String, caption: String, items: [BrowserUtilityListItem], downloadIndices: [Int]? = nil) {
         self.id = id
         self.title = title
         self.caption = caption
         self.items = items
-        self.hasDownloads = hasDownloads ?? items.contains(where: \.isDownload)
+        self.downloadIndices = downloadIndices ?? items.indices.filter { items[$0].isDownload }
+    }
+
+    mutating func append(_ continuation: Self) {
+        let offset = items.count
+        downloadIndices.append(contentsOf: continuation.downloadIndices.map { offset + $0 })
+        items.append(contentsOf: continuation.items)
     }
 
     /// The section the core's answer gives.
     init(_ section: UtilityListSection) {
-        var hasDownloads = false
-        let items: [BrowserUtilityListItem] = section.rows.map { row in
+        var downloads: [Int] = []
+        let items = section.rows.enumerated().map { index, row in
             let item = BrowserUtilityListItem(row)
-            if item.isDownload { hasDownloads = true }
+            if item.isDownload { downloads.append(index) }
             return item
         }
         self.init(
             id: section.id, title: section.title, caption: section.caption,
-            items: items, hasDownloads: hasDownloads
+            items: items, downloadIndices: downloads
         )
-    }
-}
-
-/// Slices a multi-section utility list to at most `limit` items so switching
-/// between long histories builds only the initial visible window on the first
-/// frame and expands seamlessly as the user scrolls deeper.
-enum BrowserUtilityListWindow {
-    static let initialLimit = 200
-    static let pageSize = 300
-
-    static func slice(
-        _ sections: [BrowserUtilityListSection],
-        limit: Int
-    ) -> (sections: [BrowserUtilityListSection], hasMore: Bool) {
-        guard limit != Int.max else { return (sections, false) }
-        var remaining = max(0, limit)
-        var sliced: [BrowserUtilityListSection] = []
-        sliced.reserveCapacity(min(sections.count, 16))
-        for (index, section) in sections.enumerated() {
-            guard remaining > 0 else {
-                let hasRemainingItems = sections[index...].contains { !$0.items.isEmpty }
-                return (sliced, hasRemainingItems)
-            }
-            if section.items.count <= remaining {
-                sliced.append(section)
-                remaining -= section.items.count
-            } else {
-                sliced.append(
-                    BrowserUtilityListSection(
-                        id: section.id,
-                        title: section.title,
-                        caption: section.caption,
-                        items: Array(section.items.prefix(remaining)),
-                        hasDownloads: section.hasDownloads
-                    )
-                )
-                return (sliced, true)
-            }
-        }
-        return (sliced, false)
     }
 }
 
@@ -181,6 +151,15 @@ struct BrowserUtilityListTimeline {
         self.totalHeight = y
     }
 
+    func top(of id: BrowserUtilityListItemID) -> CGFloat? {
+        for span in spans {
+            if let index = sections[span.sectionIndex].items.firstIndex(where: { $0.id == id }) {
+                return span.itemsStartY + CGFloat(index) * rowHeight
+            }
+        }
+        return nil
+    }
+
     /// The first flat index intersecting `y`, found in O(log sections).
     func firstIndex(at y: CGFloat) -> Int {
         guard !spans.isEmpty, y > 0 else { return 0 }
@@ -238,4 +217,7 @@ extension EnvironmentValues {
     /// The images the tabs a utility list shows wear, which the list's host
     /// reads from the core's read model.
     @Entry var browserFavicons: FaviconAssets? = nil
+    /// Only visible download rows follow progress. All other rows keep
+    /// the values read from the original Library answer.
+    @Entry var libraryDownloadSource: CoreState? = nil
 }

@@ -20,9 +20,6 @@ internal sealed class SiteZoomLedger {
     /// The most hosts a ledger keeps a zoom for, across its profiles.
     public const int Maximum = 1_024;
 
-    /// How far apart two zooms may be and still be the same level.
-    private const double Tolerance = 0.001;
-
     #endregion
 
     #region Variables
@@ -49,11 +46,12 @@ internal sealed class SiteZoomLedger {
     /// Keeps `factor` as `host`'s zoom in `profileId`, as its most recent
     /// choice; null, or a zoom at `defaultZoom`, keeps none. Says whether the
     /// zoom the host follows changed.
-    public bool Keep(Guid profileId, string host, double? factor, double defaultZoom) {
-        if (factor is not { } zoom || Math.Abs(zoom - defaultZoom) <= Tolerance)
+    public bool Keep(Guid profileId, string host, double? factor, double defaultZoom, out SiteZoomChoice? evicted) {
+        evicted = null;
+        if (factor is not { } zoom || PagePreferences.SameZoom(zoom, defaultZoom))
             return choices.RemoveAll(choice => choice.ProfileId == profileId && choice.Host == host) > 0;
         var previous = Factor(profileId, host);
-        Remember(new(profileId, host, zoom));
+        evicted = Remember(new(profileId, host, zoom));
         return previous != zoom;
     }
 
@@ -62,10 +60,13 @@ internal sealed class SiteZoomLedger {
     public bool Forget(Func<Guid, bool> forgets) => choices.RemoveAll(choice => forgets(choice.ProfileId)) > 0;
 
     /// Holds `choice` as the most recent for its profile and host.
-    private void Remember(SiteZoomChoice choice) {
+    private SiteZoomChoice? Remember(SiteZoomChoice choice) {
         choices.RemoveAll(held => held.ProfileId == choice.ProfileId && held.Host == choice.Host);
         choices.Add(choice);
-        if (choices.Count > Maximum) choices.RemoveRange(0, choices.Count - Maximum);
+        if (choices.Count <= Maximum) return null;
+        var evicted = choices[0];
+        choices.RemoveAt(0);
+        return evicted;
     }
 
     #endregion

@@ -9,8 +9,7 @@ public sealed record FolderToSpaceChoice(Guid WorkspaceId, Guid SpaceId, Guid Fo
 
     /// The row that moves `subject`'s folder to `destination`, named and
     /// drawn as the Space, dimmed while the session would refuse it.
-    internal static MenuRow Row(FolderMenuSubject subject, SpaceState destination) => new MenuActionRow(
-        new MenuLiteralTitle(destination.Settings.Name), destination.MenuIcon,
+    internal static MenuRow Row(FolderMenuSubject subject, SpaceState destination) => destination.MenuRow(
         new FolderToSpaceChoice(subject.WorkspaceId, subject.SpaceId, subject.Folder.Id, destination.Id),
         subject.Scope.Allows(Moving(subject, destination.Id)));
 

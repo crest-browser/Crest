@@ -14,6 +14,7 @@ import { InterfaceShortcut } from "./InterfaceShortcut";
 import type { LayoutEditorState } from "./Layout/Editor/LayoutEditorState.svelte";
 import type { WindowQuestions } from "./questions/WindowQuestions.svelte";
 import type { WindowShareSources } from "./ScreenSharing/WindowShareSources.svelte";
+import { SurfaceFocus } from "./SurfaceFocus";
 import type { WindowCommands } from "./WindowCommands";
 import type { WindowPeek } from "./WindowPeek.svelte";
 
@@ -32,19 +33,6 @@ export class WindowShortcuts {
 
     /** The notice that says how to run a command whose keys a page kept. */
     private static readonly pressAgainKey = "press-again";
-
-    /** The input types that take no typing. */
-    private static readonly untypedInputs: ReadonlySet<string> = new Set([
-        "button",
-        "checkbox",
-        "color",
-        "file",
-        "image",
-        "radio",
-        "range",
-        "reset",
-        "submit",
-    ]);
 
     // #endregion
 
@@ -107,7 +95,7 @@ export class WindowShortcuts {
         this.palette = palette;
         this.peek = peek;
         this.recentTabs = recentTabs;
-        this.bindings = $derived(this.session.state.shortcuts?.bindings ?? []);
+        this.bindings = $derived(this.session.shortcuts()?.bindings ?? []);
         this.unavailable = $derived(this.session.state.windows.get(this.session.windowId)?.unavailableCommands);
         $effect(() => untrack(() => this.install()));
         $effect(() => untrack(() => this.listenForRecentTabs()));
@@ -122,7 +110,7 @@ export class WindowShortcuts {
     private bind(): void {
         const bindings = this.bindings;
         const unavailable = this.unavailable;
-        const holdsKeys = this.recentTabs.held !== null || KeyCapture.shared.isActive;
+        const holdsKeys = this.recentTabs.isHolding || KeyCapture.shared.isActive;
         const holdsEscape = this.peekHasEscape;
         const revealsTopEdge = Boolean(this.commands.topEdge?.hides) && !this.isCovered;
         untrack(() => {
@@ -253,7 +241,7 @@ export class WindowShortcuts {
                 shortcut.alt === event.altKey &&
                 !event.metaKey,
         );
-        if (!bound || (bound.yieldsToText && WindowShortcuts.editsText(document.activeElement))) return;
+        if (!bound || (bound.yieldsToText && SurfaceFocus.editsText(document.activeElement))) return;
         event.preventDefault();
         this.ran(bound.command);
     }
@@ -277,12 +265,6 @@ export class WindowShortcuts {
         return keys ? new ShortcutKeys(keys) : null;
     }
 
-    /** Whether `element` takes typing: a text field, a text area or editable content. */
-    public static editsText(element: Element | null): boolean {
-        if (element instanceof HTMLInputElement) return !WindowShortcuts.untypedInputs.has(element.type);
-        return element instanceof HTMLTextAreaElement || (element instanceof HTMLElement && element.isContentEditable);
-    }
-
     // #endregion
 
     // #region Actions - Recent Tabs
@@ -293,11 +275,10 @@ export class WindowShortcuts {
      * switcher's release needs. A field recording keys and an open menu hear
      * every key themselves.
      */
-    private listenForRecentTabs(): (() => void) | undefined {
-        if (!this.session.shell) return undefined;
+    private listenForRecentTabs(): () => void {
         const onKeyDown = (event: KeyboardEvent): void => this.recentTabKey(event);
         const onKeyUp = (event: KeyboardEvent): void => this.recentTabs.keyUp(event);
-        globalThis.addEventListener("keydown", onKeyDown, true);
+        if (this.session.shell) globalThis.addEventListener("keydown", onKeyDown, true);
         globalThis.addEventListener("keyup", onKeyUp, true);
         return (): void => {
             globalThis.removeEventListener("keydown", onKeyDown, true);

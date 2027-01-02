@@ -5,6 +5,7 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
 using static CrestCore.Tests.PageFixtures;
 using static CrestCore.Tests.SessionFixtures;
 
@@ -92,8 +93,9 @@ public sealed class SavedTabReturnTests {
 
     [Fact]
     public void ASavedTabNamesThePageItStaysOnInsteadOfReturning() {
-        var (app, engine, page, workspace, _, space, tab) = SavedTabClosing("returnToSavedURL");
+        var (app, engine, page, workspace, window, space, tab) = SavedTabClosing("returnToSavedURL");
         using var disposal = app;
+        app.Send(new ShowTab(window, space, tab));
         const string home = "https://example.com/", away = "https://example.com/away";
         TabState Shown() => app.Workspace(workspace).Current.Spaces[0].Tabs.Single(candidate => candidate.Id == tab);
         ShowDocument(app, engine, page, home, "Home");
@@ -102,8 +104,7 @@ public sealed class SavedTabReturnTests {
 
         // The load ends before it began, and later the person stays.
         foreach (var asks in (bool[])[false, true]) {
-            app.Send(new ReturnToSavedAddress(workspace, space, tab));
-            app.Send(new LoadAddress(page, home));
+            app.Send(new PerformCommand(BrowserCommand.ReturnToSavedAddress, ContextFor(window, page)));
             Assert.Equal((home, "Home"), (Shown().Url, Shown().Title));
             var heading = Showing(away, isLoading: true) with { PendingUrl = home };
             app.Report(engine, new PageStateChanged(page, heading));
@@ -119,9 +120,133 @@ public sealed class SavedTabReturnTests {
     }
 
     [Fact]
+    public void ReturningASavedTabRespectsTheWindowsTargetAndLoadsItsPageOnce() {
+        const string home = "https://example.com/", away = "https://example.com/away";
+        foreach (var platform in new[] { DevicePlatform.Desktop, DevicePlatform.Windows }) {
+            var (document, space, tab) = SavedSession();
+            var (app, engine, binding, workspace, window) = PageHost(document["session"]!, platform: platform);
+            using var disposal = app;
+            var profile = app.Workspace(workspace).Current.Spaces[0].ProfileId;
+            var page = HostedPage(app, workspace, space, tab, window);
+            app.Report(engine, new PageCreated(page));
+            Browse(app, engine, page, away, "Away");
+            var (other, _) = LiveTab(app, engine, workspace, window, space);
+            var context = ContextFor(window);
+            var row = new TabMenuChoice(workspace, space, tab, TabMenuAction.ReturnToSavedUrl, ProfileId: profile);
+            var gesture = new SavedAddressChoice(workspace, space, profile, tab);
+            var command = new PerformCommand(BrowserCommand.ReturnToSavedAddress, context);
+            Guid? Shown() => app.Device.Snapshot(workspace, window)?.Tab(space);
+            string? Address() => app.Workspace(workspace).Current.Spaces[0].Tabs.Single(item => item.Id == tab).Url;
+            binding.Commands.Clear();
+
+            // A stale row cannot select, edit or navigate a replacement profile.
+            app.Send(new ChooseMenuEntry(row with { ProfileId = Guid.NewGuid() }, context));
+            app.Send(new ChooseMenuEntry(gesture with { ProfileId = Guid.NewGuid() }, context));
+            Assert.Equal((other, away), (Shown(), Address()));
+            Assert.Empty(binding.Commands.OfType<LoadPage>());
+
+            // A context menu keeps the foreground tab on Windows. The gesture shows its own tab everywhere.
+            var returned = app.Send(new ChooseMenuEntry(row, context));
+            Assert.Equal(platform == DevicePlatform.Windows ? other : tab, Shown());
+            Assert.Equal(home, Address());
+            Assert.Equal(new LoadPage(page, home), Assert.Single(binding.Commands.OfType<LoadPage>()));
+            Assert.Equal(platform == DevicePlatform.Windows ? [] : new[] { new ReturnHostTabToSavedAddress(space, profile, tab) },
+                PlatformActionsIn(returned).OfType<ReturnHostTabToSavedAddress>());
+
+            // The live page has already started going back. The gesture updates the tab without issuing a second load.
+            Browse(app, engine, page, away, "Away");
+            app.Send(new LoadAddress(page, home));
+            binding.Commands.Clear();
+            app.Send(new ChooseMenuEntry(gesture, context));
+            Assert.Equal((tab, home), (Shown(), Address()));
+            app.Send(command);
+            Assert.Empty(binding.Commands.OfType<LoadPage>());
+
+            // The same document at another fragment is not the requested destination.
+            Browse(app, engine, page, away, "Away");
+            app.Send(new LoadAddress(page, home + "#another"));
+            binding.Commands.Clear();
+            app.Send(command);
+            Assert.Equal(new LoadPage(page, home), Assert.Single(binding.Commands.OfType<LoadPage>()));
+
+            // Leaving home is enough for the command, even before the tab has changed.
+            Browse(app, engine, page, home, "Home");
+            app.Send(new LoadAddress(page, away));
+            binding.Commands.Clear();
+            app.Send(command);
+            app.Send(command);
+            Assert.Equal(new LoadPage(page, home), Assert.Single(binding.Commands.OfType<LoadPage>()));
+        }
+    }
+
+    [Fact]
+    public void ReturningASharedPinUsesItsOwnersPageOnlyWhileBothSpacesHaveAccess() {
+        const string home = "https://shared.example/", away = "https://shared.example/away";
+        var (primary, subSpace, profile, pin) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var shared = TabOf(pin, url: home, placement: "pinned");
+        shared["savedURL"] = home;
+        var session = SessionOf(SpaceOf(primary, profile, tabs: [shared]),
+            Joined(SpaceOf(subSpace, Guid.NewGuid(), "Client"), primary, profile, at: 100));
+        var (app, engine, binding, workspace, window) = PageHost(session);
+        using var disposal = app;
+        var page = HostedPage(app, workspace, primary, pin, window);
+        app.Report(engine, new PageCreated(page));
+        Browse(app, engine, page, away, "Away");
+        app.Send(new ShowSpace(window, subSpace));
+        app.Send(new ShowTab(window, subSpace, pin));
+        var choice = new ChooseMenuEntry(new SavedAddressChoice(workspace, subSpace, profile, pin), ContextFor(window));
+        string? Address() => app.Workspace(workspace).Current.ViewedSpace(subSpace)!.Tabs.Single(tab => tab.Id == pin).Url;
+        binding.Commands.Clear();
+
+        app.Send(choice);
+        Assert.Equal(home, Address());
+        Assert.Equal(new LoadPage(page, home), Assert.Single(binding.Commands.OfType<LoadPage>()));
+
+        Browse(app, engine, page, away, "Away");
+        app.Send(new SetSpaceAccess(workspace, primary, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        binding.Commands.Clear();
+        app.Send(choice);
+        Assert.Equal(away, Address());
+        Assert.Empty(binding.Commands.OfType<LoadPage>());
+
+        Unlock(app.Send, workspace, primary);
+        app.Send(new BeginDeletingSpace(workspace, window, primary, Guid.NewGuid(), subSpace));
+        app.Send(choice);
+        Assert.Equal(away, Address());
+        Assert.Empty(binding.Commands.OfType<LoadPage>());
+    }
+
+    [Fact]
+    public void ReturningAnUnloadedTabProtectsAnotherSceneAndIgnoresTheOldPagesLateState() {
+        var (document, space, tab) = SavedSession();
+        var (app, engine, binding, workspace, window) = PageHost(document["session"]!, platform: DevicePlatform.Mobile);
+        using var disposal = app;
+        var other = Guid.NewGuid();
+        app.Send(new OpenWindow(other, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        var profile = app.Workspace(workspace).Current.Spaces[0].ProfileId;
+        var choice = new ChooseMenuEntry(new SavedAddressChoice(workspace, space, profile, tab), ContextFor(window));
+        var remote = HostedPage(app, workspace, space, tab, other);
+        app.Report(engine, new PageCreated(remote));
+        var page = HostedPage(app, workspace, space, tab, window);
+        app.Report(engine, new PageCreated(page));
+        Browse(app, engine, page, "https://example.com/away", "Away");
+        app.Send(new ReleasePage(page, KeepsState: true));
+        binding.Commands.Clear();
+
+        Assert.Contains(new ReturnHostTabToSavedAddress(space, profile, tab), PlatformActionsIn(app.Send(choice)));
+        Assert.Empty(binding.Commands.OfType<LoadPage>());
+        const string home = "https://example.com/";
+        app.Report(engine, new PageClosed(page, new PageRestoreState(home, [1])));
+        var fresh = Guid.NewGuid();
+        app.Send(new RestoreTabPage(fresh, workspace, space, tab, window));
+        Assert.Null(Assert.Single(binding.Commands.OfType<CreatePage>()).RestoreState);
+        Assert.Equal(new LoadPage(fresh, home), Assert.Single(binding.Commands.OfType<LoadPage>()));
+    }
+
+    [Fact]
     public void ATypedAddressBecomesASavedTabsOwnAndOnlyATabWithNoPageGoesWithIt() {
         // A loaded page stays, away from the address typed without its scheme.
-        var (app, _, _, workspace, _, space, tab) = SavedTabClosing("returnToSavedURL");
+        var (app, _, _, workspace, window, space, tab) = SavedTabClosing("returnToSavedURL");
         using (app) {
             var authority = app.Workspace(workspace);
             TabState Edited() => authority.Current.Spaces[0].Tabs.Single(candidate => candidate.Id == tab);
@@ -129,7 +254,7 @@ public sealed class SavedTabReturnTests {
             app.Send(new EditSavedAddress(workspace, space, tab, "meet.google.com/new"));
             Assert.Equal(("https://example.com/", "https://meet.google.com/new", true),
                 (Edited().Url, Edited().SavedAddress, Edited().IsAwayFromSavedAddress));
-            app.Send(new ReturnToSavedAddress(workspace, space, tab));
+            app.Send(new ChooseMenuEntry(new TabMenuChoice(workspace, space, tab, TabMenuAction.ReturnToSavedUrl), ContextFor(window)));
             Assert.Equal("https://meet.google.com/new", Edited().Url);
 
             // A host alone is kept as an engine reports its page, so arriving there is not being away.

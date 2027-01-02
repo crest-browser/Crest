@@ -9,7 +9,7 @@ namespace CrestCore.Domain;
 internal sealed class SavedTabFinder : PaletteFinder {
     #region Variables
 
-    protected override IReadOnlyList<PaletteSignal> Signals =>
+    protected override IReadOnlyList<PaletteSignal> Signals { get; } =
         [PaletteSignal.Learned, PaletteSignal.Recency, PaletteSignal.Usage, PaletteSignal.Kept, PaletteSignal.Match];
 
     protected override bool MayLead => true;

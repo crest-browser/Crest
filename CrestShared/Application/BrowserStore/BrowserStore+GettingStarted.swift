@@ -40,10 +40,8 @@ extension BrowserStore {
     @discardableResult
     func openNativeTab(_ view: NativeView) -> UUID? {
         guard let space = shownSpace else { return nil }
-        if view.opensOnce, let existing = space.tabs.models.first(where: { $0.nativeView == view }) {
-            selectTab(existing.id)
-            return existing.id
-        }
-        return openSessionTab(.view(view), in: space.id, placement: view.placement)
+        let show = ShowNativeTab(
+            windowID: windowID, spaceID: space.id, profileID: space.profileID, view: view, afterTabID: nil)
+        return family.perform(show, from: self)?.changes.lazy.compactMap(\.nativeTabShown).first?.tabID
     }
 }

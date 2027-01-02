@@ -18,9 +18,10 @@ struct BrowserPinnedTabReorderLayout: Equatable {
     // MARK: - Variables
 
     let ids: [BrowserSidebarReorderItemID]
-    var liftedID: BrowserSidebarReorderItemID?
-    var liftedIDs: Set<BrowserSidebarReorderItemID> = []
-    var insertionIndex: Int?
+    /// The tile order the core's lift leaves. It stays the same across
+    /// every measurement and placement, whatever width the grid gets.
+    private(set) var slots: [Slot]
+    var hasGap: Bool { slots.contains(.gap) }
     var availableWidth: CGFloat = BrowserChromeLayout.sidebarIdealWidth
     var preferredColumns = 0
     var fillsLastRow = false
@@ -39,14 +40,6 @@ struct BrowserPinnedTabReorderLayout: Equatable {
     /// Whether a place stands after the tiles for a tab carried from
     /// elsewhere, which a gap for it takes.
     var opensPlace = false
-
-    var slots: [Slot] {
-        var result = ids.filter { $0 != liftedID && !liftedIDs.contains($0) }.map(Slot.tab)
-        if let insertionIndex {
-            result.insert(.gap, at: min(max(0, insertionIndex), result.count))
-        }
-        return result
-    }
 
     /// The most tiles a row of the grid holds: as many as the person
     /// chose, or as the automatic layout allows, as far as they fit.
@@ -113,11 +106,34 @@ struct BrowserPinnedTabReorderLayout: Equatable {
         run.map { $0.lines > 1 ? $0.lineSpacing : tileSpacing } ?? tileSpacing
     }
 
+    // MARK: - Initializers
+
+    init(
+        ids: [BrowserSidebarReorderItemID], liftedIDs: Set<BrowserSidebarReorderItemID> = [],
+        insertionIndex: Int? = nil
+    ) {
+        self.ids = ids
+        slots = ids.compactMap { liftedIDs.contains($0) ? nil : .tab($0) }
+        if let insertionIndex {
+            slots.insert(.gap, at: min(max(0, insertionIndex), slots.count))
+        }
+    }
+
     // MARK: - Actions - Layout
 
+    /// The floating tile needs a size before the lift aims at a place.
+    mutating func openPreviewGap() {
+        if !hasGap { slots.insert(.gap, at: 0) }
+    }
+
     func frame(for slot: Slot, in bounds: CGRect) -> CGRect? {
-        guard let index = slots.firstIndex(of: slot) else { return nil }
-        return frame(at: index, in: bounds)
+        if let index = slots.firstIndex(of: slot) { return frame(at: index, in: bounds) }
+        // An invisible source keeps its resting frame and recognizer while
+        // its tile occupies no place in the grid.
+        guard case .tab(let id) = slot, let index = ids.firstIndex(of: id) else { return nil }
+        var resting = self
+        resting.slots = ids.map(Slot.tab)
+        return resting.frame(at: index, in: bounds)
     }
 
     /// Where the places stand that no tile fills, in order.

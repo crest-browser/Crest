@@ -13,6 +13,12 @@ final class BrowserMacQuickWindowActionPerformer: BrowserMacActionPerformer {
     override var nativeWindow: NSWindow? { windows?.quickWindow(id) }
     /// A new window is no copy of the one the page goes back to.
     override var sourceWindowID: UUID? { nil }
+    /// A neighbouring Quick Window uses this one's Space and hands its page back to the same window.
+    override var quickWindowSource: BrowserQuickWindowRequest? {
+        .empty(spaceAssignment: model.assignment, targetWindowID: model.request.targetWindowID)
+    }
+
+    override func windowForTab() -> BrowserMacActionPerformer? { windows?.performerBringingBrowserWindowForward() }
 
     // MARK: - Initializers
 
@@ -32,30 +38,12 @@ final class BrowserMacQuickWindowActionPerformer: BrowserMacActionPerformer {
         model.page.flatMap { $0.corePage.id == id ? $0 : nil }
     }
 
-    // MARK: - Actions - Windows
-
-    /// Another Quick Window opens in this one's Space and hands its page to
-    /// the same browser window, with a page here or without.
-    override func openQuickWindow(_ value: OpenQuickWindow) {
-        openQuickWindow(value, in: model.assignment, handingBackTo: model.request.targetWindowID)
-    }
+    // MARK: - Actions - Palette
 
     /// Opens the palette from the window's address field, which has an address
     /// even before its page loads.
     override func openLocationPalette(_ value: OpenLocationPalette) {
         chrome.editLocation(model.address)
-    }
-
-    // MARK: - Actions - Tabs of Crest's own
-
-    /// Settings and Getting Started are tabs, which open in the browser window
-    /// the person used, brought forward, or else in a new one.
-    override func openSettings(_ value: OpenSettings) {
-        windows?.performerBringingBrowserWindowForward()?.openSettings(value)
-    }
-
-    override func openGettingStarted(_ value: OpenGettingStarted) {
-        windows?.performerBringingBrowserWindowForward()?.openGettingStarted(value)
     }
 
     // MARK: - Actions - Site Controls

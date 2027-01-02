@@ -270,7 +270,10 @@ extension BrowserRootModel {
     }
 
     func openNewTab() {
-        chrome.openNewTab(isStartPageSelected: browser.shownTab?.surface == .startPage)
+        BrowserCommandActions(
+            browser: browser, pages: pages, chrome: chrome, windows: nil, spaceAccess: spaceAccess,
+            targetWindowID: windowID
+        ).perform(.newTab)
     }
 
     /// Loads what the person typed, which the core resolves by the Space's

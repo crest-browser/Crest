@@ -1,39 +1,15 @@
-import Foundation
-
-/// One row the palette shows, at its place in keyboard order.
-struct BrowserCommandPaletteItem: Identifiable, Equatable, Sendable {
+/// A section keeps its identity across answers as the rows inside it change.
+extension PaletteRankedGroup: Identifiable {
     // MARK: - Variables
-
-    let index: Int
-    let ranked: PaletteRankedRow
-
-    var row: PaletteRow { ranked.row }
-
-    var id: String { ranked.id }
-}
-
-/// The rows of one section of the palette, in the core's order.
-struct BrowserCommandPaletteGroup: Identifiable, Equatable, Sendable {
-    // MARK: - Variables
-
-    let section: PaletteSection
-    let items: [BrowserCommandPaletteItem]
 
     var id: PaletteSection { section }
+}
 
-    // MARK: - Actions - Grouping
+extension PaletteRankedRow {
+    // MARK: - Actions - Selection
 
-    /// The groups of `answer`, numbering their rows in the order the palette
-    /// steps through them.
-    static func groups(of answer: PaletteFrame) -> [Self] {
-        var index = 0
-        return answer.groups.map { group in
-            BrowserCommandPaletteGroup(
-                section: group.section,
-                items: group.rows.map { row in
-                    defer { index += 1 }
-                    return BrowserCommandPaletteItem(index: index, ranked: row)
-                })
-        }
+    /// The opening for the held keys, or the primary move when no alternate matches.
+    func choice(for modifiers: ShortcutModifiers) -> PaletteKeyChoice {
+        alternates.first { $0.modifiers == modifiers } ?? primary
     }
 }

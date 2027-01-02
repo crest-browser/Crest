@@ -43,7 +43,7 @@ export class CoreChoiceLine extends MenuLine {
 
     public perform(): void {
         if (this.scope && !this.scope.isCurrent) return;
-        const refusal = this.presenter.send(this.choice);
+        const refusal = this.presenter.send(this.choice, this.scope);
         this.scope?.didChoose?.(this.choice, refusal);
     }
 

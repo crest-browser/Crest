@@ -1,16 +1,12 @@
-import type { FilterLists } from "@crest/contracts";
+import { FilterList, isQueryRefreshedBy, NextFilterCheck } from "@crest/contracts";
 import type { CrestCore, ShellTransport } from "@crest/core-client";
 
 /**
- * Asks the native host to check for filter list updates at the same times as
- * the Mac's BrowserFilterListUpdater. The host fetches and reports each list
- * directly to the core and tells the interface when the check finishes.
+ * Follows the core's schedule for filter list updates. Only the native host
+ * takes downloads from the core, fetches them and reports the results.
  */
 export class FilterListUpdater {
     // #region Static Variables
-
-    /** How often the updater asks the core what is due while Crest runs. */
-    private static readonly interval = 60 * 60 * 1000;
 
     /** This window's updater, once its session has started one. */
     private static running: FilterListUpdater | null = null;
@@ -29,11 +25,8 @@ export class FilterListUpdater {
     private checking: Promise<void> | null;
     /** Whether a check came in while one ran. */
     private checksAgain: boolean;
-    private timer: ReturnType<typeof setInterval> | null;
+    private timer: ReturnType<typeof setTimeout> | null;
     private unsubscribe: (() => void) | null;
-    /** The lists and the Super Copy switch the last check followed, so a change a download made asks for nothing more. */
-    private lists: FilterLists | null;
-    private cleans: boolean | undefined;
 
     // #endregion
 
@@ -46,8 +39,6 @@ export class FilterListUpdater {
         this.checksAgain = false;
         this.timer = null;
         this.unsubscribe = null;
-        this.lists = null;
-        this.cleans = undefined;
     }
 
     // #endregion
@@ -63,32 +54,27 @@ export class FilterListUpdater {
         return updater;
     }
 
-    /** Checks now, then every hour and whenever the lists or Super Copy change, until `stop`. */
+    /** Checks now, on the core's interval and whenever a change can make downloads due. */
     public start(): void {
         if (this.unsubscribe) return;
-        this.timer = setInterval(() => void this.check(), FilterListUpdater.interval);
-        this.lists = this.core.state.filterLists;
-        this.cleans = this.core.state.links?.cleansCopiedLinks;
-        // The core answers only what is due, so a change a download made asks for nothing more.
-        this.unsubscribe = this.core.state.subscribe(() => this.published());
-        void this.check();
+        const schedule = NextFilterCheck();
+        this.unsubscribe = this.core.state.subscribe((changes) => {
+            if (changes.some((change) => isQueryRefreshedBy(schedule, change))) this.wake();
+        });
+        this.wake();
     }
 
     /** Stops checking. */
     public stop(): void {
-        if (this.timer !== null) clearInterval(this.timer);
+        if (this.timer !== null) clearTimeout(this.timer);
         this.unsubscribe?.();
         this.timer = null;
         this.unsubscribe = null;
     }
 
-    /** Checks again when a batch the core published changed the lists or Super Copy. */
-    private published(): void {
-        const state = this.core.state;
-        if (state.filterLists === this.lists && state.links?.cleansCopiedLinks === this.cleans) return;
-        this.lists = state.filterLists;
-        this.cleans = state.links?.cleansCopiedLinks;
-        void this.check();
+    /** A background failure leaves the next scheduled check in place. */
+    private wake(): void {
+        void this.check().catch(() => undefined);
     }
 
     // #endregion
@@ -101,19 +87,25 @@ export class FilterListUpdater {
             this.checksAgain = true;
             return this.checking;
         }
+        if (this.timer !== null) clearTimeout(this.timer);
         this.checking = this.downloadDue();
         return this.checking;
     }
 
     /** Downloads what is due, then what came due during it, until a pass ends with no check waiting. */
     private async downloadDue(): Promise<void> {
+        let delay: number = FilterList.checkIntervalMilliseconds;
         try {
             do {
                 this.checksAgain = false;
-                await this.shell.checkFilterLists();
-            } while (this.checksAgain);
+                const next = await this.core.query(NextFilterCheck());
+                if (!this.unsubscribe) return;
+                delay = next.delayMilliseconds;
+                if (next.dueCount > 0) await this.shell.checkFilterLists();
+            } while (this.checksAgain && this.unsubscribe);
         } finally {
             this.checking = null;
+            if (this.unsubscribe) this.timer = setTimeout(() => this.wake(), delay);
         }
     }
 

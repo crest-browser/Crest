@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
 
+    import { SettingsLabel } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
     import { Presence } from "../../animation/Presence";
@@ -44,7 +45,7 @@
                     in:Presence.transition|global={{ pose: { opacity: 0 }, timing: tokens.surface }}
                     out:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.surface }}
                 >
-                    Reset
+                    {SettingsLabel.reset.text}
                 </button>
             {/if}
             {@render trailing?.()}

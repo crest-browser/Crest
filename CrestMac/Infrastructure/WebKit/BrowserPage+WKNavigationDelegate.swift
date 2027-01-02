@@ -1,8 +1,5 @@
 import AppKit
-import Combine
 import Foundation
-import Observation
-import UniformTypeIdentifiers
 import WebKit
 
 extension BrowserPage: WKNavigationDelegate {
@@ -64,16 +61,6 @@ extension BrowserPage: WKNavigationDelegate {
 
     func webView(
         _ webView: WKWebView,
-        didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation?
-    ) {
-        guard isCurrentNavigation(navigation),
-            let redirectedURL = webView.url
-        else { return }
-        webKitAdapter?.reporter?.redirected(to: redirectedURL)
-    }
-
-    func webView(
-        _ webView: WKWebView,
         decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
     ) {
@@ -117,7 +104,7 @@ extension BrowserPage: WKNavigationDelegate {
         )
     }
 
-    private func downloadFeedbackSource(
+    func downloadFeedbackSource(
         for destinationURL: URL?,
         in webView: WKWebView
     ) -> BrowserDownloadFeedbackSource? {
@@ -166,56 +153,9 @@ extension BrowserPage: WKNavigationDelegate {
         decideResponsePolicy(for: navigationResponse, in: webView, decisionHandler: decisionHandler)
     }
 
-    func webView(
-        _ webView: WKWebView,
-        navigationAction: WKNavigationAction,
-        didBecome download: WKDownload
-    ) {
-        let feedbackSource = downloadFeedbackSource(
-            for: navigationAction.request.url,
-            in: webView
-        )
-        startDownload(
-            download, in: webView,
-            // Only Crest's trusted activation bridge may strengthen WebKit's own
-            // initiation signal. A synthetic `.linkActivated` navigation is not proof
-            // of a user gesture and must remain subject to automatic-download policy.
-            isUserInitiated: feedbackSource != nil,
-            feedbackSource: feedbackSource)
-        discardDownloadOnlySurfaceIfNeeded()
-    }
-
-    func webView(
-        _ webView: WKWebView,
-        navigationResponse: WKNavigationResponse,
-        didBecome download: WKDownload
-    ) {
-        let feedbackSource = downloadFeedbackSource(
-            for: download.originalRequest?.url
-                ?? navigationResponse.response.url,
-            in: webView
-        )
-        startDownload(
-            download, in: webView,
-            isUserInitiated: feedbackSource != nil,
-            feedbackSource: feedbackSource)
-        discardDownloadOnlySurfaceIfNeeded()
-    }
-
-    /// Hands a download the page's web view started to WebKit's binding, which
-    /// runs it as the engine's own. Once the core says it began, the page
-    /// shows it leaving, from the link the person clicked when the pointer
-    /// has left the page.
-    func startDownload(
-        _ download: WKDownload, in webView: WKWebView, isUserInitiated: Bool,
-        feedbackSource: BrowserDownloadFeedbackSource? = nil
-    ) {
-        guard let webKitPage = webKitAdapter?.webKitPage else {
-            download.cancel { _ in }
-            return
-        }
-        startedDownloadSource = feedbackSource
-        webKitPage.startDownload(download, isUserInitiated: isUserInitiated)
+    /// The Mac shows the download leaving the page once the core says it began.
+    func prepareDownloadFeedback(_ source: BrowserDownloadFeedbackSource?, for _: WKDownload) {
+        startedDownloadSource = source
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -232,18 +172,6 @@ extension BrowserPage: WKNavigationDelegate {
         credentialState.webContentProcessDidTerminate()
         httpAuthenticationSession.authenticationFailed()
         reportWebContentProcessStopped()
-    }
-
-    func webView(
-        _ webView: WKWebView,
-        didReceive challenge: URLAuthenticationChallenge,
-        completionHandler:
-            @escaping @MainActor @Sendable (
-                URLSession.AuthChallengeDisposition,
-                URLCredential?
-            ) -> Void
-    ) {
-        answerChallenge(challenge, completionHandler: completionHandler)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {

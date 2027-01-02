@@ -5,16 +5,12 @@ import {
     type Intent,
     SettingsClearingOutcome,
     SettingsLabel,
-    type SpaceState,
 } from "@crest/contracts";
-import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../Session";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
-import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { SiteDataAnswers } from "../shell/SiteDataAnswers";
 import { ClearingRangeLine } from "./ClearingRangeLine";
-import { type SettingsRequest, SettingsRequestQuestion } from "./SettingsRequestQuestion";
+import type { SpaceSettingsCommits } from "./SpaceSettingsCommits.svelte";
 
 /**
  * Clearing what a Space browsed (`SettingsSurface.clearBrowsingData`), as the
@@ -26,7 +22,7 @@ import { type SettingsRequest, SettingsRequestQuestion } from "./SettingsRequest
  * and which goes once the choices change. Other Spaces, passwords,
  * extensions, downloads and permissions stay.
  */
-export class BrowsingDataClearing implements SettingsRequest {
+export class BrowsingDataClearing {
     // #region Static Variables
 
     /** How far under the button the range's menu opens, as a Settings row's menu does. */
@@ -36,16 +32,12 @@ export class BrowsingDataClearing implements SettingsRequest {
 
     // #region Variables
 
-    private readonly session: Session;
+    private readonly owner: SpaceSettingsCommits;
     private readonly layer: MenuLayer;
-    private readonly spaceOf: () => SpaceState;
     private categories = $state.raw<ReadonlySet<BrowsingDataCategory>>(new Set(BrowsingDataCategory.all));
     private clearing = $state(false);
     private menuShown = $state(false);
     private outcomeShown = $state.raw<SettingsClearingOutcome | null>(null);
-
-    /** The request Clear asked the core about last, which confirming it sends. */
-    private asked = "";
 
     /** The time range to clear. */
     public range = $state.raw(BrowsingDataRange.lastHour);
@@ -86,11 +78,9 @@ export class BrowsingDataClearing implements SettingsRequest {
 
     // #region Constructors
 
-    /** Clearing for the Space `spaceOf` answers, whose range menu opens on the window's `layer`. */
-    public constructor(session: Session, layer: MenuLayer, spaceOf: () => SpaceState) {
-        this.session = session;
+    public constructor(owner: SpaceSettingsCommits, layer: MenuLayer) {
+        this.owner = owner;
         this.layer = layer;
-        this.spaceOf = spaceOf;
     }
 
     // #endregion
@@ -139,30 +129,22 @@ export class BrowsingDataClearing implements SettingsRequest {
     public async ask(): Promise<void> {
         const requestId = crypto.randomUUID();
         const question = ClearingQuestion({
-            workspaceId: this.session.workspaceId,
-            spaceId: this.spaceOf().id,
+            workspaceId: this.owner.session.workspaceId,
+            spaceId: this.owner.spaceId,
             requestId,
             range: this.range,
             categories: this.chosen,
         });
-        const commit = await this.session.core.query(question).catch((error: unknown) => {
-            if (error instanceof CoreRejection) return null;
-            throw error;
-        });
-        if (!commit) return;
-        this.asked = requestId;
-        WindowQuestions.of(this.session)?.ask(new SettingsRequestQuestion(commit, this));
+        await this.owner.askRemoval(question, (intent) => this.clear(intent, requestId));
     }
 
-    /** Sends the clearing the question confirmed, and says how it went once every engine has answered. */
-    public send(intent: Intent): void {
+    private clear(intent: Intent, requestId: string): void {
         if (this.clearing) return;
-        const requestId = this.asked;
         this.clearing = true;
-        void this.session.core
+        void this.owner.session.core
             .send(intent)
             .then(
-                () => new SiteDataAnswers(this.session.core).deletion(requestId),
+                () => new SiteDataAnswers(this.owner.session.core).deletion(requestId),
                 () => false,
             )
             .then((cleared) => {

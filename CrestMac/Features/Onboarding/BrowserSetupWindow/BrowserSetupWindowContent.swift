@@ -108,15 +108,8 @@ struct BrowserSetupWindowContent: View {
                     welcome: welcome,
                     shownSpaceID: $shownSpaceID,
                     close: close,
-                    startBrowsing: { move in
-                        let edits = live.edits
-                        live.showGettingStarted()
-                        startBrowsing(move, edits)
-                    },
-                    openCrest: {
-                        live.showGettingStarted()
-                        openCrest()
-                    },
+                    startBrowsing: { startBrowsing($0, live.edits) },
+                    openCrest: openCrest,
                     setUpWithoutCloud: cloudWait.setUpWithoutCloud)
             }
         }

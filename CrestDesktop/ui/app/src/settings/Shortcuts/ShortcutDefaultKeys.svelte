@@ -1,11 +1,10 @@
 <script lang="ts">
-    import { SettingsLabel, TextFormat } from "@crest/contracts";
+    import { SettingsLabel, type ShortcutSettingsRow, TextFormat } from "@crest/contracts";
 
     import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import KeyCaps from "../../keys/KeyCaps.svelte";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import type { ShortcutSettingsRow } from "./ShortcutSettingsRow";
     import type { ShortcutsModel } from "./ShortcutsModel.svelte";
 
     /**
@@ -53,6 +52,12 @@
     .was.shown,
     .settings-row-reset.shown {
         opacity: 1;
+    }
+
+    @container (max-width: 520px) {
+        .was {
+            display: none;
+        }
     }
 
     @media (prefers-reduced-motion: reduce) {

@@ -4,11 +4,10 @@ import {
     MovePageToWindow,
     OpenBorrowedWindow,
     PagePhase,
-    SidebarRowKind,
+    type TabSelection,
 } from "@crest/contracts";
 
 import type { Session } from "../../Session";
-import type { LiftItem } from "./SidebarLift.svelte";
 
 // #region Types
 
@@ -39,15 +38,20 @@ export class WindowTabDrop {
 
     // #region Actions - Dropping
 
-    public async place(item: LiftItem, spaceId: string, profileId: string, point: TabDropPoint): Promise<void> {
+    public async place(
+        selection: TabSelection,
+        spaceId: string,
+        profileId: string,
+        point: TabDropPoint,
+    ): Promise<void> {
         const { core, shell, workspaceId, windowId } = this.session;
-        if (!shell || item.kind !== SidebarRowKind.tab || item.carried?.folderIds.length) return;
-        const tabId = item.id;
+        const [tabId] = selection.tabIds;
+        if (!shell || !tabId || selection.folderIds.length) return;
         let created: string | null = null;
         let accepted = false;
         try {
             const permission = await core.query(
-                CanTearOff({ windowId, spaceId, profileId, tabId, draggedTabs: item.carried?.tabIds ?? null }),
+                CanTearOff({ windowId, spaceId, profileId, tabId, draggedTabs: selection.memberTabIds }),
             );
             if (!permission.allowed || this.session.closing.current) return;
             const location = await shell.locateTabDrop(point.x, point.y);

@@ -25,8 +25,8 @@
     } = $props();
 
     const row = $derived(ranked.row);
-    const index = $derived(list.index(ranked));
-    const selected = $derived(ranked.id === model.selectedId);
+    const index = $derived(ranked.index);
+    const selected = $derived(ranked === model.selected);
     const intent = $derived(ranked.isProminent);
     const opening = $derived(selected ? model.choice(ranked).opening : null);
 

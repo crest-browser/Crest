@@ -8,8 +8,6 @@ import {
     ShowTab,
     SidebarChromeLabel,
     type SpaceState,
-    TabMenuAction,
-    TabMenuChoice,
     TabPlacement,
     type TabState,
     TextFormat,
@@ -341,20 +339,9 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
         if (event.currentTarget instanceof HTMLElement) event.currentTarget.click();
     }
 
-    /** Returns a tab to its saved address and shows it, as the sidebar's double-click does. */
+    /** Shows the tab at its saved address, as the Mac's sidebar does. */
     public returnToSavedLocation(tabId: string, event: MouseEvent): boolean {
-        if (!this.input.activates(event) || this.locked || !this.tabs.get(tabId)?.isAwayFromSavedAddress) return false;
-        this.menus.presenter.choose(
-            TabMenuChoice({
-                workspaceId: this.session.workspaceId,
-                spaceId: this.space.id,
-                tabId,
-                action: TabMenuAction.returnToSavedUrl,
-                isNativeResident: residentNativeTabs.has(tabId),
-            }),
-        );
-        this.show(tabId);
-        return true;
+        return !this.locked && this.input.showSavedAddress(this.space, this.tabs.get(tabId), event, false);
     }
 
     /** A card's tiles take no middle click, which acts through the window's sidebar. */

@@ -12,10 +12,7 @@ public sealed record SiteControlSpaceMenu(SiteControlTarget Target) : Query<Menu
         if (groups.Count == 0) return menu.Build();
         menu.Add(new MenuSectionHeaderRow(new MenuSiteControlLabelTitle(SiteControlLabel.OpenThisPageIn)));
         foreach (var group in groups) {
-            foreach (var space in group) {
-                menu.Add(new MenuActionRow(new MenuLiteralTitle(space.Settings.Name), space.MenuIcon,
-                    new SiteControlSpaceChoice(Target, space.Id)));
-            }
+            foreach (var space in group) menu.Add(space.MenuRow(new SiteControlSpaceChoice(Target, space.Id)));
             menu.Separator();
         }
         return menu.Build();

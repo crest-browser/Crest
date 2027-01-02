@@ -1,11 +1,9 @@
 import {
-    AnswerQuitWithDownloads,
     AnswerWindowPrompt,
-    AppPreferenceOwnerOf,
-    AppPreferenceSwitch,
     messageOfRejection,
+    type PromptIntent,
+    type QuitConfirmationAsked,
     type QuitWithDownloadsAsked,
-    SetAppPreferenceSwitch,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
@@ -27,9 +25,7 @@ export class QuitQuestions {
 
     private readonly session: Session;
     private asked = $state.raw<QuitQuestion | null>(null);
-    private answering: QuitWithDownloads | null = null;
-    /** Settles the confirmation that shows, with whether Crest quits. */
-    private confirming: ((quits: boolean) => void) | null = null;
+    private answering: QuitQuestion | null = null;
 
     /** The question the window's sheet asks for quitting now, or null. */
     public get sheet(): QuitQuestion | null {
@@ -46,53 +42,21 @@ export class QuitQuestions {
 
     // #endregion
 
-    // #region Actions - Confirming
+    // #region Actions - Questions
 
-    /** Asks "Quit Crest?", answering whether the person chose to quit. */
-    public confirm(): Promise<boolean> {
-        this.confirming?.(false);
-        return new Promise((resolve) => {
-            this.confirming = resolve;
-            this.asked = new QuitConfirmation(this);
-        });
+    public askConfirmation(asked: QuitConfirmationAsked): void {
+        this.asked = new QuitConfirmation(this, asked);
     }
 
-    /**
-     * The person answered `question`: Crest quits when `quits`, and stops
-     * asking from now on when `stopsAsking`, as Don't Ask Again does.
-     */
-    public async confirmed(question: QuitConfirmation, quits: boolean, stopsAsking: boolean): Promise<void> {
-        if (this.asked !== question) return;
-        this.asked = null;
-        const confirming = this.confirming;
-        this.confirming = null;
-        if (stopsAsking) await this.stopConfirming().catch((error: unknown) => console.error(error));
-        confirming?.(quits);
-    }
-
-    private async stopConfirming(): Promise<void> {
-        const { core, workspaceId } = this.session;
-        const owner = await core.query(AppPreferenceOwnerOf({ workspaceId }));
-        await core.sendQuietly(
-            SetAppPreferenceSwitch({ workspaceId: owner, choice: AppPreferenceSwitch.confirmsQuit, isOn: false }),
-        );
-    }
-
-    // #endregion
-
-    // #region Actions - Downloads
-
-    /** Asks the question the core asked about the downloads in progress, `asked`. */
     public askDownloads(asked: QuitWithDownloadsAsked): void {
         this.asked = new QuitWithDownloads(this, asked);
     }
 
     /** The person answered `question`, which the core hears from this window. */
-    public async answerDownloads(question: QuitWithDownloads, quits: boolean): Promise<void> {
+    public async answer(question: QuitQuestion, answer: PromptIntent): Promise<void> {
         if (this.asked !== question || this.answering === question) return;
         this.answering = question;
         const { core, windowId } = this.session;
-        const answer = AnswerQuitWithDownloads({ promptId: question.asked.promptId, quits });
         try {
             await core.send(AnswerWindowPrompt({ windowId, answer }));
             this.settle(answer.promptId);
@@ -111,7 +75,7 @@ export class QuitQuestions {
 
     /** The core settled the prompt `promptId` names, which puts its question away. */
     public settle(promptId: string): void {
-        if (this.asked?.isSettledBy(promptId)) this.asked = null;
+        if (this.asked?.promptId === promptId) this.asked = null;
     }
 
     // #endregion

@@ -29,3 +29,4 @@ export * from "./ShellWindowCommand";
 export * from "./ShellWindowKind";
 export * from "./ShellWindowMaterial";
 export * from "./UnreadableReply";
+export * from "./WireBase64";

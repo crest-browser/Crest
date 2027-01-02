@@ -38,13 +38,13 @@ public sealed class Downloads {
     public void Handle(DownloadIntent intent, ChangeFeed changes) => intent.Apply(this, changes);
 
     /// Publishes `download` where the ledger holds it, when an event applied.
-    internal void Updated(DownloadState? download, ChangeFeed changes) {
-        if (download is not null) changes.Publish(Published(download, ledger.IndexOf(download.Id)));
+    internal void Updated(DownloadState? download, ChangeFeed changes, bool refreshesLibrary = true) {
+        if (download is not null) changes.Publish(Published(download, ledger.IndexOf(download.Id), refreshesLibrary));
     }
 
     /// The change that gives a read model `download` at `position`.
-    internal DownloadUpdated Published(DownloadState download, int position) =>
-        new(DownloadRowPresentation.Of(download, platform), position);
+    internal DownloadUpdated Published(DownloadState download, int position, bool refreshesLibrary = true) =>
+        new(DownloadRowPresentation.Of(download, platform), position, refreshesLibrary);
 
     /// Publishes `download`, which just finished, and has it announced: by the
     /// app, or on a platform whose notices belong to a window, by each window
@@ -61,8 +61,9 @@ public sealed class Downloads {
     }
 
     /// Publishes the downloads the ledger let go, when there are any.
-    internal static void Removed(IReadOnlyList<Guid> downloadIds, ChangeFeed changes) {
-        if (downloadIds.Count > 0) changes.Publish(new DownloadsRemoved(downloadIds));
+    internal static void Removed(IReadOnlyList<DownloadState> removed, ChangeFeed changes) {
+        if (removed.Count == 0) return;
+        changes.Publish(new DownloadsRemoved([.. removed.Select(item => item.Id)], [.. removed.Select(item => item.ProfileId).Distinct()]));
     }
 
     /// Removes the finished, canceled, failed and blocked records of the

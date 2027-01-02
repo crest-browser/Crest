@@ -35,6 +35,9 @@ internal sealed class DownloadRules {
     /// saved, which the Mac's download panel and Windows' Save dialog then ask.
     internal bool AsksWhereToSave { get; }
 
+    /// The shell can supply its chosen path directly. Apple bookmarks stay in the native host.
+    internal bool AcceptsFolderFromSettings { get; }
+
     /// Whether a finished download is announced only in the windows that show
     /// a Space of its profile. True on Windows, where a notice belongs to its
     /// window; the Apple apps announce it once for the whole app.
@@ -52,6 +55,7 @@ internal sealed class DownloadRules {
         bool asksAcrossSpaces,
         bool requiresOwningWindowToCancelWhenPrompted,
         bool asksWhereToSave,
+        bool acceptsFolderFromSettings,
         bool announcesInWindowsOnItsSpace) {
         ByteSizeStyle = byteSizeStyle;
         Marking = marking;
@@ -59,6 +63,7 @@ internal sealed class DownloadRules {
         AsksAcrossSpaces = asksAcrossSpaces;
         RequiresOwningWindowToCancelWhenPrompted = requiresOwningWindowToCancelWhenPrompted;
         AsksWhereToSave = asksWhereToSave;
+        AcceptsFolderFromSettings = acceptsFolderFromSettings;
         AnnouncesInWindowsOnItsSpace = announcesInWindowsOnItsSpace;
     }
 

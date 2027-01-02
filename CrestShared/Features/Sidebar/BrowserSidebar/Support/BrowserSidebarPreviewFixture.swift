@@ -104,15 +104,7 @@ enum BrowserSidebarPreviewFixture {
         spaceAccess: BrowserSpaceAccessController,
         downloadCenter: BrowserDownloadCenter = BrowserDownloadCenter()
     ) -> BrowserSidebarUtilityCoordinator {
-        BrowserSidebarUtilityCoordinator(
-            browser: browser,
-            downloadCenter: downloadCenter,
-            spaceAccess: spaceAccess,
-            platformActions: BrowserSidebarUtilityPlatformActions(
-                openHistoryEntry: { _, _ in },
-                selectRestoredTab: { _ in }
-            )
-        )
+        BrowserSidebarUtilityCoordinator(browser: browser, downloadCenter: downloadCenter, spaceAccess: spaceAccess)
     }
 
     @MainActor

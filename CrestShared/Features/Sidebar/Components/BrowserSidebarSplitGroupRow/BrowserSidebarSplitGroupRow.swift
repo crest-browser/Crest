@@ -37,6 +37,8 @@ struct BrowserSidebarSplitGroupRow: View {
     @State private var fitsOneRow = true
 
     var body: some View {
+        let configuration = self.configuration
+        let interaction = self.interaction(for: configuration)
         let leastWidth = BrowserSidebarSplitGroupRowConfiguration.leastWidth(
             ofOneRowWith: members.count, past: folderIndent, capabilities: context.capabilities)
         Group {
@@ -62,7 +64,7 @@ struct BrowserSidebarSplitGroupRow: View {
         } action: { fits in
             fitsOneRow = fits
         }
-        .crestPopover(isPresented: tintPresentation, arrowEdge: .trailing) {
+        .crestPopover(isPresented: interaction.isChoosingColor, arrowEdge: .trailing) {
             BrowserFolderColorPicker(
                 color: interaction.tint,
                 title: "Split View Color",
@@ -103,28 +105,24 @@ struct BrowserSidebarSplitGroupRow: View {
         )
     }
 
-    private var interaction: BrowserSidebarSplitGroupRowInteractionContext {
+    private func interaction(for configuration: BrowserSidebarSplitGroupRowConfiguration)
+        -> BrowserSidebarSplitGroupRowInteractionContext
+    {
         BrowserSidebarSplitGroupRowInteractionContext(
-            isRenaming: isRenaming,
+            isRenaming: configuration.presents(renameRequest),
             draftTitle: $draftTitle,
-            isChoosingIcon: iconPresentation,
+            isChoosingIcon: configuration.presentation(for: $iconRequest),
+            isChoosingColor: configuration.presentation(for: $tintRequest),
             tint: tintBinding,
             toggleCollapse: toggleCollapse,
             closeSplit: configuration.closeSplit,
             beginRenaming: beginRenaming,
-            beginChangingIcon: beginChangingIcon,
-            beginChangingTint: beginChangingTint,
-            setEmojiIcon: setRequestedEmoji,
-            resetIcon: clearRequestedIcon,
+            setEmojiIcon: { setRequestedEmoji($0) },
+            resetIcon: { setRequestedEmoji(nil) },
             commitTitle: commitTitle,
             cancelTitleEditing: cancelTitleEditing,
-            resetTint: resetTint
+            resetTint: { setRequestedTint(nil) }
         )
-    }
-
-    private var isRenaming: Bool {
-        renameRequest == configuration.runtimeAssignment
-            && configuration.isAvailableForDisplay
     }
 
     private func toggleCollapse() {
@@ -143,16 +141,10 @@ struct BrowserSidebarSplitGroupRow: View {
     }
 
     private func commitTitle() {
-        guard let request = renameRequest,
-            request == configuration.runtimeAssignment,
-            configuration.isCurrentAndUnlocked
-        else { return }
+        guard let request = renameRequest, configuration.accepts(request) else { return }
         renameRequest = nil
         configuration.browser.setSplitGroupTitle(
-            draftTitle,
-            groupID: request.groupID,
-            matching: request.spaceAssignment
-        )
+            draftTitle, groupID: request.groupID, matching: request.spaceAssignment)
     }
 
     private func cancelTitleEditing() {
@@ -160,87 +152,23 @@ struct BrowserSidebarSplitGroupRow: View {
         renameRequest = nil
     }
 
-    private func beginChangingIcon() {
-        guard configuration.isCurrentAndUnlocked else { return }
-        iconRequest = configuration.runtimeAssignment
-    }
-
-    private func beginChangingTint() {
-        guard configuration.isCurrentAndUnlocked else { return }
-        tintRequest = configuration.runtimeAssignment
-    }
-
-    private var iconPresentation: Binding<Bool> {
-        deferredPresentation(request: $iconRequest, begin: beginChangingIcon)
-    }
-
-    private var tintPresentation: Binding<Bool> {
-        deferredPresentation(request: $tintRequest, begin: beginChangingTint)
-    }
-
-    private func deferredPresentation(
-        request: Binding<BrowserSplitGroupRuntimeAssignment?>,
-        begin: @escaping () -> Void
-    ) -> Binding<Bool> {
-        Binding {
-            request.wrappedValue == configuration.runtimeAssignment
-                && configuration.isAvailableForDisplay
-        } set: { isPresented in
-            if isPresented {
-                begin()
-            } else {
-                request.wrappedValue = nil
-            }
-        }
-    }
-
     private var tintBinding: Binding<BrandColor> {
         Binding {
             configuration.tint ?? .folderDefault
-        } set: { tint in
-            guard tintRequest == configuration.runtimeAssignment,
-                configuration.isCurrentAndUnlocked
-            else { return }
-            configuration.browser.setSplitGroupTint(
-                tint,
-                groupID: configuration.groupID,
-                matching: configuration.assignment
-            )
+        } set: {
+            setRequestedTint($0)
         }
     }
 
-    private func resetTint() {
-        guard tintRequest == configuration.runtimeAssignment,
-            configuration.isCurrentAndUnlocked
-        else { return }
-        configuration.browser.setSplitGroupTint(
-            nil,
-            groupID: configuration.groupID,
-            matching: configuration.assignment
-        )
+    private func setRequestedTint(_ tint: BrandColor?) {
+        guard configuration.accepts(tintRequest) else { return }
+        configuration.browser.setSplitGroupTint(tint, groupID: groupID, matching: configuration.assignment)
     }
 
-    private func setRequestedEmoji(_ emoji: String) {
-        guard iconRequest == configuration.runtimeAssignment,
-            configuration.isCurrentAndUnlocked
-        else { return }
-        configuration.browser.setSplitGroupEmojiIcon(
-            emoji,
-            groupID: configuration.groupID,
-            matching: configuration.assignment
-        )
-    }
-
-    private func clearRequestedIcon() {
-        guard iconRequest == configuration.runtimeAssignment,
-            configuration.isCurrentAndUnlocked
-        else { return }
-        configuration.browser.setSplitGroupEmojiIcon(
-            nil,
-            groupID: configuration.groupID,
-            matching: configuration.assignment
-        )
-        iconRequest = nil
+    private func setRequestedEmoji(_ emoji: String?) {
+        guard configuration.accepts(iconRequest) else { return }
+        configuration.browser.setSplitGroupEmojiIcon(emoji, groupID: groupID, matching: configuration.assignment)
+        if emoji == nil { iconRequest = nil }
     }
 
     private func clearDeferredActions() {

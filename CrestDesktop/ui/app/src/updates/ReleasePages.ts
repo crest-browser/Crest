@@ -1,4 +1,4 @@
-import { OpenDueReleaseNotes, ReleaseNotesPage, TextFormat, UpdateLabel } from "@crest/contracts";
+import { OpenDueReleaseNotes, ReleaseNotesPage } from "@crest/contracts";
 
 import { Browsing } from "../core/Browsing";
 import type { Session } from "../Session";
@@ -11,10 +11,6 @@ export class ReleasePages {
     private readonly session: Session;
     private readonly browsing: Browsing;
     private readonly updates = SoftwareUpdates.shared;
-
-    public get aboutTitle(): string {
-        return TextFormat.shared.format(UpdateLabel.thisReleaseNotes.text, [this.session.buildVersion]);
-    }
 
     public get hasOfferedRelease(): boolean {
         return this.updates.phase.release !== null;

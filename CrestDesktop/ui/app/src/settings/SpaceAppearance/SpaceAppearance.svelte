@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { type LookChoices, type SpaceState, SpaceTextColorMode } from "@crest/contracts";
+    import { type LookChoices, SetupLabel, type SpaceState, SpaceTextColorMode } from "@crest/contracts";
     import { motion } from "@crest/design";
 
     import { Presence } from "../../animation/Presence";
@@ -21,11 +21,12 @@
     import SliderRow from "./SliderRow.svelte";
     import { SpaceAppearanceModel } from "./SpaceAppearanceModel.svelte";
     import Stage from "./Stage.svelte";
+    import TemplatePicker from "./TemplatePicker.svelte";
 
     /**
      * A Space's Appearance page, as the Mac's BrowserSpaceEditorView draws its
      * BrowserCrestForge: the Space's crest on its own sidebar field beside its
-     * colors, with Undo; its palettes; its icon, a starter crest, a symbol or an
+     * colors, with Undo; its templates; its palettes; its icon, a starter crest, a symbol or an
      * emoji; and More Customization, the sidebar's pattern, strength, fade,
      * folder colors, texture and text. Every color edit goes to the core, which
      * applies it to the Space (`SpaceAppearanceModel`). The page is keyed by its
@@ -53,6 +54,13 @@
         <div class="forge-page" transition:Presence.transition={{ pose: { opacity: 0 }, timing: surface }}>
             <section class="space-appearance-section">
                 <Stage {editor} symbol={space.settings.symbol} />
+                <h3 class="forge-heading">{SetupLabel.spaceTemplates.text}</h3>
+                <div class="settings-card forge-icon"><TemplatePicker {editor} /></div>
+                <p class="settings-footer">{SetupLabel.spaceTemplatesExplained.text}</p>
+            </section>
+
+            <section class="space-appearance-section">
+                <h3 class="forge-heading">{SetupLabel.spaceColors.text}</h3>
                 <PalettePicker className="settings-card" {editor} />
             </section>
 

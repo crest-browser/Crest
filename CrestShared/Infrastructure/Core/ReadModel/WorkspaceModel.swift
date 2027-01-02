@@ -143,18 +143,12 @@ final class WorkspaceModel: Identifiable {
         appPreferences = change.preferences
     }
 
-    /// The `removed` Spaces are gone and each `added` Space arrives whole
-    /// after the Spaces that stay. A Space named in both arrives again whole
-    /// and keeps its object, which takes the Space's new records. Every
-    /// `added` Space leaves the place it held, so a batch applied twice
-    /// leaves the order it left the first time.
+    /// The core's order drops Spaces that left and keeps the object of a
+    /// Space that arrives again whole. A change of group keeps its records.
     func apply(_ change: SpacesChanged) {
-        let arriving = change.added.map(\.id)
-        let arrivingIDs = Set(arriving)
-        let leaving = arrivingIDs.union(change.removed)
-        let order = change.order ?? spaces.models.map(\.id).filter { !leaving.contains($0) } + arriving
-        spaces.apply(updated: change.added, removed: change.removed.filter { !arrivingIDs.contains($0) }, order: order)
+        spaces.apply(updated: change.added, removed: [], order: change.order)
         linkSpaces()
+        for update in change.memberships { spaces.model(update.spaceID)?.apply(update) }
     }
 
     /// Lets each Space read its group and the others of its workspace.

@@ -49,18 +49,22 @@ public sealed partial class NativeSyncJournal {
         }
     }
 
-    /// The journal `entries`, every row of the files that hold it, store, or
-    /// null when they store none. Its clock is the highest any of them holds.
-    internal static NativeSyncJournal? Read(IReadOnlyList<LibraryEntry> entries) {
-        if (entries.FirstOrDefault(entry => entry.Kind == LibraryEntryKind.Journal) is not { } kept) return null;
-        var source = kept.Decode();
-        source[SyncJournalRecord.Key.LogicalClock] = entries.Where(entry => entry.Kind == LibraryEntryKind.Clock)
+    /// Read each row on its own. Attaching every record to one JSON array
+    /// would keep even replaced records alive while any sibling remains.
+    internal static NativeSyncJournal? Read(ILookup<LibraryEntryKind, LibraryEntry> rows) {
+        if (rows[LibraryEntryKind.Journal].FirstOrDefault() is not { } kept) return null;
+        var metadata = ReadMetadata(kept.Decode());
+        ulong clock = rows[LibraryEntryKind.Clock]
             .Select(entry => ulong.Parse(Encoding.ASCII.GetString(entry.Data!), CultureInfo.InvariantCulture)).DefaultIfEmpty(0UL).Max();
-        var stored = entries.Where(entry => entry.Kind == LibraryEntryKind.Record).Select(entry => (Record: entry.Decode(), entry.Uploads)).ToArray();
-        source[Key.PendingRecordIds] = new JsonArray([.. stored.Where(record => record.Uploads)
-            .Select(record => record.Record[SyncJournalRecord.Key.Id]!.DeepClone())]);
-        source[Key.Records] = new JsonArray([.. stored.Select(record => (JsonNode?)record.Record)]);
-        return new(source);
+        var stored = rows[LibraryEntryKind.Record];
+        var records = NewRecordMap(stored.Count());
+        var pending = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in stored) {
+            string name = AddRecord(records, row.Decode(), ref clock);
+            if (row.Uploads) pending.Add(name);
+        }
+        metadata[SyncJournalRecord.Key.LogicalClock] = clock;
+        return new(metadata, records, pending);
     }
 
     /// Whether the journal holds the record `name` names, and not its deletion.

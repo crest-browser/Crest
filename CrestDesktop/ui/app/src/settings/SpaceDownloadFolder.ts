@@ -1,88 +1,78 @@
-import {
-    SetSpaceDownloadFolder,
-    SettingsLabel,
-    type SpaceDownloadPreferences,
-    type SpaceState,
-} from "@crest/contracts";
+import { type DownloadFolder, SetSpaceDownloadFolder, SettingsLabel } from "@crest/contracts";
 
 import { DownloadFolderPath } from "../DownloadFolderPath";
-import type { Session } from "../Session";
-import { SettingsIntent } from "./SettingsIntent";
+import type { SettingsCommits } from "./SettingsCommits";
+import type { SpaceSettingsCommits } from "./SpaceSettingsCommits.svelte";
 
-/**
- * Where a Space's downloads land (`SettingsSurface.downloadLocation`), as the
- * Mac's BrowserSpaceDownloadSettingsModel shows it: the folder's name, or
- * Downloads while the Space keeps the device's own, Choose Folder…, which
- * opens the system's folder dialog in the folder it uses now, and Use
- * Downloads, which goes back. Both keep whether the Space asks where to save.
- */
+/** A folder's display name and the system picker that can change it. The Mac keeps its bookmark out of the page. */
 export class SpaceDownloadFolder {
     // #region Variables
 
-    private readonly session: Session;
-    private readonly spaceOf: () => SpaceState;
-    private readonly intents: SettingsIntent;
+    private readonly commits: SettingsCommits;
+    private readonly spaceId: () => string;
+    private readonly name: () => string | null;
 
-    /** What the button that chooses a folder says. */
+    public readonly choose: (() => void) | null;
     public readonly chooseTitle = SettingsLabel.chooseFolder.text;
-
-    /** What the button that goes back to the Downloads folder says. */
     public readonly resetTitle = SettingsLabel.useDownloads.text;
 
-    /** The name of the folder the Space's downloads land in. */
     public get folderName(): string {
-        return this.preferences.folder?.name ?? SettingsLabel.downloadsFolder.text;
+        return this.name() ?? SettingsLabel.downloadsFolder.text;
     }
 
-    /** Whether the Space chose a folder of its own, which Use Downloads lets go of. */
     public get usesOwnFolder(): boolean {
-        return this.preferences.folder !== null;
-    }
-
-    /** Whether the window has a shell whose dialog can choose a folder. */
-    public get canChoose(): boolean {
-        return this.session.shell !== null;
-    }
-
-    /** The Space's download preferences, or the standard ones it keeps while it has none. */
-    private get preferences(): SpaceDownloadPreferences {
-        const spaceId = this.spaceOf().id;
-        const kept = this.session.state.downloadPreferences.find((preferences) => preferences.spaceId === spaceId);
-        return kept ?? { spaceId, asksWhereToSave: false, folder: null };
+        return this.name() !== null;
     }
 
     // #endregion
 
     // #region Constructors
 
-    /** The download folder of the Space `spaceOf` answers. */
-    public constructor(session: Session, spaceOf: () => SpaceState) {
-        this.session = session;
-        this.spaceOf = spaceOf;
-        this.intents = new SettingsIntent(session);
+    public constructor(
+        commits: SettingsCommits,
+        spaceId: () => string,
+        name: () => string | null,
+        choose: (() => void) | null,
+    ) {
+        this.commits = commits;
+        this.spaceId = spaceId;
+        this.name = name;
+        this.choose = choose;
+    }
+
+    // #endregion
+
+    // #region Actions - Presentation
+
+    /** The desktop shell opens its dialog in the folder the Space uses now. */
+    public static inWindow(owner: SpaceSettingsCommits): SpaceDownloadFolder {
+        const { session, spaceId } = owner;
+        const { shell } = session;
+        const folder = (): DownloadFolder | null =>
+            session.downloadPreferences().find((choice) => choice.spaceId === spaceId)?.folder ?? null;
+        const choose = async (): Promise<void> => {
+            const space = owner.current;
+            if (!shell || !space) return;
+            const title = SettingsLabel.chooseDownloadFolderFor.text.replace("%@", () => space.settings.name);
+            const path = await shell.chooseFolder(title, DownloadFolderPath.of(folder())?.path ?? null);
+            if (path && owner.isCurrent)
+                owner.send(SetSpaceDownloadFolder({ spaceId, folder: new DownloadFolderPath(path).folder }));
+        };
+        return new SpaceDownloadFolder(
+            owner,
+            () => spaceId,
+            () => folder()?.name ?? null,
+            shell ? () => void choose() : null,
+        );
     }
 
     // #endregion
 
     // #region Actions - Choosing
 
-    /** Asks for a folder in the system's dialog, starting in the one the Space uses now, and keeps the one chosen. */
-    public async choose(): Promise<void> {
-        const shell = this.session.shell;
-        if (!shell) return;
-        const preferences = this.preferences;
-        const title = SettingsLabel.chooseDownloadFolderFor.text.replace("%@", () => this.spaceOf().settings.name);
-        const path = await shell.chooseFolder(title, DownloadFolderPath.of(preferences.folder)?.path ?? null);
-        if (path) {
-            this.intents.send(
-                SetSpaceDownloadFolder({ spaceId: preferences.spaceId, folder: new DownloadFolderPath(path).folder }),
-            );
-        }
-    }
-
     /** Sends the Space's downloads back to the Downloads folder. */
     public useDownloads(): void {
-        this.intents.send(SetSpaceDownloadFolder({ spaceId: this.spaceOf().id, folder: null }));
+        this.commits.send(SetSpaceDownloadFolder({ spaceId: this.spaceId(), folder: null }));
     }
 
     // #endregion

@@ -5,13 +5,13 @@ import {
     LinkRouteMatch,
     MoveLinkRoute,
     RemoveLinkRoute,
+    type SettingsLinkRoutes,
     SetupLabel,
 } from "@crest/contracts";
 
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { Choice } from "./controls";
-import type { LinkRoutes } from "./LinkRoutes";
-import { SettingsIntent } from "./SettingsIntent";
+import type { SettingsIntent } from "./SettingsIntent";
 
 // #region Types
 
@@ -33,7 +33,8 @@ export class LinkRoutingModel {
 
     // #region Variables
 
-    private readonly routes: LinkRoutes;
+    private readonly routes: SettingsLinkRoutes;
+    private readonly routeID: () => string;
     private readonly intents: SettingsIntent;
 
     /** The destinations offered for each route. */
@@ -41,7 +42,7 @@ export class LinkRoutingModel {
 
     /** The routes in their matching order. */
     public get current(): readonly LinkRoute[] {
-        return this.routes.current;
+        return this.routes.routes;
     }
 
     // #endregion
@@ -49,13 +50,14 @@ export class LinkRoutingModel {
     // #region Constructors
 
     /** Shows the window's ordered routes, applying each change through their session. */
-    public constructor(routes: LinkRoutes) {
+    public constructor(routes: SettingsLinkRoutes, intents: SettingsIntent, routeID: () => string) {
         this.routes = routes;
-        this.intents = new SettingsIntent(routes.session);
+        this.routeID = routeID;
+        this.intents = intents;
         this.destinations = $derived(
             routes.spaces.map((space) => ({
                 value: space.id,
-                label: space.settings.name || SetupLabel.untitledSpace.text,
+                label: space.name || SetupLabel.untitledSpace.text,
             })),
         );
     }
@@ -66,9 +68,7 @@ export class LinkRoutingModel {
 
     /** Adds a route for the window's current Space. */
     public add(): void {
-        this.intents.send(
-            AddLinkRoute({ routeId: crypto.randomUUID(), destinationSpaceId: this.routes.newRouteSpaceId }),
-        );
+        this.intents.send(AddLinkRoute({ routeId: this.routeID(), destinationSpaceId: this.routes.selectedSpaceId }));
     }
 
     /** Updates the fields supplied by one row control. */

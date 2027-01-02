@@ -4,15 +4,15 @@
     import type { SettingsRow, SettingsSegmentedControl } from "@crest/contracts";
 
     import { Segmented } from "./controls";
-    import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import { SettingsChoice } from "./SettingsChoice";
+    import type { SettingsPageModel } from "./SettingsPageModel";
     import SettingsRowFrame from "./SettingsRowFrame.svelte";
-    import { SettingsSegmentedChoice } from "./SettingsSegmentedChoice";
 
     /** A row that chooses one of a few options shown side by side (`SettingsSegmentedControl`), as the Mac's segmented pickers. */
     let { row, control, page }: { row: SettingsRow; control: SettingsSegmentedControl; page: SettingsPageModel } =
         $props();
 
-    const choice = new SettingsSegmentedChoice(untrack(() => page));
+    const choice = new SettingsChoice(untrack(() => page));
 </script>
 
 <SettingsRowFrame {row} {page}>

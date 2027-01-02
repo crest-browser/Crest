@@ -13,7 +13,7 @@ struct MobileTabPickReconciler: View {
 
     /// The rows as a pick takes them, or nil while nothing is picked or while a
     /// drag has them in hand.
-    private var units: [[BrowserSelectionItemID]]? {
+    private var units: [SelectableRow]? {
         guard context.isPicking, !reorderState.hasLiftInFlight else { return nil }
         return BrowserSidebarSelection.itemUnits(in: context.browser)
     }

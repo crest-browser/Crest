@@ -60,9 +60,7 @@ final class BrowserPlatformDownloadPreferences {
     }
 
     func setAsksWhereToSave(_ enabled: Bool, for spaceID: UUID) {
-        var preferences = preferences(for: spaceID)
-        preferences.asksWhereToSave = enabled
-        keep(preferences)
+        _ = try? core.send(SetSpaceAsksWhereToSave(spaceID: spaceID, asksWhereToSave: enabled))
     }
 
     // MARK: - Actions - Folder
@@ -72,9 +70,8 @@ final class BrowserPlatformDownloadPreferences {
     }
 
     func setDirectoryMetadata(bookmark: Data, displayName: String, for spaceID: UUID) {
-        var preferences = preferences(for: spaceID)
-        preferences.folder = DownloadFolder(name: displayName, token: bookmark)
-        keep(preferences)
+        let folder = DownloadFolder(name: displayName, token: bookmark)
+        _ = try? core.send(SetSpaceDownloadFolder(spaceID: spaceID, folder: folder))
     }
 
     /// Keeps `url` as the Space's folder. A folder a document picker handed
@@ -134,9 +131,7 @@ final class BrowserPlatformDownloadPreferences {
 
     func clearDirectory(for spaceID: UUID) {
         retireDirectory(for: spaceID)
-        var preferences = preferences(for: spaceID)
-        preferences.folder = nil
-        keep(preferences)
+        _ = try? core.send(SetSpaceDownloadFolder(spaceID: spaceID, folder: nil))
     }
 
     // MARK: - Actions - Core
@@ -145,10 +140,6 @@ final class BrowserPlatformDownloadPreferences {
     private func preferences(for spaceID: UUID) -> SpaceDownloadPreferences {
         core.state.downloadPreferences.first { $0.spaceID == spaceID }
             ?? SpaceDownloadPreferences(spaceID: spaceID, asksWhereToSave: false, folder: nil)
-    }
-
-    private func keep(_ preferences: SpaceDownloadPreferences) {
-        _ = try? core.send(SetSpaceDownloads(preferences: preferences))
     }
 
     // MARK: - Mutators

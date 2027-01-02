@@ -69,8 +69,8 @@ public sealed class TouchLayoutTests {
         var saved = DeviceLayoutDocument.Write(without, DeviceLayoutItems.None, kept: null, WindowButtonsRule.System);
         Assert.Equal(without, DeviceLayoutDocument.Read(saved!, WindowButtonsRule.System).Layout);
 
-        Assert.False(LayoutPieceKind.Widgets.IsRequiredByTouch);
-        Assert.True(LayoutPieceKind.OpenTabs.IsRequiredByTouch);
+        Assert.False(WindowButtonsRule.System.Keeps(LayoutPieceKind.Widgets));
+        Assert.True(WindowButtonsRule.System.Keeps(LayoutPieceKind.OpenTabs));
         // The Mac's Software Update shows among its widgets, so those stay.
         Assert.Contains(LayoutPieceKind.Widgets, DeviceLayout.Required(DevicePlatform.Desktop.WindowButtons));
     }

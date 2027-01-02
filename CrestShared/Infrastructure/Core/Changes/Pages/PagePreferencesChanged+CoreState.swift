@@ -1,6 +1,6 @@
 import Foundation
 
-extension PagePreferencesChanged {
+extension PagePreferencesChanged: FollowedChange {
     /// The core publishes the page preferences whole.
     @MainActor func apply(to state: CoreState) {
         state.pagePreferences = preferences

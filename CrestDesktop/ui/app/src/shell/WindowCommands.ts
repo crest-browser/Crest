@@ -1,7 +1,7 @@
 import { type BrowserCommand, type CommandPageFacts, type Intent, PerformCommand } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import { ShortcutKeys } from "../core/ShortcutKeys";
+import type { ShortcutKeys } from "../core/ShortcutKeys";
 import { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import type { WindowSettings } from "../settings/WindowSettings";
@@ -129,16 +129,24 @@ export class WindowCommands {
     }
 
     private async perform(command: BrowserCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
-        if (!window.dispatchEvent(new SidebarCommand(command, this.selectionKey(command)))) return false;
+        if (keys && !window.dispatchEvent(new SidebarCommand(keys.keys))) return false;
         const wasHolding = this.recentTabs.isHolding;
-        if (this.recentTabs.press(command, keys)) {
+        if (this.recentTabs.press(command, keys, () => void this.carryOut(command, keys, fromPalette))) {
             this.palette.giveWay();
             if (!wasHolding) this.recentTabs.takeKeys();
             return false;
         }
+        return this.carryOut(command, keys, fromPalette);
+    }
+
+    /** Runs `command` in the core, once no sidebar pick or held list took it. */
+    private async carryOut(command: BrowserCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
         // The sidebar's picks may stand in front of the tab, so what closes them first waits to know them.
         if (command.closesFront && !(await this.context.settled())) return false;
-        const context = !fromPalette && this.palette.isOpen ? this.context.behindPalette() : this.context.current();
+        const palette = fromPalette ? null : this.palette.model;
+        const context = palette
+            ? this.context.behindPalette(palette.origin.surface.startsNewTab)
+            : this.context.current();
         if (!fromPalette && !command.managesPalette) this.palette.dismiss();
         const pager = SpacePager.shared;
         const destination = command.spaceDirection ? pager.noteStep(command.spaceDirection) : null;
@@ -146,16 +154,6 @@ export class WindowCommands {
         const accepted = await this.send(PerformCommand({ command, context: { ...context, fromKeys: keys !== null } }));
         if (!accepted && destination) pager.abandon(destination);
         return accepted;
-    }
-
-    /** The keys `command` is bound to, which the sidebar selection answers before any command. */
-    private selectionKey(
-        command: BrowserCommand,
-    ): { code: number; control: boolean; shift: boolean; alt: boolean } | null {
-        const bound = this.session.core.state.shortcuts?.bindings.find((binding) => binding.command === command)?.keys;
-        const keys = bound ? new ShortcutKeys(bound) : null;
-        if (!keys || keys.code === null) return null;
-        return { code: keys.code, control: keys.control, shift: keys.shift, alt: keys.alt };
     }
 
     private async send(intent: Intent): Promise<boolean> {

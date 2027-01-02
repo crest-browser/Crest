@@ -7,6 +7,7 @@ extension ClosePage {
         guard let engines = binding.engines else { return }
         let page = binding.pages.removeValue(forKey: pageID)?.value
         binding.declinePrompts(of: pageID)
+        page?.contentRuleSession.cancelPendingNavigation()
         page?.formResubmission.withdraw()
         page?.engine.departure.withdraw()
         binding.stagedLinks = binding.stagedLinks.filter { $0.value.sourcePageID != pageID }

@@ -1,9 +1,9 @@
-using CrestCore.Application;
+using CrestCore.Contracts;
 
-namespace CrestCore.Contracts;
+namespace CrestCore.Application;
 
 /// The extension ID a store listing or one of its subpages names.
-public sealed record StoreListingExtension(string Address) : StandaloneQuery<StoreListingMatch> {
+internal static class StoreListingExtension {
     #region Static Variables
 
     private const string StoreHost = "chromewebstore.google.com";
@@ -13,12 +13,8 @@ public sealed record StoreListingExtension(string Address) : StandaloneQuery<Sto
 
     #region Actions - Answering
 
-    /// Reads the same listing positions as the native Apple listing parser.
-    internal override StoreListingMatch Answer(StandaloneContext context) => new(ExtensionId: Recognize());
-
-    /// Reads the answer for the page panel in the same core turn.
-    internal string? Recognize() {
-        if (!Uri.TryCreate(Address, UriKind.Absolute, out var url)
+    internal static string? Recognize(string address) {
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var url)
             || WebScheme.Named(url.Scheme)?.IsSecure != true
             || !url.IsDefaultPort
             || !string.Equals(url.Host, StoreHost, StringComparison.OrdinalIgnoreCase)) return null;

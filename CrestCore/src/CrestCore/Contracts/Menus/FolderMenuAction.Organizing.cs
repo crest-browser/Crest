@@ -18,7 +18,7 @@ public sealed partial class FolderMenuAction {
             if (subject.Folder.IsCollapsed)
                 turn.TryCommit(new CollapseFolder(subject.WorkspaceId, subject.SpaceId, subject.Folder.Id, Collapsed: false),
                     announces: false);
-            turn.Request(new BeginFolderRename(subject.SpaceId, folderId));
+            turn.Reply(new BeginFolderRename(subject.SpaceId, folderId));
         });
 
     public static readonly FolderMenuAction RenameFolder = Requesting(name: "renameFolder", MenuLabel.RenameFolder,

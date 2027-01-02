@@ -134,7 +134,7 @@ final class BrowserSidebarReorderState {
             shape == .pinnedTile || lift.section.usesGridOrdering
             ? targetSpace.flatMap(pinnedGeometry(in:)) : nil
         var previewGrid = pinned?.layout
-        if shape == .pinnedTile, previewGrid?.insertionIndex == nil { previewGrid?.insertionIndex = 0 }
+        if shape == .pinnedTile { previewGrid?.openPreviewGap() }
         let pinnedSize =
             pinned.flatMap { previewGrid?.frame(for: .gap, in: $0.frame)?.size }
             ?? BrowserTabDragPreviewLayout.pinnedSize
@@ -260,12 +260,10 @@ final class BrowserSidebarReorderState {
     func pinnedLayout(ids: [BrowserSidebarReorderItemID], in space: BrowserSpaceRuntimeAssignment)
         -> BrowserPinnedTabReorderLayout
     {
-        var result = BrowserPinnedTabReorderLayout(ids: ids)
-        guard let slots = picture.pinSlots[space.spaceID] else { return result }
-        result.liftedIDs = Set(slots.liftedIDs.map(BrowserSidebarReorderItemID.init))
-        if let id = lift?.item.id, result.liftedIDs.contains(id) { result.liftedID = id }
-        result.insertionIndex = slots.insertionIndex
-        return result
+        guard let slots = picture.pinSlots[space.spaceID] else { return BrowserPinnedTabReorderLayout(ids: ids) }
+        return BrowserPinnedTabReorderLayout(
+            ids: ids, liftedIDs: Set(slots.liftedIDs.map(BrowserSidebarReorderItemID.init)),
+            insertionIndex: slots.insertionIndex)
     }
 
     /// `space`'s pinned grid as the lift lays it out, and where it stands,
@@ -339,7 +337,7 @@ final class BrowserSidebarReorderState {
         geometry.hold()
         let registered = geometry.row(item.id, in: item.spaceAssignment)?.row
         let frame = registered?.frame
-        let rowIDs = item.selectionRowIDs
+        let rowIDs = plan?.rows ?? [item.id]
         lift = Lift(
             item: item,
             section: section,
@@ -440,9 +438,11 @@ final class BrowserSidebarReorderState {
 
     func end(suppressReleaseActivation: Bool = true) -> BrowserSidebarReorderDrop? {
         defer { reset(suppressesActivation: suppressReleaseActivation) }
-        guard picture.constraintMessage == nil, let lift, let plan = lift.plan, let place = picture.carry?.place
+        guard picture.constraintMessage == nil, let lift, let plan = lift.plan, let carry = picture.carry,
+            let place = carry.place
         else { return nil }
-        return BrowserSidebarReorderDrop(item: lift.item, place: place, plan: plan)
+        let destination = carry.targetedSpaceID ?? carry.aimedSpaceID ?? lift.item.spaceAssignment.spaceID
+        return BrowserSidebarReorderDrop(item: lift.item, place: place, destinationSpaceID: destination, plan: plan)
     }
 
     func cancel(session: BrowserDragSessionToken) {
@@ -508,5 +508,6 @@ extension BrowserSidebarReorderState: BrowserStoreFirstObservable {}
 struct BrowserSidebarReorderDrop: Equatable, Sendable {
     let item: BrowserSidebarReorderItem
     let place: SidebarLandingPlace
+    let destinationSpaceID: UUID
     let plan: BrowserSidebarLiftPlan
 }

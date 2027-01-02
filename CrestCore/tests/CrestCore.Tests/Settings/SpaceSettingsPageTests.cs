@@ -149,6 +149,41 @@ public sealed class SpaceSettingsPageTests {
 
     #region Actions - Commits
 
+    [Fact]
+    public void SpaceEditsStayWithinTheOpenProfileAndNeverCarryTheDownloadBookmark() {
+        using var device = new TestDevice(GuardedSession(withOpenSecondSpace: true));
+        var space = device.Authority.Current.Spaces[0];
+        var browsing = new SettingsSpaceTabEdit(SettingsSpaceTab.Browsing, device.Workspace, space.Id, space.ProfileId,
+            new SetSpaceAsksWhereToSave(space.Id, true));
+
+        Assert.Null(device.Query(browsing).Change);
+        Unlock(device.Send, device.Workspace, space.Id);
+        device.Send(new SetSpaceDownloadFolder(space.Id, new DownloadFolder("Private", [1, 2, 3])));
+        var form = SpaceTab(device, SettingsSpaceTab.Browsing, space.Id);
+        var toggle = Assert.IsType<SettingsSwitchControl>(Row(form, SettingsItem.AsksWhereToSaveDownloads).Control);
+        Assert.Equal(browsing.Edit, Assert.IsType<SettingsImmediateCommit>(toggle.Toggle).Intent);
+
+        var replacement = new DownloadFolder("Other", [4, 5, 6]);
+        var choose = new SetSpaceDownloadFolder(space.Id, replacement);
+        Assert.Null(device.Query(browsing with { Edit = choose }).Change);
+        using var desktop = SettingsDevice(DevicePlatform.Windows);
+        var other = desktop.Authority.Current.Spaces[0];
+        var picked = new SettingsSpaceTabEdit(SettingsSpaceTab.Browsing, desktop.Workspace, other.Id, other.ProfileId,
+            new SetSpaceDownloadFolder(other.Id, replacement));
+        Assert.IsType<SettingsImmediateCommit>(desktop.Query(picked).Change);
+        Assert.Null(device.Query(browsing with { ProfileId = Guid.NewGuid() }).Change);
+        Assert.Null(device.Query(browsing with { Edit = new SetSpaceAsksWhereToSave(device.Authority.Current.Spaces[1].Id, true) }).Change);
+        device.Send(choose);
+        var change = Assert.IsType<SettingsImmediateCommit>(device.Query(browsing).Change);
+        var updated = Assert.Single(device.Send(change.Intent).OfType<DownloadPreferencesChanged>());
+        Assert.Equal(new SpaceDownloadPreferences(space.Id, true, replacement), Assert.Single(updated.Spaces));
+
+        var reset = browsing with { Edit = new SetSpaceDownloadFolder(space.Id, null) };
+        Assert.IsType<SettingsImmediateCommit>(device.Query(reset).Change);
+        device.Send(new LockSpace(space.Id));
+        Assert.Null(device.Query(reset).Change);
+    }
+
     [Theory]
     [MemberData(nameof(SpaceTabPlatforms))]
     public void EveryBrowsingMenuOptionChoosesItselfAndLeavesTheOtherRows(string platformName) {
@@ -203,6 +238,10 @@ public sealed class SpaceSettingsPageTests {
             asked.ConfirmTitle);
         Assert.True(asked.IsDestructive);
         Assert.Equal(new SetSpaceRecordRetention(device.Workspace, space, DataRetentionCategory.History, DataRetention.OneDay), asked.Intent);
+        var edit = new SettingsSpaceTabEdit(SettingsSpaceTab.Privacy, device.Workspace, space,
+            device.Authority.Current.Space(space)!.ProfileId, asked.Intent);
+        Assert.Equal(asked, device.Query(edit).Change);
+        Assert.Null(device.Query(edit with { Tab = SettingsSpaceTab.Browsing }).Change);
         // Nothing changes until the person confirms.
         Assert.Equal(DataRetention.Forever, Kept(device, space).History);
 
@@ -255,16 +294,24 @@ public sealed class SpaceSettingsPageTests {
         var primary = FirstSpace(device);
         Assert.DoesNotContain(SpaceTab(device, SettingsSpaceTab.Privacy, primary).Sections,
             section => section.Section == SettingsSection.SpaceGroupSharing);
-        Assert.Equal(new SettingsLabelText(SettingsLabel.SignedOutOfSpace),
-            device.Query(new WebsiteDataRemoval(device.Workspace, primary, Guid.NewGuid())).Message);
+        var removal = device.Query(new WebsiteDataRemoval(device.Workspace, primary, Guid.NewGuid()));
+        Assert.Equal(new SettingsLabelText(SettingsLabel.SignedOutOfSpace), removal.Message);
 
         var subSpace = AddSubSpace(device, primary);
+        Assert.IsType<SpaceProfileChanged>(Assert.Throws<Rejected>(() => device.Send(removal.Intent)).Rejection);
 
         string name = device.Authority.Current.Space(primary)!.Settings.Name;
         Assert.Equal(new SettingsLabelNamedText(SettingsLabel.SharedBySubSpaces, new SettingsLiteralText(name)),
             Section(SpaceTab(device, SettingsSpaceTab.Privacy, subSpace), SettingsSection.SpaceGroupSharing).Footer);
         Assert.Equal(new SettingsLabelText(SettingsLabel.SignedOutOfGroup),
             device.Query(new WebsiteDataRemoval(device.Workspace, subSpace, Guid.NewGuid())).Message);
+        var clearing = device.Query(new BrowsingDataClearing(device.Workspace, subSpace, Guid.NewGuid(),
+            BrowsingDataRange.AllTime, BrowsingDataCategory.All));
+        Assert.Equal(SettingsLabel.ClearGroupBrowsingDataMessage, Assert.IsType<SettingsLabelTextPairText>(clearing.Message).Label);
+
+        device.Send(new SeparateSpace(device.Workspace, subSpace));
+        Assert.IsType<SpaceProfileChanged>(Assert.Throws<Rejected>(() => device.Send(clearing.Intent)).Rejection);
+        Assert.NotEmpty(device.Authority.Current.Space(primary)!.History);
     }
 
     [Fact]
@@ -278,9 +325,11 @@ public sealed class SpaceSettingsPageTests {
         Assert.Equal(new SettingsLabelNamedText(SettingsLabel.RemoveAllWebsiteDataQuestion, new SettingsLiteralText(space.Settings.Name)),
             asked.Title);
         Assert.True(asked.IsDestructive);
-        var deletion = Assert.IsType<DeleteBrowsingData>(asked.Intent);
+        var deletion = Assert.IsType<ClearSpaceBrowsingData>(asked.Intent);
         Assert.Equal((request, space.ProfileId, BrowsingDataRange.AllTime), (deletion.RequestId, deletion.ProfileId, deletion.Range));
         Assert.Equal(BrowsingDataCategory.All.Where(category => category.ClearsBySite), deletion.Categories);
+        device.Send(deletion);
+        Assert.NotEmpty(device.Authority.Current.Space(space.Id)!.History);
     }
 
     [Fact]
@@ -318,15 +367,21 @@ public sealed class SpaceSettingsPageTests {
     /// something that changes what the tab shows or refuses it.
     [Fact]
     public void EveryChangeASpacesTabDeclaresChangesWhatItShows() {
-        using var device = SettingsDevice(DevicePlatform.Desktop);
+        using var device = new TestDevice(TwoSpaceSession());
         var primary = FirstSpace(device);
-        var declared = typeof(SettingsSpaceTabContent).GetCustomAttribute<RefreshedByAttribute>()!.Changes;
-        List<Type> proven = [];
+        var declared = typeof(SettingsSpaceTabContent).GetCustomAttribute<RefreshedByAttribute<SettingsSpaceTab>>()!;
+        using var limited = SettingsDevice(DevicePlatform.Desktop, capabilities: []);
+        device.Register(EngineCapability.Permissions);
+        Assert.True(declared.Includes(SettingsSpaceTab.Privacy, typeof(EnginesChanged)));
+        Assert.Contains(SpaceTab(device, SettingsSpaceTab.Privacy, primary).Sections, section => section.Section == SettingsSection.SitePermissions);
+        Assert.DoesNotContain(SpaceTab(limited, SettingsSpaceTab.Privacy, FirstSpace(limited)).Sections,
+            section => section.Section == SettingsSection.SitePermissions);
+        List<Type> proven = [typeof(EnginesChanged)];
         void Proves<TChange>(Guid space, SettingsSpaceTab tab, Intent intent) where TChange : Change {
             var before = SpaceTab(device, tab, space);
             var changes = device.Send(intent);
             Assert.Contains(changes, change => change is TChange);
-            Assert.Contains(typeof(TChange), declared);
+            Assert.True(declared.Includes(tab, typeof(TChange)));
             Assert.NotEqual(Layout(before), Layout(SpaceTab(device, tab, space)));
             proven.Add(typeof(TChange));
         }
@@ -339,7 +394,7 @@ public sealed class SpaceSettingsPageTests {
         Proves<SitePermissionsChanged>(primary, SettingsSpaceTab.Privacy, new DecideSitePermission(primary,
             new SiteOrigin("https", "news.example", 443), SitePermission.Camera, null, SitePermissionDecision.DenyPersistently));
         Proves<DownloadPreferencesChanged>(primary, SettingsSpaceTab.Browsing,
-            new SetSpaceDownloads(new SpaceDownloadPreferences(primary, AsksWhereToSave: true, Folder: null)));
+            new SetSpaceAsksWhereToSave(primary, true));
         var window = device.Open(primary);
         var subSpace = Guid.NewGuid();
         Proves<SpacesChanged>(primary, SettingsSpaceTab.Browsing, new AddSubSpace(device.Workspace, window, subSpace, primary));
@@ -349,7 +404,7 @@ public sealed class SpaceSettingsPageTests {
         Assert.IsType<UnknownWorkspace>(Assert.Throws<Rejected>(() => SpaceTab(device, SettingsSpaceTab.Browsing, primary)).Rejection);
         proven.Add(typeof(WorkspaceClosed));
 
-        Assert.Equal(declared.Order(TypeNames.Instance), proven.Order(TypeNames.Instance));
+        Assert.Equal(declared.Changes.Order(TypeNames.Instance), proven.Order(TypeNames.Instance));
     }
 
     #endregion

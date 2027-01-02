@@ -2,7 +2,7 @@ import type { Attachment } from "svelte/attachments";
 
 import { PointerPress } from "../../core/PointerPress";
 import { SpecialKey } from "../../core/SpecialKey";
-import { WindowShortcuts } from "../WindowShortcuts.svelte";
+import { SurfaceFocus } from "../SurfaceFocus";
 import type { QuestionButton } from "./QuestionButton";
 import type { SheetQuestion } from "./SheetQuestion";
 import { WindowQuestion } from "./WindowQuestion";
@@ -249,7 +249,7 @@ export class QuestionSheetModel {
 
     /** Words typed on without looking up answer nothing, their spaces included. */
     private noticeTyping(event: KeyboardEvent): void {
-        const typesInSheet = event.target instanceof Element && WindowShortcuts.editsText(event.target);
+        const typesInSheet = event.target instanceof Element && SurfaceFocus.editsText(event.target);
         if (event.key.length === 1 && !typesInSheet)
             this.typingEndsAt = event.timeStamp + QuestionSheetModel.armingDelay;
     }

@@ -20,7 +20,6 @@ import type { SheetQuestion } from "../questions/SheetQuestion";
 import type { PromptedQuestions, WindowQuestions } from "../questions/WindowQuestions.svelte";
 import { ConsentChoice } from "./ConsentChoice.svelte";
 import type { ExtensionInstallReview } from "./ExtensionInstallReview";
-import { ExtensionRemoval } from "./ExtensionRemoval.svelte";
 import { ExternalApplicationPrompts } from "./ExternalApplicationPrompts.svelte";
 import { LoginPrompts } from "./LoginPrompts.svelte";
 import { PermissionChoice } from "./PermissionChoice.svelte";
@@ -75,7 +74,6 @@ export class WindowPrompts implements PromptedQuestions {
      */
     private readonly choosing: Map<string, Promise<void>>;
     private readonly places: PromptPlaces;
-    private readonly removal: ExtensionRemoval;
     private readonly externalApplications: ExternalApplicationPrompts;
 
     /** The questions quitting asks in this window, which the sheet asks before any other. */
@@ -92,14 +90,8 @@ export class WindowPrompts implements PromptedQuestions {
         return this.quitting.sheet;
     }
 
-    /**
-     * The question the window's sheet asks now: one quitting asks, an
-     * extension's removal the person asked for, or else the oldest listed
-     * prompt, either of the last not already answered here.
-     */
+    /** The first listed prompt the window has not answered. */
     public get sheet(): SheetQuestion | null {
-        const removal = this.removal.sheet;
-        if (removal && !this.answering.has(removal.key)) return removal;
         return (
             this.places.sheets.find((question) => !this.answering.has(question.key)) ?? this.externalApplications.sheet
         );
@@ -135,7 +127,6 @@ export class WindowPrompts implements PromptedQuestions {
         this.places = $derived(
             new PromptPlaces(this, this.queue.current?.waiting ?? [], this.queue.current?.reviews ?? []),
         );
-        this.removal = new ExtensionRemoval(session, this);
         this.externalApplications = new ExternalApplicationPrompts(session, showsPage);
         this.quitting = new QuitQuestions(session);
         this.login = new LoginPrompts(session);
@@ -204,13 +195,12 @@ export class WindowPrompts implements PromptedQuestions {
      * no longer lists, or one already answered, does nothing.
      */
     public answer(promptId: string, move: PromptMove, form: PromptForm): void {
-        if (this.answering.has(promptId) || !(this.places.listed.has(promptId) || this.removal.lists(promptId))) {
+        if (this.answering.has(promptId) || !this.places.listed.has(promptId)) {
             form.clear();
             return;
         }
         this.answering.add(promptId);
         performPromptMove(move, new PromptAnswering(this, promptId, form));
-        this.removal.answered(promptId);
     }
 
     /**

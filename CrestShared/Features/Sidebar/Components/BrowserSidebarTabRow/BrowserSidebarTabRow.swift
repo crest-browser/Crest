@@ -33,7 +33,7 @@ struct BrowserSidebarTabRow: View {
 
     var body: some View {
         let configuration = self.configuration
-        let interaction = self.interaction
+        let interaction = self.interaction(for: configuration)
         let statusSource = BrowserTabStatusSource(
             tabID: tab.id, context: context, canAct: { configuration.isCurrentAndUnlocked })
         let statusMarks =
@@ -60,7 +60,7 @@ struct BrowserSidebarTabRow: View {
         )
         .modifier(BrowserSidebarCarriedRow(tabID: tab.id))
         .environment(\.browserDragCard, dragPicture)
-        .onChange(of: runtimeAssignment) { _, assignment in
+        .onChange(of: configuration.runtimeAssignment) { _, assignment in
             // A list's cell that shows the next tab in the same place, as
             // when the tab above it closes, is still under the pointer: the
             // pointer never left it, so nothing would say it is there again.
@@ -124,15 +124,16 @@ struct BrowserSidebarTabRow: View {
         }
     }
 
-    private var interaction: BrowserSidebarTabRowInteractionContext {
+    private func interaction(for configuration: BrowserSidebarTabRowConfiguration)
+        -> BrowserSidebarTabRowInteractionContext
+    {
         BrowserSidebarTabRowInteractionContext(
             isHovering: hoverBinding,
-            isRenaming: isRenaming,
+            isRenaming: configuration.presents(renameRequest),
             draftTitle: $draftTitle,
-            isChoosingIcon: iconPresentation,
+            isChoosingIcon: configuration.presentation(for: $iconRequest) { selectionStage?.willEditRow?(tab.id) },
             activate: activate,
             beginRenaming: beginRenaming,
-            beginChangingIcon: beginChangingIcon,
             setEmojiIcon: setRequestedTabEmoji,
             resetIcon: clearRequestedTabIcon,
             commitTitle: commitTitle,
@@ -155,65 +156,24 @@ struct BrowserSidebarTabRow: View {
         guard configuration.isCurrentAndUnlocked else { return }
         selectionStage?.willEditRow?(tab.id)
         draftTitle = tab.shownTitle
-        renameRequest = runtimeAssignment
-    }
-
-    private func beginChangingIcon() {
-        guard configuration.isCurrentAndUnlocked else { return }
-        selectionStage?.willEditRow?(tab.id)
-        iconRequest = runtimeAssignment
-    }
-
-    private var iconPresentation: Binding<Bool> {
-        Binding {
-            iconRequest == runtimeAssignment
-                && configuration.isAvailableForDisplay
-        } set: { isPresented in
-            if isPresented {
-                beginChangingIcon()
-            } else {
-                iconRequest = nil
-            }
-        }
+        renameRequest = configuration.runtimeAssignment
     }
 
     private func setRequestedTabEmoji(_ emoji: String) {
-        guard let request = iconRequest,
-            request == runtimeAssignment,
-            configuration.isCurrentAndUnlocked
-        else { return }
-        context.browser.setTabEmojiIcon(
-            emoji,
-            for: request.tabID,
-            matching: configuration.assignment
-        )
+        guard configuration.accepts(iconRequest) else { return }
+        context.browser.setTabEmojiIcon(emoji, for: tab.id, matching: configuration.assignment)
     }
 
     private func clearRequestedTabIcon() {
-        guard let request = iconRequest,
-            request == runtimeAssignment,
-            configuration.isCurrentAndUnlocked
-        else { return }
-        context.browser.clearTabIcon(
-            for: request.tabID,
-            matching: configuration.assignment
-        )
+        guard configuration.accepts(iconRequest) else { return }
+        context.browser.clearTabIcon(for: tab.id, matching: configuration.assignment)
     }
 
     private func commitTitle() {
         guard let request = renameRequest else { return }
         renameRequest = nil
-        guard request == runtimeAssignment,
-            configuration.isCurrentAndUnlocked
-        else { return }
-        context.browser.setTabCustomTitle(
-            draftTitle,
-            for: request.tabID,
-            matching: BrowserSpaceRuntimeAssignment(
-                spaceID: request.spaceID,
-                profileID: request.profileID
-            )
-        )
+        guard configuration.accepts(request) else { return }
+        context.browser.setTabCustomTitle(draftTitle, for: request.tabID, matching: request.spaceAssignment)
     }
 
     private func cancelTitleEditing() {
@@ -223,18 +183,7 @@ struct BrowserSidebarTabRow: View {
     }
 
     private func dismissFromAuxiliaryClick() {
-        let configuration = self.configuration
-        guard configuration.isCurrentAndUnlocked else { return }
-        BrowserTabMiddleClickAction(for: tab.placement).perform(on: configuration)
-    }
-
-    private var isRenaming: Bool {
-        renameRequest == runtimeAssignment
-            && configuration.isAvailableForDisplay
-    }
-
-    private var runtimeAssignment: BrowserTabRuntimeAssignment {
-        BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: context.space.id, profileID: context.space.profileID)
+        configuration.middleClick()
     }
 }
 

@@ -25,7 +25,7 @@ extension BrowserPage {
                 _ = await download.cancel()
                 return
             }
-            startDownload(download, in: webView, isUserInitiated: true)
+            startRequestedDownload(download)
         }
     }
 

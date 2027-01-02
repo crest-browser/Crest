@@ -2,7 +2,7 @@ import { type SettingsCommit, SettingsLabel } from "@crest/contracts";
 
 import { MenuLine } from "../shell/ContextMenu/MenuLine";
 import { MenuView } from "../shell/ContextMenu/MenuView";
-import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+import type { SettingsPageModel } from "./SettingsPageModel";
 import SettingsResetRowView from "./SettingsResetRowView.svelte";
 
 /**
@@ -33,7 +33,7 @@ export class SettingsResetLine extends MenuLine {
     // #region Actions - Choosing
 
     public perform(): void {
-        this.page.commit(this.reset);
+        this.page.commits.commit(this.reset);
     }
 
     // #endregion

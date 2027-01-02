@@ -84,7 +84,7 @@ export class SidebarRowMotion {
         this.lift = lift;
         this.selection = selection;
         $effect(() => {
-            void session.coreVersion;
+            void session.appearance.current.tabContentScale;
             void sidebar.projection;
             void sidebar.shownTabId;
             void sidebar.element;
@@ -161,8 +161,9 @@ export class SidebarRowMotion {
         const origin = page.getBoundingClientRect();
         const scrollTop = page.querySelector(".tab-list")?.scrollTop ?? 0;
         const after = this.rowsIn(page);
-        const frames = new Map(Array.from(after.values(), (element) => [element, this.frame(element)]));
         if (!reduces && (!this.lift.current || this.pinProjectionChanged) && this.resting.size) {
+            const frames = new Map<HTMLElement, RowFrame>();
+            for (const element of after.values()) frames.set(element, this.frame(element));
             this.settle(after, frames, page, timing, origin, scrollTop);
         }
         this.resting.clear();

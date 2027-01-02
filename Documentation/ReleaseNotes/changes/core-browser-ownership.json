@@ -1,0 +1,380 @@
+{
+  "entries": [
+    {
+      "id": "desktop-extensions-button-opens-list",
+      "category": "fixed",
+      "message": "The Extensions button opens the list of extensions for the current site.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "quick-window-open-link-beside",
+      "category": "fixed",
+      "message": "Opening a link from a Quick Window in another Quick Window now loads the link.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "return-shared-pin-to-saved-address",
+      "category": "fixed",
+      "message": "Return to Saved Address brings a shared pin back to its saved page even when you opened it in another Space."
+    },
+    {
+      "id": "open-new-space-editor-once",
+      "category": "fixed",
+      "message": "Creating a Space or Sub-Space from a menu opens one editor with the name ready to type.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "shared-tab-page-lifecycle",
+      "category": "internal",
+      "message": "The core decides when to start a tab, which window can release its page and which histories can stay on disk."
+    },
+    {
+      "id": "shared-browser-command-decisions",
+      "category": "internal",
+      "message": "Library commands, sidebar keys, quit confirmation, Tidy eligibility, engine capabilities and maintenance schedules now use shared core rules."
+    },
+    {
+      "id": "core-library-and-sidebar-actions",
+      "category": "internal",
+      "message": "The core handles Library filters, sidebar selection and Space ordering. Menu replies go back to the view that asked for them."
+    },
+    {
+      "id": "window-library-drafts",
+      "category": "improved",
+      "message": "Each window keeps its own Library searches and filters as you switch lists. Closing the Library, switching Spaces or locking a Space clears them."
+    },
+    {
+      "id": "shared-sidebar-lift-and-landing",
+      "category": "internal",
+      "message": "The core resolves the rows in a sidebar drag and identifies the tabs and folders that land after a move or copy."
+    },
+    {
+      "id": "shared-palette-navigation",
+      "category": "internal",
+      "message": "The command palette uses shared rules for keyboard navigation, scoped searches and address completion."
+    },
+    {
+      "id": "shortcut-conflict-review",
+      "category": "fixed",
+      "message": "Confirming a shortcut replacement can no longer take keys that changed hands while the question was open.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "settings-search-includes-child-pages",
+      "category": "improved",
+      "message": "Searching Settings for a nested page also finds the page that opens it.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "library-clear-reviewed-results",
+      "category": "fixed",
+      "message": "Changing a Library search or filter now cancels an earlier Clear confirmation."
+    },
+    {
+      "id": "library-filter-before-drawing",
+      "category": "improved",
+      "message": "Searching long histories and grouping repeated visits in the Library use less memory."
+    },
+    {
+      "id": "sidebar-selection-work",
+      "category": "improved",
+      "message": "Selecting and moving tabs in a long sidebar uses less memory."
+    },
+    {
+      "id": "palette-rank-once",
+      "category": "improved",
+      "message": "The command palette uses less memory to search tabs and history as you type."
+    },
+    {
+      "id": "settings-native-tabs",
+      "category": "internal",
+      "message": "Resolve Settings destinations, available pages and native tab reuse in the core."
+    },
+    {
+      "id": "layout-folded-actions",
+      "category": "fixed",
+      "message": "Toolbar menus now leave out hidden buttons and controls that need their own place on the toolbar.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "layout-measurement-reuse",
+      "category": "internal",
+      "message": "Reuse unchanged row placements and measure toolbar overflow in the core."
+    },
+    {
+      "id": "commands-share-readiness",
+      "category": "internal",
+      "message": "Share command availability across toolbar controls, menus and shortcuts and reuse window facts while checking them."
+    },
+    {
+      "id": "library-present-rows",
+      "category": "internal",
+      "message": "Share Library row descriptions and avoid preparing visits that a search excludes."
+    },
+    {
+      "id": "library-download-progress",
+      "category": "internal",
+      "message": "Let download progress update its row without refreshing a whole Library list."
+    },
+    {
+      "id": "library-page-long-lists",
+      "category": "improved",
+      "message": "Long Library lists open faster and load more results as you scroll."
+    },
+    {
+      "id": "library-transfer-updates",
+      "category": "improved",
+      "message": "Download progress updates use less processing time, especially with many files in the Library."
+    },
+    {
+      "id": "keep-webkit-filter-lists",
+      "category": "fixed",
+      "message": "Crest avoids recompiling unchanged content blockers at startup.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "settings-extension-icons-refresh",
+      "category": "fixed",
+      "message": "Extension icons finish loading in Settings even when another part of the window updates.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "library-results-keep-place",
+      "category": "fixed",
+      "message": "Long Library lists keep your place when their contents change."
+    },
+    {
+      "id": "library-window-clear-review",
+      "category": "internal",
+      "message": "Keep the records for Clear and Library row menus in the window that owns them."
+    },
+    {
+      "id": "content-rule-preparation-memory",
+      "category": "internal",
+      "message": "Avoid temporary copies when preparing content blockers for WebKit.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "sidebar-settings-subscriptions",
+      "category": "internal",
+      "message": "Refresh sidebar controls and Settings only when the data they use changes.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "blocking-sites-shared-search",
+      "category": "internal",
+      "message": "Share site search and actions in Ad Blocking settings across platforms."
+    },
+    {
+      "id": "library-refresh-loaded-rows",
+      "category": "improved",
+      "message": "Long Library lists refresh in fewer steps while keeping your place."
+    },
+    {
+      "id": "password-inventory-changes",
+      "category": "fixed",
+      "message": "Password searches keep working while pages load, and saved changes appear across windows.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "shared-find-library-actions",
+      "category": "internal",
+      "message": "Share Find direction and Library opening actions across platforms."
+    },
+    {
+      "id": "webkit-protect-first-page",
+      "category": "fixed",
+      "message": "Pages opened at launch wait up to two seconds for content blocking, which usually avoids an unprotected first load and a second reload.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "library-clear-download-batch",
+      "category": "improved",
+      "message": "Clearing many completed downloads updates the Library in one pass."
+    },
+    {
+      "id": "library-desktop-history-labels",
+      "category": "improved",
+      "message": "Long History lists load faster and use less memory.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "shared-new-tab-palette",
+      "category": "internal",
+      "message": "The core routes New Tab and identifies commands that need a snapshot of the open tabs."
+    },
+    {
+      "id": "chromium-first-request-protection",
+      "category": "fixed",
+      "message": "Chromium checks the first page’s scripts and other resources against your local blocking rules as soon as they’re ready.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "mac-open-current-space",
+      "category": "improved",
+      "message": "Windows open faster and use less memory when you have multiple Spaces.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "library-active-profile-refresh",
+      "category": "improved",
+      "message": "The Library stays responsive with many downloads, even while files finish in another profile."
+    },
+    {
+      "id": "shared-library-page-actions",
+      "category": "internal",
+      "message": "Share History and Archive actions between rows and tiles, scoped to the active Library view."
+    },
+    {
+      "id": "library-preview-download-badges",
+      "category": "improved",
+      "message": "Large Libraries use less memory when previewing results and mark downloads seen in one update."
+    },
+    {
+      "id": "menu-copy-page-state",
+      "category": "improved",
+      "message": "Menus and sidebar drops do less work in Spaces with many tabs.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "shared-download-progress",
+      "category": "internal",
+      "message": "Use the same transfer totals for the Dock, taskbar and Library badges."
+    },
+    {
+      "id": "large-download-list-progress",
+      "category": "improved",
+      "message": "Updating download progress takes less work when you have a long download history."
+    },
+    {
+      "id": "library-combined-archive-matches",
+      "category": "internal",
+      "message": "Reuse archive matches when listing closed tabs alongside browsing history."
+    },
+    {
+      "id": "sidebar-dismissal-choices",
+      "category": "internal",
+      "message": "Use the same rules for tab buttons and middle clicks across the sidebar and tab strips."
+    },
+    {
+      "id": "quick-window-palette-selections",
+      "category": "internal",
+      "message": "Let the core choose how Quick Windows handle tab, archive and Space results.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "shared-desktop-search-and-setup-home",
+      "category": "internal",
+      "message": "Share Search settings and the final setup page across desktop browsers.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "drag-search-palette-sections",
+      "category": "improved",
+      "message": "Drag command palette sections into order in Search settings.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "shared-desktop-appearance-tabs-links-setup",
+      "category": "internal",
+      "message": "Share Appearance, Tabs, Links and setup forms across desktop browsers.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "setup-space-groups-in-core",
+      "category": "internal",
+      "message": "Build the setup list from Space identities and groups without copying tabs or history."
+    },
+    {
+      "id": "localized-shared-desktop-forms",
+      "category": "improved",
+      "message": "More of Settings and setup is available in Arabic, with right-to-left controls.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "shared-desktop-general-privacy-and-updates",
+      "category": "internal",
+      "message": "Share General, Privacy, Ad Blocking, Advanced and About forms across desktop platforms.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "leaner-browser-startup-and-forms",
+      "category": "internal",
+      "message": "Reduce temporary allocations when preparing content filters and switching Settings pages."
+    },
+    {
+      "id": "shared-desktop-shortcuts-and-space-settings",
+      "category": "improved",
+      "message": "Shortcuts and the Browsing and Privacy tabs for each Space now use the same controls across desktop platforms.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "space-settings-confirmation-ownership",
+      "category": "fixed",
+      "message": "Crest now explains when clearing browsing data affects a group of Spaces and cancels outdated confirmations."
+    },
+    {
+      "id": "custom-filters-full-size-on-mac",
+      "category": "fixed",
+      "message": "Save custom ad blocking rules up to the full 512 KB limit.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "leaner-session-restore-and-page-refresh",
+      "category": "internal",
+      "message": "Avoid repeated work when restoring tabs, reading sync changes and refreshing Settings."
+    },
+    {
+      "id": "refresh-permissions-after-regrouping",
+      "category": "fixed",
+      "message": "Saved site permissions now stay up to date when a Space joins or leaves a group."
+    },
+    {
+      "id": "link-settings-for-the-current-window",
+      "category": "fixed",
+      "message": "Links settings now use the Space shown in the current window.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "localized-settings-confirmations",
+      "category": "fixed",
+      "message": "Space privacy settings now open correctly in Arabic, including confirmations for shorter history retention.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "webkit-changed-flags-count",
+      "category": "fixed",
+      "message": "Changed Only in WebKit Feature Flags now matches the count and excludes the separate frame-rate setting.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "apply-default-zoom-to-open-pages",
+      "category": "fixed",
+      "message": "Open pages now follow changes to the default zoom while keeping any zoom you chose for a site.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "sidebar-reveal-width-feedback",
+      "category": "fixed",
+      "message": "Adjusting the sidebar reveal width shows a preview along the edge of the window again.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "shared-desktop-media-sessions",
+      "category": "improved",
+      "message": "Hiding a Now Playing card now keeps it hidden across windows until playback starts again.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "shared-settings-and-import-actions",
+      "category": "internal",
+      "message": "Use shared actions for Settings, shortcuts and browser import, and remove superseded platform forms."
+    },
+    {
+      "id": "desktop-space-templates",
+      "category": "improved",
+      "message": "A Space's appearance starts with templates, each a full set of icon and colors, and choosing an icon keeps the Space's colors.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

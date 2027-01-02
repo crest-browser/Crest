@@ -162,15 +162,15 @@ public sealed partial class SelectionMenuAction {
                 SidebarReselection.Items.Apply(turn, subject, before);
                 if (opensSavedTabs)
                     turn.TryCommit(new ExpandSavedTabs(subject.WorkspaceId, subject.SpaceId, IsExpanded: true), announces: false);
-                turn.Request(new BeginFolderRename(subject.SpaceId, folderId));
+                turn.Reply(new BeginFolderRename(subject.SpaceId, folderId));
             });
     }
 
-    /// A row that asks the platform for the action `action` makes in the
+    /// A row that delivers what `action` makes in the
     /// turn the row was chosen in.
     private static SelectionMenuAction Requesting(string name, MenuLabel label, string symbol,
-        Func<SelectionMenuSubject, CommandTurn, PlatformAction> action, Func<SelectionMenuSubject, bool> offers) =>
-        new(name, label, symbol, offers, _ => true, (subject, turn) => turn.Request(action(subject, turn)));
+        Func<SelectionMenuSubject, CommandTurn, IMenuRequest> action, Func<SelectionMenuSubject, bool> offers) =>
+        new(name, label, symbol, offers, _ => true, (subject, turn) => action(subject, turn).Deliver(turn));
 
     /// Whether the picks hold a tab, on its own or in a picked folder.
     private static bool HoldsTabs(SelectionMenuSubject subject) => subject.Count > 0;

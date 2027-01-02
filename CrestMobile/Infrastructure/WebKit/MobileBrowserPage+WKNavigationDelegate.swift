@@ -1,11 +1,9 @@
 import Dispatch
-import Observation
 import UIKit
-import UniformTypeIdentifiers
 import WebKit
 
 extension MobileBrowserPage: WKNavigationDelegate {
-    private func downloadFeedbackSource(
+    func downloadFeedbackSource(
         for destinationURL: URL?,
         in webView: WKWebView
     ) -> BrowserDownloadFeedbackSource? {
@@ -74,16 +72,6 @@ extension MobileBrowserPage: WKNavigationDelegate {
         webKitPage.resetAutomaticDownloads()
     }
 
-    func webView(
-        _ webView: WKWebView,
-        didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation?
-    ) {
-        guard isCurrentNavigation(navigation),
-            let redirectedURL = webView.url
-        else { return }
-        reporter.redirected(to: redirectedURL)
-    }
-
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         guard isCurrentNavigation(navigation) else { return }
         completeNavigation()
@@ -145,47 +133,17 @@ extension MobileBrowserPage: WKNavigationDelegate {
         decideResponsePolicy(for: navigationResponse, in: webView, decisionHandler: decisionHandler)
     }
 
-    func webView(
-        _ webView: WKWebView,
-        navigationAction: WKNavigationAction,
-        didBecome download: WKDownload
-    ) {
-        let feedbackSource = downloadFeedbackSource(
-            for: navigationAction.request.url,
-            in: webView
-        )
-        startDownload(download, feedbackSource: feedbackSource)
-        discardDownloadOnlySurfaceIfNeeded()
-    }
-
-    func webView(
-        _ webView: WKWebView,
-        navigationResponse: WKNavigationResponse,
-        didBecome download: WKDownload
-    ) {
-        let feedbackSource = downloadFeedbackSource(
-            for: download.originalRequest?.url
-                ?? navigationResponse.response.url,
-            in: webView
-        )
-        startDownload(download, feedbackSource: feedbackSource)
-        discardDownloadOnlySurfaceIfNeeded()
-    }
-
     /// Downloads `url` because the person chose to from a link's menu.
     func downloadLinkedFile(_ url: URL) {
         Task { @MainActor [weak self] in
             guard let self else { return }
             let download = await webView.startDownload(using: URLRequest(url: url))
-            webKitPage.startDownload(download, isUserInitiated: true)
+            startRequestedDownload(download)
         }
     }
 
-    /// Hands a download the page's web view started to WebKit's binding, which
-    /// runs it as the engine's own, and shows it leaving from where the
-    /// person started it. Only Crest's trusted activation bridge counts it as
-    /// the person's own.
-    private func startDownload(_ download: WKDownload, feedbackSource: BrowserDownloadFeedbackSource?) {
+    /// On iPhone and iPad the feedback appears as the download leaves the page.
+    func prepareDownloadFeedback(_ feedbackSource: BrowserDownloadFeedbackSource?, for download: WKDownload) {
         if let feedbackSource {
             downloadCenter.presentFeedback(
                 BrowserDownloadFeedbackEvent(
@@ -194,21 +152,6 @@ extension MobileBrowserPage: WKNavigationDelegate {
                         named: download.originalRequest?.url?.lastPathComponent ?? ""),
                     source: feedbackSource))
         }
-        webKitPage.startDownload(
-            download,
-            isUserInitiated: feedbackSource != nil)
-    }
-
-    func webView(
-        _ webView: WKWebView,
-        didReceive challenge: URLAuthenticationChallenge,
-        completionHandler:
-            @escaping @MainActor @Sendable (
-                URLSession.AuthChallengeDisposition,
-                URLCredential?
-            ) -> Void
-    ) {
-        answerChallenge(challenge, completionHandler: completionHandler)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

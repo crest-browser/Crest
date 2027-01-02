@@ -10,33 +10,26 @@ import {
     type PaletteCommitMove,
     type PaletteCopyMove,
     type PaletteFrame,
+    type PaletteKey,
     type PaletteKeyChoice,
-    PaletteLabel,
     PaletteMatches,
+    PaletteMatchesStatics,
     type PaletteMove,
     type PaletteMovePerformer,
-    type PaletteNarrowing,
+    type PaletteNarrowMove,
     type PaletteNativeOpenMove,
     type PaletteNextMove,
     type PaletteOpenExternalMove,
     type PaletteOrigin,
     type PaletteProviderChip,
-    PaletteProviderFilter,
-    type PaletteProviderMove,
     type PaletteRankedGroup,
     type PaletteRankedRow,
     type PaletteRemoteReply,
-    PaletteRowKind,
-    type PaletteScope,
-    PaletteScopeFilter,
-    type PaletteScopeMove,
     type PaletteSettingsMove,
     type PaletteSpaceMove,
-    PaletteSurface,
     PaletteUnfiltered,
     performPaletteMove,
     type RememberPalettePick,
-    type SearchProvider,
     type SettingsDestination,
     type ShortcutModifiers,
 } from "@crest/contracts";
@@ -45,6 +38,7 @@ import { CoreRejection } from "@crest/core-client";
 import type { Session } from "../Session";
 import { SpaceAccess } from "../spaces/SpaceAccess";
 import { CompletionEditing, type CompletionInsertion } from "./CompletionEditing";
+import { PaletteKeyActions } from "./PaletteKeyActions";
 import { PaletteSuggestionFetch } from "./PaletteSuggestionFetch";
 
 // #region Types
@@ -66,7 +60,7 @@ export interface PaletteHost {
     /** Runs a command through the window and reports acceptance. */
     runCommand(command: BrowserCommand): Promise<boolean>;
     /** Requests the Settings page through the window and reports acceptance. */
-    openSettings(destination: SettingsDestination): boolean;
+    openSettings(destination: SettingsDestination): boolean | Promise<boolean>;
     /** Copies a literal answer through the window clipboard. */
     copy(text: string): void;
     /** Commits once at the pager handoff. */
@@ -96,7 +90,8 @@ interface PaletteKeyPress {
     /** The source's access when the key was pressed. */
     readonly access: PaletteSourceAccess;
     /** The move as pressed, including its original modifiers. */
-    readonly perform: (model: PaletteInteraction) => void;
+    readonly key: PaletteKey;
+    readonly mask: ShortcutModifiers;
 }
 
 interface PaletteSourceAccess {
@@ -116,17 +111,14 @@ export class PaletteInteraction implements PaletteMovePerformer {
     private readonly editor: CompletionEditing;
     private readonly suggestions: PaletteSuggestionFetch;
     private readonly stop: () => void;
-    private readonly interactive: boolean;
     private frame = $state.raw<PaletteFrame | null>(null);
     private ranked = $state.raw<readonly PaletteRankedRow[]>([]);
     private edit = $state(0);
     private editRevision = $state(0);
     private shownRevision = $state<number | null>(null);
-    private chosen = $state<string | null>(null);
-    private enteredProvider = $state.raw<SearchProvider | null>(null);
-    private enteredScope = $state.raw<PaletteScope | null>(null);
+    private chosen = $state.raw<PaletteRankedRow | undefined>(undefined);
+    private entered = $state.raw<PaletteNarrowMove | null>(null);
     private field = $state.raw<PaletteField | null>(null);
-    private narrowing: PaletteNarrowing;
     private requested: PaletteMatches | null;
     /** The latest row key waiting for its edit's first rank. */
     private heldKey: PaletteKeyPress | null;
@@ -162,8 +154,14 @@ export class PaletteInteraction implements PaletteMovePerformer {
     }
 
     /** The highlighted row in the drawn frame. */
-    public get selectedId(): string | null {
+    public get selected(): PaletteRankedRow | undefined {
         return this.chosen;
+    }
+
+    /** The only row the core lets Return run with the list hidden. */
+    public get location(): PaletteRankedRow | undefined {
+        const index = this.frame?.locationIndex;
+        return index == null ? undefined : this.ranked[index];
     }
 
     /** A model-driven replacement can dispatch a native input event synchronously. */
@@ -178,26 +176,19 @@ export class PaletteInteraction implements PaletteMovePerformer {
 
     /** The offered chips in their core order. */
     public get chips(): readonly PaletteProviderChip[] {
-        if (this.enteredProvider || this.enteredScope) return [];
+        if (this.entered) return [];
         return this.frame?.providerChips ?? [];
     }
 
-    /** The provider the field is currently searching. */
-    public get provider(): SearchProvider | null {
-        return this.enteredProvider;
+    /** The search, including its field labels and the filter for the next query. */
+    public get search(): PaletteNarrowMove | null {
+        return this.entered;
     }
 
-    /** The scope to which the field is narrowed. */
-    public get scope(): PaletteScope | null {
-        return this.enteredScope;
+    /** A swipe preview ranks a read-only stand-in for the card that will take focus. */
+    private get interactive(): boolean {
+        return !this.origin.surface.usesRememberedTabAsStandIn;
     }
-
-    /** The field's current words, retaining the latest narrowing during a request. */
-    public fieldText = $state.raw<PaletteFrame["field"]>({
-        placeholder: PaletteLabel.placeholder.text,
-        leaveSearchTitle: null,
-        leaveSearchLabel: null,
-    });
 
     /** Whether the field is empty or still holds what it opened with, so Paste and Go may show. */
     private get offersPasteboard(): boolean {
@@ -228,13 +219,11 @@ export class PaletteInteraction implements PaletteMovePerformer {
     // #region Constructors
 
     /** Starts ranking while the host lays out the field. */
-    public constructor(host: PaletteHost, origin: PaletteOrigin, text: string, interactive: boolean) {
+    public constructor(host: PaletteHost, origin: PaletteOrigin, text: string) {
         this.host = host;
         this.origin = origin;
         this.text = text;
-        this.interactive = interactive;
         this.editor = new CompletionEditing();
-        this.narrowing = PaletteUnfiltered();
         this.requested = null;
         this.heldKey = null;
         this.rankInFlight = false;
@@ -275,11 +264,11 @@ export class PaletteInteraction implements PaletteMovePerformer {
     /** Updates native facts and starts ranking each committed edit once. */
     public update(text: string, start: number, end: number, composing: boolean): void {
         const couldPropose = this.editor.canPropose(this.text);
-        this.editor.update(text, start, end, composing);
+        if (!this.editor.update(text, start, end, composing)) return;
         this.edit += 1;
         if (composing || this.installingEntry) return;
         if (text !== this.text) {
-            this.chosen = this.ranked[0]?.id ?? null;
+            this.chosen = this.ranked[0];
             this.text = text;
             this.ask();
             return;
@@ -293,7 +282,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
      * opened with, as the Mac's palette offers the pasteboard it read.
      */
     public offerPasteboard(text: string | null): void {
-        if (this.closed || !text) return;
+        if (this.closed || !text || text.length > PaletteMatchesStatics.maximumPasteboardAddressLength) return;
         this.pasteboard = text;
         if (!this.offersPasteboard) return;
         if (this.heldKey) {
@@ -311,15 +300,14 @@ export class PaletteInteraction implements PaletteMovePerformer {
     /** Hides the offer for the current edit. */
     public rejectCompletion(): void {
         if (this.closed) return;
-        this.editor.reject();
-        this.edit += 1;
+        if (this.editor.reject()) this.edit += 1;
     }
 
     /** Accepts the visible completion without waiting for the next frame. */
     public acceptCompletion(): boolean {
         const completion = this.completion;
         if (!completion || !this.field) return false;
-        this.editor.reject();
+        this.rejectCompletion();
         this.field.applyCompletion(this.editor.insertion(completion));
         this.rejectCompletion();
         return true;
@@ -328,16 +316,16 @@ export class PaletteInteraction implements PaletteMovePerformer {
     /** Fills the selected row's full URL into the field for editing, leaving any active narrowing. */
     public fillSelectedAddress(): boolean {
         if (this.closed || !this.hasCurrentFrame || !this.editor.isAtEnd || !this.field) return false;
-        const row = this.ranked.find((candidate) => candidate.id === this.chosen) ?? this.ranked[0];
+        const row = this.chosen ?? this.ranked[0];
         const address = row?.editableAddress;
-        if (!address || address === this.text) return false;
-        this.unfilter(address, true);
+        if (!address) return false;
+        this.replace(null, address, true);
         return true;
     }
 
     public restoreOpeningAddress(): boolean {
-        if (this.text === this.openedWith && !this.provider && !this.scope) return false;
-        this.unfilter(this.openedWith, true, true);
+        if (this.text === this.openedWith && !this.entered) return false;
+        this.replace(null, this.openedWith, true, true);
         return true;
     }
 
@@ -348,28 +336,26 @@ export class PaletteInteraction implements PaletteMovePerformer {
      */
     public followAddress(address: string, replaces: boolean): void {
         if (this.closed || !address || address === this.openedWith || !this.host.hasOrigin(this)) return;
-        const untouched = this.text === this.openedWith && !this.provider && !this.scope && this.editor.selectsAll;
+        const untouched = this.text === this.openedWith && !this.entered && this.editor.selectsAll;
         this.openedWith = address;
-        if (replaces && untouched && this.field) this.unfilter(address, true, true);
+        if (replaces && untouched && this.field) this.replace(null, address, true, true);
     }
 
     /** Leaves narrowing and preserves the field's text. */
     public leaveScope(): boolean {
-        if (!this.provider && !this.scope) return false;
-        this.unfilter(this.text);
+        if (!this.entered) return false;
+        this.replace(null, this.text);
         return true;
     }
 
-    private unfilter(text: string, suppressCompletion = false, selectAll = false): void {
-        this.enteredProvider = null;
-        this.enteredScope = null;
-        this.fieldText = { placeholder: PaletteLabel.placeholder.text, leaveSearchTitle: null, leaveSearchLabel: null };
-        this.replace(PaletteUnfiltered(), text, suppressCompletion, selectAll);
-    }
-
-    private replace(narrowing: PaletteNarrowing, text: string, suppressCompletion = false, selectAll = false): void {
-        this.narrowing = narrowing;
-        if (text !== this.text) this.chosen = this.ranked[0]?.id ?? null;
+    private replace(
+        search: PaletteNarrowMove | null,
+        text: string,
+        suppressCompletion = false,
+        selectAll = false,
+    ): void {
+        this.entered = search;
+        if (text !== this.text) this.chosen = this.ranked[0];
         this.text = text;
         this.editor.offer(null);
         this.rejectCompletion();
@@ -436,7 +422,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         return PaletteMatches({
             origin: this.origin,
             text: this.text,
-            narrowing: this.narrowing,
+            narrowing: this.entered?.narrowing ?? PaletteUnfiltered(),
             allowsCompletion: this.editor.canPropose(this.text),
             pasteboard: this.offersPasteboard ? this.pasteboard : null,
             remote,
@@ -496,11 +482,11 @@ export class PaletteInteraction implements PaletteMovePerformer {
             if (this.heldKey?.revision === revision) this.dropKey();
             this.frame = null;
             this.ranked = [];
-            this.chosen = null;
+            this.chosen = undefined;
             this.shownRevision = null;
             this.editor.offer(null);
             this.edit += 1;
-            const providerName = this.enteredProvider?.name;
+            const providerName = this.entered?.provider?.name;
             const enabled = this.host.session.core.state.search?.enabled;
             if (providerName && enabled && !enabled.some((provider) => provider.name === providerName))
                 this.leaveScope();
@@ -516,7 +502,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
             const selected = this.chosen;
             this.frame = merged;
             this.ranked = merged.groups.flatMap((group) => group.rows);
-            this.chosen = this.ranked.some((row) => row.id === selected) ? selected : null;
+            this.chosen = this.ranked.find((row) => row.id === selected?.id);
         } catch (error: unknown) {
             if (!(error instanceof CoreRejection)) throw error;
         }
@@ -524,54 +510,43 @@ export class PaletteInteraction implements PaletteMovePerformer {
 
     /** Publishes the rank and consumes the key for that edit's first answer. */
     private install(frame: PaletteFrame, revision: number): void {
-        const selected = this.hasCurrentFrame ? this.chosen : null;
-        const keepsPosition =
-            selected !== null &&
-            this.text.length === 0 &&
-            !this.provider &&
-            !this.scope &&
-            (this.origin.surface === PaletteSurface.newTab || this.origin.surface === PaletteSurface.location);
-        // Keep the nearest selectable position on a resting refresh, as BrowserCommandPaletteModel does.
-        const position = keepsPosition ? this.ranked.findIndex((row) => row.id === selected) : 0;
+        const selected = this.hasCurrentFrame ? this.chosen : undefined;
+        const resting = !this.text && !this.entered && this.origin.surface.followsWindow;
+        const position = resting ? (selected?.index ?? 0) : 0;
         const rows = frame.groups.flatMap((group) => group.rows);
-        const fallback = rows[Math.max(0, Math.min(position, rows.length - 1))];
         this.frame = frame;
         this.ranked = rows;
-        this.chosen = rows.find((row) => row.id === selected)?.id ?? fallback?.id ?? null;
+        this.chosen = rows.find((row) => row.id === selected?.id) ?? rows[Math.min(position, rows.length - 1)];
         this.shownRevision = this.editRevision;
-        this.fieldText = frame.field;
+        this.entered = frame.search;
         this.editor.offer(frame.continuation);
         this.edit += 1;
-        if (frame.entry && this.interactive) {
+        if (frame.enteredText !== null && this.interactive) {
+            this.dropKey();
+            this.text = frame.enteredText;
+            this.editor.offer(null);
+            this.rejectCompletion();
             this.installingEntry = true;
-            performPaletteMove(frame.entry, this);
+            this.field?.replaceText(frame.enteredText);
             this.installingEntry = false;
             this.requested = this.question();
         }
         const key = this.heldKey;
         if (key?.revision !== revision) return;
         this.dropKey();
-        if (this.isCurrent(revision) && this.keepsKeySource(key)) key.perform(this);
+        if (this.isCurrent(revision) && this.keepsKeySource(key)) new PaletteKeyActions(this, key.mask).take(key.key);
     }
 
     // #endregion
 
     // #region Actions - Selection
 
-    /** Steps the current frame's rows and scrolls the selected row into view. */
-    public step(offset: number, byGroup = false): void {
-        const rows = this.rows;
+    /** Follows one of the current row's keyboard destinations. */
+    public step(destination: (row: PaletteRankedRow) => number): void {
         if (!this.canPerform()) return;
         this.rejectCompletion();
-        if (!this.hasCurrentFrame || rows.length === 0) return;
-        if (byGroup) {
-            const groups = this.groups;
-            const index = groups.findIndex((group) => group.rows.some((row) => row.id === this.chosen));
-            this.chosen = groups[(index + offset + groups.length) % groups.length]?.rows[0]?.id ?? null;
-        } else {
-            const index = rows.findIndex((row) => row.id === this.chosen);
-            this.chosen = rows[(index + offset + rows.length) % rows.length]?.id ?? null;
-        }
+        if (!this.hasCurrentFrame || !this.rows.length) return;
+        this.chosen = this.chosen ? this.rows[destination(this.chosen)] : this.rows[0];
         this.keyboardRevision += 1;
     }
 
@@ -579,8 +554,8 @@ export class PaletteInteraction implements PaletteMovePerformer {
     public hover(row: PaletteRankedRow): void {
         if (!this.canPerform()) return;
         this.rejectCompletion();
-        if (!this.hasCurrentFrame || !this.rows.includes(row)) return;
-        this.chosen = row.id;
+        if (!this.hasCurrentFrame || this.rows[row.index] !== row) return;
+        this.chosen = row;
     }
 
     /** Chooses the row's exact modifier mask, or falls back to its primary move. */
@@ -590,7 +565,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
 
     /** Activates the row only while it belongs to the current frame. */
     public activate(row: PaletteRankedRow, mask?: ShortcutModifiers): void {
-        if (!this.rows.includes(row)) return;
+        if (this.rows[row.index] !== row) return;
         this.perform(this.choice(row, mask).move);
     }
 
@@ -599,49 +574,25 @@ export class PaletteInteraction implements PaletteMovePerformer {
         if (this.hasCurrentFrame && this.canPerform()) performPaletteMove(move, this);
     }
 
-    /** Queues Tab or runs the current frame's offer. */
-    public pressTab(): void {
-        this.whenReady((model) => {
-            if (model.tab) model.perform(model.tab);
-        });
-    }
-
-    /** Queues Return using the modifier keys at keydown. */
-    public pressReturn(mask: ShortcutModifiers, locationOnly = false): void {
-        this.whenReady((model) => {
-            // With no list visible, Return must never run a clipboard offer or another hidden suggestion.
-            const row = locationOnly
-                ? model.rows.find((item) => item.row.kind === PaletteRowKind.openAddress)
-                : (model.rows.find((item) => item.id === model.selectedId) ?? model.rows[0]);
-            if (row) model.activate(row, mask);
-        });
-    }
-
-    /** Queues a step if ranking the current text, without changing a previous result. */
-    public pressDown(): void {
-        this.whenReady((model) => model.step(1));
+    /** Keep the original modifiers for a key that needs the first answer to this edit. */
+    public press(key: PaletteKey): boolean {
+        if (!this.canPerform()) return false;
+        const mask = this.host.held;
+        if (!key.waitsForAnswer || this.hasCurrentFrame) return new PaletteKeyActions(this, mask).take(key);
+        const access = this.getSourceAccess();
+        if (access) this.heldKey = { revision: this.editRevision, access, key, mask };
+        return true;
     }
 
     /** Forgets the current row when the core provided a forget operation. */
     public forget(): boolean {
-        const intent = this.rows.find((row) => row.id === this.chosen)?.forget;
+        const intent = this.chosen?.forget;
         if (!intent || !this.hasCurrentFrame || !this.canPerform()) return false;
         const current = this.revision;
         void this.commit(intent).then((accepted) => {
             if (accepted && this.isCurrent(current)) this.ask();
         });
         return true;
-    }
-
-    /** Holds the latest key until the edit's first answer installs. */
-    private whenReady(perform: PaletteKeyPress["perform"]): void {
-        if (!this.canPerform()) return;
-        if (this.hasCurrentFrame) {
-            perform(this);
-            return;
-        }
-        const access = this.getSourceAccess();
-        if (access) this.heldKey = { revision: this.editRevision, access, perform };
     }
 
     /** Releases a held key without performing it. */
@@ -685,6 +636,11 @@ export class PaletteInteraction implements PaletteMovePerformer {
         this.dismiss();
     }
 
+    // Only a Quick Window attached to a browser gets these handoffs.
+    public paletteNativeTabMove(): void {}
+    public paletteNativeArchiveMove(): void {}
+    public paletteNativeSpaceMove(): void {}
+
     /** Opens the address where the window opens it natively, and remembers the pick once it has. */
     public paletteNativeOpenMove(move: PaletteNativeOpenMove): void {
         void this.openNatively(move);
@@ -706,30 +662,23 @@ export class PaletteInteraction implements PaletteMovePerformer {
 
     /** Advances selection within the frame. */
     public paletteNextMove(_move: PaletteNextMove): void {
-        this.step(1);
+        this.step((row) => row.next);
     }
 
-    /** Enters the provider and leaves the text the move carries. */
-    public paletteProviderMove(move: PaletteProviderMove): void {
-        this.enteredProvider = move.provider;
-        this.enteredScope = null;
-        this.fieldText = move.field;
-        this.narrowFromMove(PaletteProviderFilter({ name: move.provider.name }), move.text);
-    }
-
-    /** Enters the scope and leaves the text the move carries. */
-    public paletteScopeMove(move: PaletteScopeMove): void {
-        this.enteredScope = move.scope;
-        this.enteredProvider = null;
-        this.fieldText = move.field;
-        this.narrowFromMove(PaletteScopeFilter({ scope: move.scope }), move.text);
+    /** Enters the search with the filter the core supplied. */
+    public paletteNarrowMove(move: PaletteNarrowMove): void {
+        this.replace(move, "");
     }
 
     /** Opens the named Settings page through its presenter. */
-    public paletteSettingsMove(move: PaletteSettingsMove): void {
-        if (this.host.openSettings(move.destination)) {
+    public async paletteSettingsMove(move: PaletteSettingsMove): Promise<void> {
+        this.committing = true;
+        try {
+            if (!(await this.host.openSettings(move.destination))) return;
             this.dismiss();
-            void this.remember(move.remember);
+            await this.remember(move.remember);
+        } finally {
+            this.committing = false;
         }
     }
 
@@ -744,20 +693,6 @@ export class PaletteInteraction implements PaletteMovePerformer {
             .finally(() => {
                 this.committing = false;
             });
-    }
-
-    /** Applies explicit narrowing or a scope or provider entered by the answer itself. */
-    private narrowFromMove(narrowing: PaletteNarrowing, text: string): void {
-        if (!this.installingEntry) {
-            this.replace(narrowing, text);
-            return;
-        }
-        this.dropKey();
-        this.narrowing = narrowing;
-        this.text = text;
-        this.editor.offer(null);
-        this.rejectCompletion();
-        this.field?.replaceText(text);
     }
 
     private async commitAndDismiss(intent: CommitPalettePick): Promise<void> {

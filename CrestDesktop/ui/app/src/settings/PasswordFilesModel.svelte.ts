@@ -37,7 +37,6 @@ export class PasswordFilesModel {
     public constructor(
         private readonly session: Session,
         private readonly settings: PasswordSettingsModel,
-        private readonly refresh: () => void,
     ) {
         $effect(() => {
             this.settings.space;
@@ -157,7 +156,6 @@ export class PasswordFilesModel {
                 WindowNotices.shared.postFailure(result.error);
                 return;
             }
-            this.refresh();
             WindowNotices.shared.post({
                 message:
                     "Password import finished: " +

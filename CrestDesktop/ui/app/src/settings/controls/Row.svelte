@@ -1,9 +1,10 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
 
+    import { SettingsLabel } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
-    import { Timed } from "../../animation/Timed";
+    import { Presence } from "../../animation/Presence";
     import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -21,7 +22,8 @@
         children,
         htmlFor,
         testId,
-        accessory,
+        resetName = SettingsLabel.resetToDefault.text,
+        resetDisabled,
         onContextMenu,
     }: {
         title: string | Snippet;
@@ -32,12 +34,13 @@
         htmlFor?: string;
         /** The row's handle for tests, the accessibility identifier the Mac's control ships with. */
         testId?: string | null;
-        /** What sits beside the title on its line, as a reset that keeps its slot there. */
-        accessory?: Snippet;
+        resetName?: string;
+        resetDisabled?: boolean;
         /** Opens the row's menu where the person asked for it. */
         onContextMenu?: (event: MouseEvent) => void;
     } = $props();
 
+    const fade = { pose: { opacity: 0 }, timing: tokens.surface };
     const titleId = $props.id();
     SettingsRowTitle.provide(titleId);
 </script>
@@ -56,22 +59,24 @@
             {:else}
                 <span id={titleId}>{@render text(title)}</span>
             {/if}
-            {#if onReset !== undefined && !accessory}
-                <button
-                    type="button"
-                    class="settings-row-reset settings-row-reset-slot"
-                    class:shown={onReset}
-                    inert={!onReset}
-                    style:transition={Timed.transitionStyle("opacity", tokens.surface)}
-                    aria-label="Reset to Default"
-                    onclick={onReset}
-                    {@attach ChromeButtonPress.surface}
-                    {@attach CommandTooltip.of(() => ({ title: "Reset to Default" }))}
-                >
-                    <SymbolIcon name="arrow.counterclockwise" size={10} strokeWidth={2.75} />
-                </button>
+            {#if onReset !== undefined}
+                <span class="settings-row-reset-slot">
+                    {#if onReset}
+                        <button
+                            type="button"
+                            class="settings-row-reset"
+                            disabled={resetDisabled}
+                            aria-label={resetName}
+                            onclick={onReset}
+                            transition:Presence.transition={fade}
+                            {@attach ChromeButtonPress.surface}
+                            {@attach CommandTooltip.of(() => ({ title: resetName }))}
+                        >
+                            <SymbolIcon name="arrow.counterclockwise" size={10} strokeWidth={2.75} />
+                        </button>
+                    {/if}
+                </span>
             {/if}
-            {@render accessory?.()}
         </span>
         {#if subtitle}<span class="settings-row-subtitle">{@render text(subtitle)}</span>{/if}
     </div>

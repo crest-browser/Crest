@@ -70,7 +70,7 @@
             type="button"
             class="chrome-button library-clear"
             aria-label={model.clearTitle}
-            onclick={(event) => model.confirm(event.currentTarget)}
+            onclick={(event) => void model.confirm(event.currentTarget)}
             {@attach ChromeButtonPress.surface}
             {@attach CommandTooltip.of(() => ({ title: model.clearHelp }))}
         >
@@ -174,7 +174,7 @@
                         <LibraryCalendar calendar={model.calendar} />
                     </div>
                 {:else if model.field}
-                    {#if model.canExclude}
+                    {#if !model.field.offersRange}
                         <div class="mode" role="group" aria-label={model.field.label}>
                             <button
                                 type="button"
@@ -196,7 +196,7 @@
                             </button>
                         </div>
                     {/if}
-                    {#if model.acceptsText}
+                    {#if model.field.acceptsText}
                         <form class="entry" onsubmit={(event) => model.submit(event)}>
                             <SymbolIcon name="magnifyingglass" size={13} />
                             <input
@@ -212,17 +212,12 @@
                     {/if}
                     {#if model.options.length}
                         <div class="site-control-card rows options">
-                            {#each model.options as option (`${option.typed}-${option.title}`)}
+                            {#each model.options as option (option.chip)}
+                                {@const title = option.typed ? model.title(option.chip) : model.name(option.chip)}
                                 {#snippet mark()}
                                     {#if option.typed}{@render typedMark()}{:else}{@render check(option.applied)}{/if}
                                 {/snippet}
-                                {@render row(
-                                    option.title,
-                                    option.symbol,
-                                    option.typed,
-                                    () => model.add(option.chip),
-                                    mark,
-                                )}
+                                {@render row(title, option.symbol, option.typed, () => model.add(option.chip), mark)}
                             {/each}
                         </div>
                     {/if}

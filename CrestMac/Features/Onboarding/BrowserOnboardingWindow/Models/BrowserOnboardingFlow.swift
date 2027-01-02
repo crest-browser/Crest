@@ -1,13 +1,9 @@
-import AppKit
 import Foundation
 import Observation
 
-/// The Mac's side of setup. The core holds setup itself: the step and where
-/// Back leads, the browsers chosen and the queue of them, the review of the
-/// one it is on, the manual setup, and what finishing does. This finds the
-/// browsers installed here, holds access to their data folders, reads the
-/// browser the core is on, imports the review's passwords and finishes setup,
-/// telling the core how each went.
+/// The Mac finds the browsers installed here, holds access to their data
+/// folders, reads the chosen browser and imports its passwords. The core
+/// holds the setup walk and import review.
 @Observable
 @MainActor
 final class BrowserOnboardingFlow {
@@ -25,39 +21,28 @@ final class BrowserOnboardingFlow {
     /// setup reads only the browser the person chooses, when they go on.
     private(set) var hasScanned = false
     /// The found browser `ImportSource.otherChromium` imports, by its app.
-    private(set) var chosenUnlistedSourceURL: URL?
-    private(set) var isChoosingDataAccess = false
-    private(set) var isCompletingSetup = false
+    private var chosenUnlistedSourceURL: URL?
+    private var completionTask: Task<Void, Never>?
     var completionFailure: String?
-    /// The icons the extensions the browsers read offer wear, by identifier.
-    private(set) var extensionIcons: [String: NSImage] = [:]
 
     @ObservationIgnored private let sourceDiscovery: any BrowserInstalledImportSourceDiscovering
     @ObservationIgnored private let dataAccessProvider: any BrowserOnboardingDataAccessProviding
     @ObservationIgnored private let importCommitter: any BrowserOnboardingImportCommitting
-    @ObservationIgnored private let importReadCoordinator: BrowserOnboardingImportReadCoordinator
+    @ObservationIgnored private let importReader: any BrowserOnboardingImportReading
     /// What installs the extensions an import brings, when the engine runs any.
     @ObservationIgnored private let extensionInstaller: (any BrowserImportedExtensionInstalling)?
     /// The data of the browser being read, which its passwords come from.
     @ObservationIgnored private var currentImportPayload: BrowserDetectedImportPayload?
     @ObservationIgnored private var commitTask: Task<Void, Never>?
-    @ObservationIgnored private var completionTask: Task<Void, Never>?
+    @ObservationIgnored private var readTask: Task<Void, Never>?
     @ObservationIgnored private var finalizationTask: Task<Result<BrowserPasswordImportResult, any Error>, Never>?
     @ObservationIgnored private var pendingResetRequest: BrowserOnboardingRequest?
-    /// The review's Spaces as the views draw them, for the choices the core
-    /// last published, so a view's body builds them once per change. Showing
-    /// another Space changes no choice, so moving through the review builds
-    /// nothing again.
-    @ObservationIgnored private var reviewCache: (choices: [SetupReviewSpace], spaces: [BrowserImportSpaceReview])?
     /// The session the review would leave, or the rule that refused it, until
     /// its choices change.
     @ObservationIgnored private var previewCache:
         (choices: [SetupReviewSpace], outcome: Result<BrowserSessionPreview, Rejection>)?
     /// The browser the manual setup would leave, which the live preview draws.
     @ObservationIgnored let draftPreview = BrowserSetupDraftPreview()
-    /// What runs once the import being applied has finished, such as
-    /// finishing setup after Start Browsing applied the import first.
-    @ObservationIgnored var afterImport: (@MainActor () -> Void)?
     @ObservationIgnored private var operationGeneration = 0
 
     /// Setup as the core holds it, or nil before it opens.
@@ -65,23 +50,10 @@ final class BrowserOnboardingFlow {
 
     var failure: SetupFailure? { state?.failure }
     var review: SetupImportReview? { state?.review }
-    var selectedImportApplications: Set<ImportSource> { Set(state?.selected ?? []) }
 
-    var isReading: Bool { importReadCoordinator.isInFlight }
-    var isCommittingImport: Bool { state?.phase == .committing }
-
-    var isImportSelectionLocked: Bool {
-        isReading || isChoosingDataAccess || isCommittingImport || isCompletingSetup
-    }
-
-    /// The review's Spaces as the review views draw them.
-    var reviewSpaces: [BrowserImportSpaceReview] {
-        guard let review else { return [] }
-        if let reviewCache, reviewCache.choices == review.spaces { return reviewCache.spaces }
-        let spaces = review.spaces.map(BrowserImportSpaceReview.init)
-        reviewCache = (review.spaces, spaces)
-        return spaces
-    }
+    var isReading: Bool { state?.phase == .reading }
+    var holdsWalk: Bool { completionTask != nil || state?.phase.holdsWalk == true }
+    var isImportSelectionLocked: Bool { completionTask != nil || state?.phase.isBusy == true }
 
     // MARK: - Initializers
 
@@ -102,8 +74,7 @@ final class BrowserOnboardingFlow {
         self.dataAccessProvider = dataAccessProvider
         self.importCommitter = importCommitter
         self.extensionInstaller = extensionInstaller
-        importReadCoordinator = BrowserOnboardingImportReadCoordinator(
-            reader: importReader ?? LiveBrowserOnboardingImportReader(core: browser.core))
+        self.importReader = importReader ?? LiveBrowserOnboardingImportReader(core: browser.core)
         manualSetup = BrowserManualSetupModel(core: browser.core)
     }
 
@@ -144,33 +115,8 @@ final class BrowserOnboardingFlow {
     var offeredSources: [BrowserInstalledImportSource] { installedSources + unlistedSources }
 
     func isSelected(_ source: BrowserInstalledImportSource) -> Bool {
-        guard selectedImportApplications.contains(source.application) else { return false }
+        guard state?.source == source.application else { return false }
         return source.application != .otherChromium || source.applicationURL == chosenUnlistedSourceURL
-    }
-
-    /// Chooses `source` or leaves it out. One found browser imports at a time,
-    /// so choosing another found browser takes its place.
-    func toggleSelection(_ source: BrowserInstalledImportSource) {
-        guard !isImportSelectionLocked else { return }
-        guard source.application == .otherChromium else {
-            toggleImportSelection(source.application)
-            return
-        }
-        let isChosen = selectedImportApplications.contains(.otherChromium)
-        if isChosen, source.applicationURL != chosenUnlistedSourceURL {
-            chosenUnlistedSourceURL = source.applicationURL
-            return
-        }
-        chosenUnlistedSourceURL = isChosen ? nil : source.applicationURL
-        toggleImportSelection(.otherChromium)
-    }
-
-    /// The browser `application` reads from: the listed one, or the found one chosen.
-    func offeredSource(_ application: ImportSource) -> BrowserInstalledImportSource? {
-        guard application == .otherChromium else {
-            return installedSources.first { $0.application == application }
-        }
-        return unlistedSources.first { $0.applicationURL == chosenUnlistedSourceURL }
     }
 
     func reset(for request: BrowserOnboardingRequest) {
@@ -185,7 +131,9 @@ final class BrowserOnboardingFlow {
     private func applyReset(for request: BrowserOnboardingRequest) {
         invalidateOperations()
         self.request = request
+        chosenUnlistedSourceURL = nil
         currentImportPayload = nil
+        previewCache = nil
         start()
     }
 
@@ -194,13 +142,14 @@ final class BrowserOnboardingFlow {
     func cancelOperations() {
         guard finalizationTask == nil else { return }
         invalidateOperations()
-        if state?.phase == .reading { send(CancelImportRead()) }
+        if isReading { send(CancelImportRead()) }
     }
 
     // MARK: - Actions - Steps
 
     func show(_ place: SetupPlace) {
-        guard !isCommittingImport, !isCompletingSetup else { return }
+        guard !holdsWalk else { return }
+        completionFailure = nil
         send(ShowSetupPlace(place: place))
     }
 
@@ -214,45 +163,28 @@ final class BrowserOnboardingFlow {
         guard !isImportSelectionLocked else { return }
         let generation = operationGeneration
         let browser = self.browser
-        isCompletingSetup = true
         completionFailure = nil
         completionTask = Task { @MainActor [weak self] in
             let result = await BrowserSetupFinish.finish(browser: browser, spaceAccess: spaceAccess)
             guard let self, !Task.isCancelled, operationGeneration == generation else { return }
             completionTask = nil
-            isCompletingSetup = false
             result.apply(
                 to: BrowserOnboardingSetupFinishing(flow: self, progress: progress, onCompleted: onCompleted))
         }
     }
 
-    // MARK: - Actions - Choosing browsers
-
-    func toggleImportSelection(_ application: ImportSource) {
-        guard !isImportSelectionLocked else { return }
-        send(ToggleImportSource(source: application))
-    }
-
-    /// Goes on from choosing browsers: the core moves to the manual setup when
-    /// none is chosen, or to reading the next chosen one, which this reads.
-    func continueImportQueue() {
-        guard !isImportSelectionLocked else { return }
-        send(ContinueImport())
-        readCurrentSource()
-    }
-
     // MARK: - Actions - Reading
 
-    /// Reads the browser the core is on, when it is reading one: from what a
-    /// scan found, then a folder the person gave access to, then the browser's
-    /// own folder when nothing has read it yet, and otherwise the folder the
-    /// person picks.
-    private func readCurrentSource() {
-        guard let state, state.phase == .reading, let application = state.source else { return }
-        guard let source = offeredSource(application) else {
-            send(FailImport(source: application, reason: .sourceUnavailable, detail: nil))
-            return
-        }
+    /// Reads the chosen browser from a scan, a saved grant or its data
+    /// folder, asking for a folder only when those yield nothing.
+    func chooseSource(_ source: BrowserInstalledImportSource?) {
+        guard !isImportSelectionLocked else { return }
+        send(SelectImportSource(source: source?.application, read: true))
+        chosenUnlistedSourceURL = source?.application == .otherChromium ? source?.applicationURL : nil
+        currentImportPayload = nil
+        previewCache = nil
+        guard let source, state?.phase == .reading, state?.source == source.application else { return }
+        let application = source.application
         if source.hasReadableDetectedData, let payload = source.detectedPayload {
             readImport(payload)
             return
@@ -288,11 +220,9 @@ final class BrowserOnboardingFlow {
     }
 
     private func chooseBrowserDataAccess(for application: ImportSource) {
-        isChoosingDataAccess = true
         let generation = operationGeneration
         dataAccessProvider.chooseDataFolder(for: application) { [weak self] folderURL in
             guard let self, operationGeneration == generation else { return }
-            isChoosingDataAccess = false
             guard state?.phase == .reading, state?.source == application else { return }
             guard let folderURL else {
                 send(CancelImportRead())
@@ -315,76 +245,47 @@ final class BrowserOnboardingFlow {
         _ payload: BrowserDetectedImportPayload,
         activeDirectoryAccess: BrowserImportDataDirectoryAccess? = nil
     ) {
-        isChoosingDataAccess = false
-        currentImportPayload = payload
         let generation = operationGeneration
-        importReadCoordinator.startReading(
-            payload,
-            onFinish: { activeDirectoryAccess?.stopAccessing() },
-            completion: { [weak self] result in
-                guard let self, operationGeneration == generation else { return }
-                completeRead(result, from: payload.application)
-            })
-    }
-
-    /// Hands the core what the read brought, with where each of the
-    /// browser's passwords belongs, or why it failed.
-    private func completeRead(
-        _ result: Result<BrowserOnboardingImportReadOutput, any Error>, from application: ImportSource
-    ) {
-        do {
-            let output = try result.get()
-            extensionIcons.merge(output.extensionIcons.compactMapValues(NSImage.init(data:))) { _, read in read }
-            _ = try browser.core.send(
-                ReviewImport(
-                    source: application, spaces: output.imported.map(\.seed),
-                    passwords: output.passwordCandidates.map(\.routingSource),
-                    // An engine that runs no extensions is offered none to install.
-                    extensions: extensionInstaller == nil ? [] : output.extensions,
-                    leftOut: output.leftOut,
-                    title: offeredSource(application)?.title))
-        } catch {
-            send(FailImport(source: application, reason: .read, detail: error.personFacingDescription))
+        readTask = Task { @MainActor [weak self, importReader] in
+            defer {
+                activeDirectoryAccess?.stopAccessing()
+                if self?.operationGeneration == generation { self?.readTask = nil }
+            }
+            do {
+                try Task.checkCancellation()
+                let output = try await importReader.read(payload)
+                guard let self, operationGeneration == generation, isReading, state?.source == payload.application
+                else { return }
+                _ = try browser.core.send(
+                    ReviewImport(
+                        source: payload.application, spaces: output.imported.map(\.seed),
+                        passwords: output.passwordCandidates.map(\.routingSource),
+                        extensions: extensionInstaller == nil ? [] : output.extensions,
+                        leftOut: output.leftOut, title: chosenSource?.title))
+                currentImportPayload = payload
+            } catch {
+                guard let self, operationGeneration == generation, isReading, state?.source == payload.application
+                else { return }
+                if error is CancellationError {
+                    send(CancelImportRead())
+                } else {
+                    send(FailImport(source: payload.application, reason: .read, detail: error.personFacingDescription))
+                }
+            }
         }
     }
 
     // MARK: - Actions - Reviewing
 
-    /// The reviewed Spaces that come into one group with `review`, in the
-    /// review's order, as the import forms and joins groups. Empty when
-    /// `review` does not come in.
-    func reviewGroup(of review: BrowserImportSpaceReview) -> [BrowserImportSpaceReview] {
-        guard review.isIncluded else { return [] }
-        return reviewSpaces.filter { $0.isIncluded && $0.groupID == review.groupID }
-    }
-
-    func setPasswordsIncluded(_ isIncluded: Bool, in sourceSpaceID: UUID) {
-        send(IncludeImportPasswords(sourceSpaceID: sourceSpaceID, included: isIncluded))
-    }
-
-    func setExtensionIncluded(_ extensionID: String, _ isIncluded: Bool, in sourceSpaceID: UUID) {
-        send(IncludeImportExtension(sourceSpaceID: sourceSpaceID, extensionID: extensionID, included: isIncluded))
-    }
-
-    /// Turns every extension the reviewed Space `sourceSpaceID` offers on or off.
-    func setExtensionsIncluded(_ isIncluded: Bool, in sourceSpaceID: UUID) {
-        guard let review = reviewSpaces.first(where: { $0.id == sourceSpaceID }) else { return }
-        for item in review.extensions where review.includedExtensionIDs.contains(item.extensionID) != isIncluded {
-            setExtensionIncluded(item.extensionID, isIncluded, in: sourceSpaceID)
-        }
-    }
-
-    /// Gives the reviewed Space `sourceSpaceID` `customization`, which the
-    /// core keeps with its branding rules applied.
-    func customize(_ sourceSpaceID: UUID, as customization: SpaceCustomization) {
-        send(CustomizeImportSpace(sourceSpaceID: sourceSpaceID, customization: customization))
+    func incoming(_ id: UUID) -> SetupReviewSpace? {
+        review?.spaces.first { $0.source.id == id && $0.included && $0.destinationID == nil }
     }
 
     /// The session the review would leave, or the rule that refused it. The
     /// core answers once each time the review's choices change, and a review
     /// that brings no Space has nothing to preview.
     func reviewPreview() -> Result<BrowserSessionPreview, Rejection>? {
-        guard let review, review.hasIncludedSpaces else { return nil }
+        guard let review, hasIncomingSpaces else { return nil }
         if let previewCache, previewCache.choices == review.spaces { return previewCache.outcome }
         let outcome: Result<BrowserSessionPreview, Rejection>
         do {
@@ -397,32 +298,29 @@ final class BrowserOnboardingFlow {
         return outcome
     }
 
-    func duplicateDestinationName(for review: BrowserImportSpaceReview) -> String? {
-        review.destinationSpaceID.flatMap { browser.spaceModel($0)?.settings.name }
-    }
-
     // MARK: - Actions - Importing
 
     /// Imports the review: the core applies it, and this reads and imports
     /// the passwords it brings. The core refuses a review that brings no Space.
-    func commitReviewedImport() {
-        guard let review, !isCommittingImport else { return }
+    func commitReviewedImport(onCompleted: @escaping @MainActor () -> Void) {
+        guard let review, !isImportSelectionLocked else { return }
         do {
             _ = try browser.core.send(BeginImportCommit())
         } catch {
-            afterImport = nil
             send(FailImport(source: review.source, reason: .import, detail: error.explanation))
             return
         }
         let generation = operationGeneration
         let payload = currentImportPayload
         commitTask = Task { @MainActor [weak self] in
-            await self?.performImportCommit(review: review, payload: payload, generation: generation)
+            await self?.performImportCommit(
+                review: review, payload: payload, generation: generation, onCompleted: onCompleted)
         }
     }
 
     private func performImportCommit(
-        review: SetupImportReview, payload: BrowserDetectedImportPayload?, generation: Int
+        review: SetupImportReview, payload: BrowserDetectedImportPayload?, generation: Int,
+        onCompleted: @MainActor () -> Void
     ) async {
         defer { finishImportCommit(generation: generation) }
         do {
@@ -456,13 +354,8 @@ final class BrowserOnboardingFlow {
                 send(
                     FinishImportCommit(
                         passwordCount: passwords.importedCount, unsavedPasswordCount: passwords.unsavedCount))
-                readCurrentSource()
-                if let afterImport, state?.phase.isBusy != true {
-                    self.afterImport = nil
-                    afterImport()
-                }
+                if state?.phase == .idle { onCompleted() }
             case .failure(let error):
-                afterImport = nil
                 Self.logRefusal(error, of: "import", review)
                 send(FailImport(source: review.source, reason: .import, detail: error.personFacingDescription))
             }
@@ -470,7 +363,6 @@ final class BrowserOnboardingFlow {
             return
         } catch {
             guard operationGeneration == generation else { return }
-            afterImport = nil
             Self.logRefusal(error, of: "import", review)
             send(FailImport(source: review.source, reason: .import, detail: error.personFacingDescription))
         }
@@ -516,10 +408,9 @@ final class BrowserOnboardingFlow {
         operationGeneration &+= 1
         completionTask?.cancel()
         completionTask = nil
-        isCompletingSetup = false
         completionFailure = nil
-        importReadCoordinator.cancel()
-        isChoosingDataAccess = false
+        readTask?.cancel()
+        readTask = nil
         commitTask?.cancel()
         commitTask = nil
     }

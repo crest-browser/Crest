@@ -19,80 +19,37 @@ struct BrowserSidebarReorderContext {
 
     // MARK: - Actions - Lifting
 
-    /// What lifting `item` carries, as the core reads a sidebar selection, and
-    /// where the core would let it land, asked once as the lift begins: the
-    /// window's selection when the item carries one, and otherwise the row
-    /// alone — a tab, every member of a split, or a folder with all it holds.
-    func prepare(
-        _ item: BrowserSidebarReorderItem, carrying picks: [BrowserSelectionItemID]? = nil
-    ) -> PreparedSidebarLift? {
-        let assignment = item.spaceAssignment
-        let roots = picks.map { ($0.compactMap(\.tabID), $0.compactMap(\.folderID)) } ?? item.rowPicks
-        return try? browser.core.query(
-            PrepareSidebarLift(
-                workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: assignment.spaceID,
-                pressedRowID: item.id.rowID, tabIDs: roots.0, folderIDs: roots.1))
-    }
-
-    func plan(for item: BrowserSidebarReorderItem) -> BrowserSidebarLiftPlan? {
-        guard let prepared = prepare(item) else { return nil }
-        return plan(for: item, prepared: prepared)
-    }
-
-    func plan(for item: BrowserSidebarReorderItem, prepared: PreparedSidebarLift) -> BrowserSidebarLiftPlan? {
-        guard let selection = item.selection?.selection ?? item.rowSelection(from: prepared.picks) else { return nil }
-        return BrowserSidebarLiftPlan(
-            selection: selection, targets: prepared.targets,
-            selectionRevision: browser.tabMultiSelection.interactionRevision, browser: browser)
-    }
-
-    /// What pulling `item`'s row in `section` lifts: the row alone, or the
-    /// window's selection when it holds the row, as the core previews it. A
-    /// selection lifts as the split or folder around the row when one of its
-    /// picks is the split `parentItemID` names or holds the row. Pinned tabs a
-    /// selection would carry with others are let go first; nil when that
-    /// leaves the row behind.
+    /// The core takes the pressed row and the visible picks. It can release
+    /// mixed pins, lift an enclosing folder or split, or decline the lift.
     func lifting(
-        _ item: BrowserSidebarReorderItem, from section: BrowserSidebarReorderSection,
-        parentItemID: BrowserSidebarReorderItemID?
+        _ item: BrowserSidebarReorderItem, from section: BrowserSidebarReorderSection
     ) -> (BrowserSidebarReorderItem, BrowserSidebarReorderSection, BrowserSidebarLiftPlan)? {
-        let firstID = item.firstSelectionID
-        let picks = firstID.flatMap { BrowserSidebarSelection.picks(for: $0, in: browser) }
-        guard let prepared = prepare(item, carrying: picks) else { return nil }
-        if !prepared.releasedPinIDs.isEmpty {
-            browser.tabMultiSelection.releasePinnedTabs(
-                prepared.releasedPinIDs, keeping: prepared.picks.members.map(\.id),
-                units: BrowserSidebarSelection.itemUnits(in: browser))
-            if prepared.releasedPinIDs.contains(item.id.rowID) { return nil }
+        let assignment = item.spaceAssignment
+        let selection = browser.tabMultiSelection
+        let picks = item.firstSelectionID.flatMap { BrowserSidebarSelection.picks(for: $0, in: browser) }
+        let carried = picks.map {
+            SidebarSelection(
+                picked: $0.map(\.row), anchor: selection.current.anchor, focus: selection.current.focus,
+                isEngaged: true, rangeBase: nil)
         }
-        guard picks != nil, let firstID else {
-            return plan(for: item, prepared: prepared).map { (item, section, $0) }
+        guard
+            let prepared = try? browser.core.query(
+                PrepareSidebarLift(
+                    workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: assignment.spaceID,
+                    profileID: assignment.profileID, pressed: item.carried, picks: carried))
+        else { return nil }
+        if let next = prepared.afterRelease {
+            selection.shake(pins: prepared.releasedPinIDs)
+            selection.followLift(next)
         }
-        guard !prepared.picks.roots.isEmpty else { return nil }
-        let captured = BrowserCapturedSelection(assignment: item.spaceAssignment, selected: prepared.picks)
-        guard let space = browser.spaceModel(item.spaceAssignment.spaceID) else { return nil }
-        var lifted = item.selecting(captured)
-        var liftedSection = section
-        if let parentItemID, case .splitGroup(let groupID) = parentItemID, lifted.selectionRowIDs.contains(parentItemID)
-        {
-            lifted = .splitGroup(
-                BrowserSplitGroupDragItem(
-                    groupID: groupID, spaceID: space.id, profileID: space.profileID,
-                    memberTabIDs: space.splitMembers(of: groupID).map(\.id), selection: captured))
-        }
-        if !lifted.selectionRowIDs.contains(item.id),
-            let root = captured.rootItems.compactMap(\.folderID).first(where: { root in
-                let holds = Set(space.folderChoices(inside: root).map(\.id)).union([root])
-                if let folder = firstID.folderID { return holds.contains(folder) }
-                return space.tabIDs(inFolder: root).contains { $0 == firstID.tabID }
-            }), let folder = space.folders.model(root)
-        {
-            lifted = .folder(
-                BrowserFolderDragItem(
-                    folderID: root, spaceID: space.id, profileID: space.profileID, selection: captured))
-            liftedSection = folder.reorderSection
-        }
-        return plan(for: lifted, prepared: prepared).map { (lifted, liftedSection, $0) }
+        guard let source = prepared.source else { return nil }
+        selection.forgetPress()
+        let captured = picks == nil ? nil : BrowserCapturedSelection(assignment: assignment, selected: prepared.picks)
+        let lifted = BrowserSidebarReorderItem(source.item, in: assignment, selection: captured)
+        let plan = BrowserSidebarLiftPlan(
+            source: source, prepared: prepared,
+            selectionRevision: captured == nil ? nil : browser.tabMultiSelection.interactionRevision, browser: browser)
+        return (lifted, lifted.id == item.id ? section : source.section.reorderSection, plan)
     }
 
     // MARK: - Actions - Dropping

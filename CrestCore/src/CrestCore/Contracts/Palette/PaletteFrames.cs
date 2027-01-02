@@ -7,17 +7,19 @@ namespace CrestCore.Contracts;
 /// `Continuation`: The inline completion, if offered.
 /// `Tab`: The moves Tab can take.
 /// `ProviderChips`: The provider chips offered above the results.
-/// `Entry`: The narrowing named in the typed text, if any.
+/// `Search`: The provider or scope the answer searches, if narrowed.
+/// `EnteredText`: The text left in the field when typed notation entered a search.
 /// `SuggestionAddress`: The address the host may ask for suggestions.
-/// `Field`: The text for the current field and narrowing.
+/// `LocationIndex`: The only row Return may run while the list is hidden.
 public sealed record PaletteFrame(IReadOnlyList<PaletteRankedGroup> Groups, AddressContinuation? Continuation, PaletteTabChoices Tab,
-    IReadOnlyList<PaletteProviderChip> ProviderChips, PaletteMove? Entry, string? SuggestionAddress, PaletteFieldText Field);
+    IReadOnlyList<PaletteProviderChip> ProviderChips, PaletteNarrowMove? Search, string? EnteredText, string? SuggestionAddress,
+    int? LocationIndex);
 
 /// A search provider the typed text matches, offered as a chip above the results.
 /// `Provider`: The provider whose shortcut and icon the chip displays.
 /// `Title`: The action's tooltip and accessible name.
 /// `Enter`: The move pressing the chip performs.
-public sealed record PaletteProviderChip(SearchProvider Provider, string Title, PaletteProviderMove Enter);
+public sealed record PaletteProviderChip(SearchProvider Provider, string Title, PaletteNarrowMove Enter);
 
 /// One group in the order it ranked.
 /// `Section`: The section the rows belong to.
@@ -26,16 +28,21 @@ public sealed record PaletteRankedGroup(PaletteSection Section, IReadOnlyList<Pa
 
 /// A displayed row and the moves it offers.
 /// `Id`: The identity of the result across answers.
+/// `Index`: The row's position among all visible results.
+/// `Previous`: The row one step back, wrapping at the start.
+/// `Next`: The row one step ahead, wrapping at the end.
+/// `PreviousSection`: The first row of the preceding section.
+/// `NextSection`: The first row of the following section.
 /// `Row`: The ranker’s presentation for the result.
 /// `Primary`: The default move.
 /// `Alternates`: The moves offered for other modifier masks.
 /// `Forget`: The action to forget this result when allowed.
 /// `IsProminent`: Whether the row is a primary action or top hit.
 /// `ShowsCategory`: Whether to show the kind alongside the result.
-/// `EditableAddress`: The full URL to fill into the palette field for editing, if the row has one.
-public sealed record PaletteRankedRow(string Id, PaletteRow Row, PaletteKeyChoice Primary,
-    IReadOnlyList<PaletteKeyChoice> Alternates, ForgetPalettePick? Forget, bool IsProminent, bool ShowsCategory,
-    string? EditableAddress = null);
+/// `EditableAddress`: The full page address to fill for editing, when it differs from the field.
+public sealed record PaletteRankedRow(string Id, int Index, int Previous, int Next, int PreviousSection, int NextSection,
+    PaletteRow Row, PaletteKeyChoice Primary, IReadOnlyList<PaletteKeyChoice> Alternates, ForgetPalettePick? Forget,
+    bool IsProminent, bool ShowsCategory, string? EditableAddress = null);
 
 /// A move and its opening hint for one exact key mask.
 /// `Modifiers`: The exact modifiers for this choice.
@@ -53,12 +60,6 @@ public sealed record PaletteTabChoices(PaletteMove WithCompletion, PaletteMove W
 /// `Completion`: The existing proposal and its accepted spelling.
 /// `FoldedThrough`: The UTF-16 offset where exact matching begins.
 public sealed record AddressContinuation(AddressCompletion Completion, int FoldedThrough);
-
-/// The words the field uses for its current narrowing.
-/// `Placeholder`: The placeholder shown when the field is empty.
-/// `LeaveSearchTitle`: The tooltip of the leave-search button, when present.
-/// `LeaveSearchLabel`: The accessible name of the leave-search button, when present.
-public sealed record PaletteFieldText(string Placeholder, string? LeaveSearchTitle, string? LeaveSearchLabel);
 
 /// The window and source that own a palette.
 /// `WindowId`: The window that owns the palette.

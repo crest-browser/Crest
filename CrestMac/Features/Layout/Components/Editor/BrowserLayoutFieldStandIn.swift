@@ -17,7 +17,7 @@ struct BrowserLayoutFieldStandIn: View {
     /// Whether the piece is the address field, which stands as the field
     /// it opens the palette from.
     private var isAddressField: Bool {
-        BrowserLayoutRole(part.kind.role) == .addressField
+        part.kind.role == .addressField
     }
 
     // MARK: - Actions - Presentation

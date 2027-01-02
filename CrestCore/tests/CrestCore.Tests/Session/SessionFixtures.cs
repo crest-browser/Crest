@@ -135,6 +135,9 @@ internal static class SessionFixtures {
     /// The selection of `tabs`, as the window saw it.
     internal static TabSelection Picking(params Guid[] tabs) => new(tabs, [], tabs);
 
+    internal static IReadOnlyList<MenuReply> MenuRepliesIn(IReadOnlyList<Change> changes) =>
+        [.. changes.OfType<MenuReplied>().Select(answer => answer.Reply)];
+
     internal static IReadOnlyList<PlatformAction> PlatformActionsIn(IReadOnlyList<Change> changes) =>
         [.. changes.OfType<PlatformActionRequested>().Select(requested => requested.Action)];
 

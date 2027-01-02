@@ -1,5 +1,10 @@
 namespace CrestCore.Contracts;
 
+/// A record passed between an isolated page and its host. Both use the generated codec,
+/// even when no intent or query needs to carry the host's presentation data.
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class PagePayloadAttribute : Attribute;
+
 /// Marks a record that holds a password or a file of them, or a one-time
 /// code or the key that makes it. The core keeps no such record: none is
 /// reachable from a change, the session it stores or the sync journal, and its
@@ -163,17 +168,25 @@ public sealed class HasVisitorAttribute : Attribute;
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class ResolvedAttribute : Attribute;
 
+/// A standalone question the isolated setup editor may ask about its draft.
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class LookEditorQueryAttribute : Attribute;
+
 /// Declares the concrete `Change` types that can alter a query's answer when
 /// the query's own arguments stay the same. A query without this attribute is
 /// refreshed by every change.
 ///
 /// It changes nothing on the wire: the schema fingerprint does not name it.
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
-public sealed class RefreshedByAttribute : Attribute {
+public class RefreshedByAttribute : Attribute {
     #region Variables
 
     /// The concrete `Change` types that can alter the query's answer.
     public IReadOnlyList<Type> Changes { get; }
+
+    public virtual Type? Scope => null;
+
+    public virtual bool Includes(int tag, Type change) => true;
 
     #endregion
 
@@ -185,4 +198,19 @@ public sealed class RefreshedByAttribute : Attribute {
     }
 
     #endregion
+}
+
+/// A query can narrow its subscriptions by one fixed-set argument.
+public interface IRefreshScope<T> where T : IRefreshScope<T> {
+    static abstract IReadOnlyList<T> All { get; }
+    IReadOnlyList<Type> Refreshes { get; }
+}
+
+public sealed class RefreshedByAttribute<T>(params Type[] common)
+    : RefreshedByAttribute([.. common.Concat(T.All.SelectMany(item => item.Refreshes)).Distinct()]) where T : IRefreshScope<T> {
+    public override Type Scope => typeof(T);
+
+    public override bool Includes(int tag, Type change) => Includes(T.All[tag], change);
+
+    public bool Includes(T item, Type change) => common.Contains(change) || item.Refreshes.Contains(change);
 }

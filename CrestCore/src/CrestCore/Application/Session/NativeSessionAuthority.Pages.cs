@@ -32,9 +32,10 @@ public sealed partial class NativeSessionAuthority {
     /// since a page can move on before its navigation is recorded. A copy of
     /// a source without a page, or of one that is not a web page, keeps what
     /// the session holds.
-    internal void StartFromSourcePage(BrowserTab copy, Guid sourceId, Guid windowId, Pages? pages) {
+    internal SessionTabCopy StartFromSourcePage(BrowserTab copy, Guid sourceId, Guid windowId, Pages? pages) {
         if (copy.Content.IsWebPage && pages?.Showing(workspaceId, windowId, sourceId) is { } shown)
             copy.ObserveAppearance(shown.Address, shown.Title);
+        return new(sourceId, copy.Id);
     }
 
     /// Accepts `edit` and answers the states it went between, or null when it

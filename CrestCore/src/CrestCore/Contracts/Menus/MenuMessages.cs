@@ -15,7 +15,7 @@ public sealed record PageContentMenuAnswer(IReadOnlyList<MenuRow> Leading, IRead
 /// Space's header, or `Count` alone where its words have no room, and `Rows`
 /// across the bar in order, each an action or a submenu, off while it cannot
 /// act.
-public sealed record SelectionBarAnswer(MenuTitle Title, int Count, IReadOnlyList<MenuRow> Rows);
+public sealed record SelectionBarAnswer(MenuTitle Title, int Count, IReadOnlyList<MenuRow> Rows, bool AllOpenTabsPicked);
 
 /// What the menu bar's row `Action` does now, and whether it can be chosen.
 public sealed record AppMenuReading(AppMenuAction Action, bool CanChoose);
@@ -85,8 +85,10 @@ public sealed record TintedSymbolMenuIcon(string Symbol, BrandColor Tint) : Menu
 /// the person chose for it.
 public sealed record FolderMenuIcon(string Symbol, BrandColor Tint) : MenuIcon;
 
-/// A Space's crest rendered with its symbol and branding.
-public sealed record SpaceCrestMenuIcon(string Symbol, SpaceBranding Branding) : MenuIcon {
+/// The Space a menu draws. Its profile and access policy let the platform
+/// draw the lock with the current grant, independently of the row's choice.
+public sealed record SpaceCrestMenuIcon(Guid SpaceId, Guid ProfileId, string Symbol, SpaceAccent Accent,
+    SpaceBranding Branding, bool RequiresAuthentication) : MenuIcon {
     #region Variables
 
     /// Everything a drawing of the crest needs, worked out from `Branding` as a Space's own paint is.

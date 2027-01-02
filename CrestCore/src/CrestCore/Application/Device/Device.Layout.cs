@@ -126,14 +126,17 @@ internal sealed partial class Device {
     internal LayoutPresetOffers PresetOffers {
         get {
             lock (gate) {
-                var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
                 var shown = ShownLayout();
-                return new([.. LayoutPreset.All.Select(preset => {
-                    var layout = Naming(preset.Layout(primary, shown.Revision, shown, Platform.WindowButtons), appearance);
-                    return new LayoutPresetOffer(preset, layout, layout.ArrangesAlike(shown));
-                })]);
+                return new([.. LayoutPreset.All.Select(preset => PresetOffer(preset, shown, appearance))]);
             }
         }
+    }
+
+    /// One preset's offer, also used when Settings needs only the starting layout.
+    internal LayoutPresetOffer PresetOffer(LayoutPreset preset, DeviceLayout shown, DeviceAppearance described) {
+        var primary = described.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
+        var layout = Naming(preset.Layout(primary, shown.Revision, shown, Platform.WindowButtons), described);
+        return new(preset, layout, layout.ArrangesAlike(shown));
     }
 
     /// The first rule `candidate` breaks as an editor proposes it: the same

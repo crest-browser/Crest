@@ -2,11 +2,8 @@ namespace CrestCore.Contracts;
 
 #region Types
 
-/// One extension a review installs: its `ExtensionId`, the `Name` it shows
-/// and its `IconPath`, where the other browser keeps one, as the first Space
-/// bringing it offers them, and the Spaces it installs in once imported, each
-/// once.
-public sealed record ImportExtensionInstall(string ExtensionId, string Name, string? IconPath, IReadOnlyList<Guid> SpaceIds);
+/// An extension to reinstall from the Web Store, once in each destination Space.
+public sealed record ImportExtensionInstall(string ExtensionId, string Name, IReadOnlyList<Guid> SpaceIds);
 
 #endregion
 
@@ -23,9 +20,11 @@ public sealed partial record SetupImportReview(ImportSource Source, IReadOnlyLis
     [Resolved]
     public string Title => BrowserTitle ?? Source.Title;
 
-    /// Whether the review brings any Space.
+    internal bool HasIncludedSpaces => Spaces.Any(space => space.Included);
+
+    /// How many Spaces the review brings.
     [Resolved]
-    public bool HasIncludedSpaces => Spaces.Any(space => space.Included);
+    public int IncludedSpaceCount => Spaces.Count(space => space.Included);
 
     /// How many tabs the review brings.
     [Resolved]
@@ -43,8 +42,23 @@ public sealed partial record SetupImportReview(ImportSource Source, IReadOnlyLis
         .SelectMany(space => space.BroughtExtensions.Select(extension => (Extension: extension, Into: space.DestinationId ?? space.Source.Id)))
         .GroupBy(brought => brought.Extension.ExtensionId, StringComparer.Ordinal)
         .Select(group => new ImportExtensionInstall(group.Key, group.First().Extension.Name,
-            group.Select(brought => brought.Extension.IconPath).FirstOrDefault(path => path is not null),
             [.. group.Select(brought => brought.Into).Distinct()]))];
+
+    #endregion
+
+    #region Actions - Presentation
+
+    internal bool Brings(Guid id) => Spaces.Any(space => space.Source.Id == id && space.MakesNewSpace);
+
+    /// Both setup lists follow the first included member of a new group, or the existing group it joins.
+    internal IEnumerable<(SetupReviewSpace Space, Guid? Primary)> IncludedSpaces() {
+        Dictionary<Guid, Guid> leaders = [];
+        foreach (var space in Spaces.Where(space => space.Included)) {
+            var primary = space.JoinsGroupOf;
+            if (primary is null && !leaders.TryAdd(space.SourceGroupId, space.Source.Id)) primary = leaders[space.SourceGroupId];
+            yield return (space, primary);
+        }
+    }
 
     #endregion
 }

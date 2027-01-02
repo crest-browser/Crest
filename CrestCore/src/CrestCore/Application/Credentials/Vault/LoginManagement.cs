@@ -107,7 +107,7 @@ internal sealed partial class LoginManagement(CrestApp app, LoginVault vault, Gu
             codeLink = ReadSetup(text).Setup?.Link().Link;
             if (codeLink is null) return LoginVaultStatus.BadRecord;
         }
-        lock (app.Gate) {
+        using (new CrestApp.PasswordEdit(app, vault)) {
             var workspace = Workspace();
             if (Scope(workspace, space) is not { } owners) return LoginVaultStatus.StaleRevision;
             if (revision is null && workspace?.Current.ViewedSpace(space)?.Settings.CredentialPreferences.IsEnabled != true)
@@ -153,7 +153,7 @@ internal sealed partial class LoginManagement(CrestApp app, LoginVault vault, Gu
     }
 
     internal LoginVaultStatus Remove(Guid space, IReadOnlyList<LoginVaultRevision> revisions) {
-        lock (app.Gate) {
+        using (new CrestApp.PasswordEdit(app, vault)) {
             if (Scope(Workspace(), space) is not { } owners || revisions.Any(revision => !owners.Contains(revision.Owner)))
                 return LoginVaultStatus.StaleRevision;
             return vault.Remove(revisions);
@@ -161,13 +161,13 @@ internal sealed partial class LoginManagement(CrestApp app, LoginVault vault, Gu
     }
 
     internal LoginVaultStatus RemoveUnreadable(Guid space) {
-        lock (app.Gate) {
+        using (new CrestApp.PasswordEdit(app, vault)) {
             return Scope(Workspace(), space) is { } owners ? vault.RemoveUnreadable(owners) : LoginVaultStatus.StaleRevision;
         }
     }
 
     internal LoginVaultStatus Move(Guid space, IReadOnlyList<LoginVaultRevision> revisions, Guid destination) {
-        lock (app.Gate) {
+        using (new CrestApp.PasswordEdit(app, vault)) {
             var workspace = Workspace();
             if (space == destination || Scope(workspace, space) is not { } owners
                 || revisions.Any(revision => !owners.Contains(revision.Owner)) || Scope(workspace, destination) is null)

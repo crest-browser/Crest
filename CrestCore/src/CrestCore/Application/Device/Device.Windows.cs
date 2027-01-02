@@ -98,24 +98,29 @@ internal sealed partial class Device {
                 if (authority.IssuingWindow(request.WindowId)?.Presents(basis, request.SpaceId) != true)
                     throw new Rejected(new SelectionChanged());
                 space = authority.Editable(basis, request.SpaceId);
+                if (space.ProfileId != request.ProfileId) throw new Rejected(new SelectionChanged());
             }
         } catch (Rejected refused) {
             SelectedTabs empty = new(new([], [], []), [], [], []);
-            return new(empty, [], new(refused.Rejection, [], [], Split: null, [], []));
+            return new(empty, [], new(refused.Rejection, [], [], Split: null, [], []), null, [], null);
         }
-        var initial = SelectionPreview.Answer(space, request.TabIds, request.FolderIds);
-        Guid[] pins = [.. initial.Members.Where(member => member.Placement == TabPlacement.Pinned).Select(member => member.Id)];
-        if (pins.Length == 0 || (pins.Length == initial.Members.Count && initial.FolderIds.Count == 0)) {
-            return new(initial, [], DropTargets.Discover(this, window, authority, basis, request.WorkspaceId,
-                request.WindowId, request.SpaceId, initial.Selection, clock.Now, pages));
+        var picks = request.Preview(space);
+        Guid[] pins = [.. picks.Members.Where(member => member.Placement == TabPlacement.Pinned).Select(member => member.Id)];
+        if (pins.Length == picks.Members.Count && picks.FolderIds.Count == 0) pins = [];
+        if (pins.Length > 0)
+            picks = SelectionPreview.Answer(space, [.. picks.Selection.TabIds.Except(pins)], picks.Selection.FolderIds);
+
+        var released = pins.Length > 0 ? request.Picks?.Releasing(pins, picks) : null;
+        var source = request.Pressed.SourceIn(space);
+        var rows = request.Picks is null ? new HashSet<CarryRowId> { request.Pressed.Row } : CarryLift.Rows(picks);
+        if (request.Picks is not null) source = source?.Root(space, rows);
+        if (source is null) {
+            Rejection refusal = pins.Contains(request.Pressed.Row.Id) ? new PinnedTabsDragAlone() : new SelectionChanged();
+            return new(picks, pins, new(refusal, [], [], Split: null, [], []), null, [], released);
         }
-        var released = pins.ToHashSet();
-        Guid[] remainingTabs = [.. request.TabIds.Where(id => !released.Contains(id))];
-        var filtered = SelectionPreview.Answer(space, remainingTabs, request.FolderIds);
-        if (released.Contains(request.PressedRowId))
-            return new(filtered, pins, new(new PinnedTabsDragAlone(), [], [], Split: null, [], []));
-        return new(filtered, pins, DropTargets.Discover(this, window, authority, basis, request.WorkspaceId,
-            request.WindowId, request.SpaceId, filtered.Selection, clock.Now, pages));
+        var targets = DropTargets.Discover(this, window, authority, basis, request.WorkspaceId,
+            request.WindowId, request.SpaceId, picks.Selection, clock.Now, pages);
+        return new(picks, pins, targets, source, [.. rows], released);
     }
 
     #endregion

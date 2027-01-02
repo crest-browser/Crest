@@ -22,9 +22,18 @@ public sealed class LoginManagementTests {
         byte[] password = "password"u8.ToArray();
         LoginManagementFilter all = new("", "name", "");
 
+        host.App.Drain();
+        var wakes = 0;
+        host.App.SetWake(() => {
+            Assert.False(host.App.Gate.IsHeldByCurrentThread);
+            wakes++;
+        });
         Assert.Equal(LoginVaultStatus.Success, manager.Save(host.Space, null, "alpha.test", "One", password));
         Assert.Equal(LoginVaultStatus.Success, manager.Save(host.OtherSpace, null, "http://beta.test", "Two", password));
         var first = Assert.Single(manager.List(host.Space, all).Records);
+        Assert.Equal(1, wakes);
+        Assert.Single(host.App.Drain().OfType<PasswordsChanged>());
+        host.App.SetWake(null);
         Assert.Equal(host.Space, first.Owner);
         Assert.DoesNotContain("reused", first.Concerns);
 
@@ -36,7 +45,10 @@ public sealed class LoginManagementTests {
         var version = new LoginVaultRevision(second.Id, second.Owner, long.Parse(second.Revision, CultureInfo.InvariantCulture));
 
         Assert.Equal(LoginVaultStatus.Success, manager.Move(host.OtherSpace, [version], host.Space));
+        Assert.Single(host.App.Drain().OfType<PasswordsChanged>());
         Assert.Equal(LoginVaultStatus.StaleRevision, manager.Remove(host.OtherSpace, [version]));
+        Assert.Equal(LoginVaultStatus.Success, manager.RemoveUnreadable(host.Space));
+        Assert.Empty(host.App.Drain().OfType<PasswordsChanged>());
         var moved = Assert.Single(manager.List(host.OtherSpace, all with { Search = "Two" }).Records);
         Assert.Equal(host.Space, moved.Owner);
 

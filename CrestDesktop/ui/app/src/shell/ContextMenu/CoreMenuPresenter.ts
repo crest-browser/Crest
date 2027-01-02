@@ -1,11 +1,16 @@
 import {
     type AnswerOfQuery,
+    ChangeResponder,
     ChooseMenuEntry,
     type CommandContext,
     type InterfaceLayoutDirection,
     type MenuAnswer,
     type MenuChoice,
+    type MenuReplied,
+    type MenuReply,
+    type MenuReplyPerformer,
     type MenuRow,
+    performMenuReply,
     type Query,
     type Rejection,
 } from "@crest/contracts";
@@ -33,11 +38,18 @@ export interface MenuChoiceScope {
     readonly isCurrent: boolean;
     /** The row's choice was sent, and `refusal` answers why the core turned it down, or null once it took it. */
     didChoose?(choice: MenuChoice, refusal: Promise<Rejection | null>): void;
+    /** A menu with its own editor receives its replies in the scope that opened it. */
+    didReply?(reply: MenuReply): void;
 }
 
 /** What a choice is sent with: the window's context as the command runs (`WindowCommandContext`). */
 export interface MenuCommandContext {
     current(): CommandContext;
+}
+
+interface MenuDelivery {
+    readonly context: CommandContext;
+    readonly scope?: MenuChoiceScope;
 }
 
 // #endregion
@@ -51,12 +63,13 @@ export interface MenuCommandContext {
  * are the core's; work only the window can do comes back to the window's
  * performer by itself.
  */
-export class CoreMenuPresenter {
+export class CoreMenuPresenter extends ChangeResponder<MenuDelivery> {
     // #region Variables
 
     private readonly session: Session;
     private readonly context: MenuCommandContext;
     private readonly lines: CoreMenuLines;
+    private readonly replies: MenuReplyPerformer | undefined;
 
     /** The window's menu layer, which a menu the window builds from what it holds, such as a Settings row's options, opens on. */
     public readonly layer: MenuLayer;
@@ -80,11 +93,13 @@ export class CoreMenuPresenter {
 
     // #region Constructors
 
-    public constructor(session: Session, context: MenuCommandContext, layer: MenuLayer) {
+    public constructor(session: Session, context: MenuCommandContext, layer: MenuLayer, replies?: MenuReplyPerformer) {
+        super();
         this.session = session;
         this.context = context;
         this.layer = layer;
         this.lines = new CoreMenuLines(this);
+        this.replies = replies;
     }
 
     // #endregion
@@ -120,11 +135,11 @@ export class CoreMenuPresenter {
     }
 
     /** Shows the menu `question` answers where `event`, a right click, happened, in place of the system's. */
-    public openAt(event: MouseEvent, question: PendingMenuQuestion): void {
+    public openAt(event: MouseEvent, question: PendingMenuQuestion, scope?: MenuChoiceScope): void {
         event.preventDefault();
         event.stopPropagation();
         const label = event.currentTarget instanceof Element ? this.anchorLabel(event.currentTarget) : undefined;
-        void this.open({ clientX: event.clientX, clientY: event.clientY, label }, question);
+        void this.open({ clientX: event.clientX, clientY: event.clientY, label }, question, scope);
     }
 
     /** Shows the menu `question` answers below `anchor`, a button that opens it, `gap` pixels under its edge. */
@@ -176,14 +191,24 @@ export class CoreMenuPresenter {
     }
 
     /** Sends `choice` as `choose` does, and answers why the core refused it, or null, for a surface that asks about it. */
-    public async send(choice: MenuChoice): Promise<Rejection | null> {
+    public async send(choice: MenuChoice, scope?: MenuChoiceScope): Promise<Rejection | null> {
         try {
-            await this.session.core.send(ChooseMenuEntry({ choice, context: this.context.current(), surface: null }));
+            const context = this.context.current();
+            const changes = await this.session.core.send(ChooseMenuEntry({ choice, context, surface: null }));
+            if (!scope || scope.isCurrent) for (const change of changes) this.respond(change, { context, scope });
             return null;
         } catch (error) {
             if (!(error instanceof CoreRejection)) throw error;
             return error.rejection;
         }
+    }
+
+    /** Only the choosing presenter reads a reply. A window applying the batch never replays it. */
+    public override menuReplied(change: MenuReplied, { context, scope }: MenuDelivery): void {
+        if (change.windowId !== context.windowId) return;
+        if (scope?.didReply) return scope.didReply(change.reply);
+        if (!this.replies) throw new Error("This menu has no recipient for its reply.");
+        performMenuReply(change.reply, this.replies);
     }
 
     // #endregion

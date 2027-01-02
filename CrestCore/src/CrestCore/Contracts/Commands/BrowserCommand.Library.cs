@@ -12,7 +12,7 @@ public sealed partial class BrowserCommand {
         summary: "Opens the Library: this Space’s archive, history and downloads.",
         button: new(CommandButtonView.Library, OpensLibrary: true), formerNames: ["library"],
         agents: AgentAccess.NotOffered,
-        perform: turn => turn.Request(new ToggleLibrary()));
+        perform: turn => UtilitySurface.Library.Toggle(turn));
 
     // Ctrl+Y is Redo on Windows, which shows history on Ctrl+H.
     public static readonly BrowserCommand ShowHistory = new(Kinds.ShowHistory, name: "showHistory", CommandSection.Library,
@@ -22,14 +22,14 @@ public sealed partial class BrowserCommand {
         shortTitle: "History", summary: "Opens this Space’s history.",
         button: new(CommandButtonView.Plain, OpensLibrary: true), formerNames: ["history"],
         agents: AgentAccess.NotOffered,
-        perform: turn => turn.Request(new ToggleUtility(UtilitySurface.History)));
+        perform: turn => UtilitySurface.History.Toggle(turn));
 
     public static readonly BrowserCommand ShowArchive = new(Kinds.ShowArchive, name: "showArchive", CommandSection.Library,
         title: "Show Archive", symbol: "archivebox", turns: CommandSwitch.Archive, searchTerms: "closed tabs archive", needs: [CommandNeed.Space],
         shortTitle: "Archive", summary: "Opens this Space’s archive of closed tabs.",
         button: new(CommandButtonView.Plain, OpensLibrary: true), formerNames: ["archive"],
         agents: AgentAccess.NotOffered,
-        perform: turn => turn.Request(new ToggleUtility(UtilitySurface.Archive)));
+        perform: turn => UtilitySurface.Archive.Toggle(turn));
 
     public static readonly BrowserCommand ShowDownloads = new(Kinds.ShowDownloads, name: "showDownloads",
         CommandSection.Library, title: "Show Downloads", symbol: "arrow.down.circle", turns: CommandSwitch.Downloads,
@@ -39,7 +39,7 @@ public sealed partial class BrowserCommand {
         button: new(CommandButtonView.Downloads, OpensLibrary: true), formerNames: ["downloads"],
         needs: [CommandNeed.WindowEngine(EngineCapability.Downloads)],
         agents: AgentAccess.NotOffered,
-        perform: turn => turn.Request(new ToggleUtility(UtilitySurface.Downloads)));
+        perform: turn => UtilitySurface.Downloads.Toggle(turn));
 
     #endregion
 }

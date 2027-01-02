@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 /// translations. A tab whose content the core describes carries that page,
 /// which `SettingsSpaceTabContent` answers for one Space. A tab travels as
 /// its index in `All`, so `All` is append-only.
-public sealed class SettingsSpaceTab {
+public sealed class SettingsSpaceTab : IRefreshScope<SettingsSpaceTab> {
     #region Static Variables
 
     public static readonly SettingsSpaceTab Appearance = new(
@@ -67,6 +67,11 @@ public sealed class SettingsSpaceTab {
     /// still draws the tab itself.
     private readonly SettingsPageDescription? page;
 
+    IReadOnlyList<Type> IRefreshScope<SettingsSpaceTab>.Refreshes => page?.Refreshes ?? [];
+
+    /// Whether to prepare a core page before presenting this selection.
+    public bool DescribesPage => page is not null;
+
     #endregion
 
     #region Constructors
@@ -118,13 +123,16 @@ public sealed class SettingsSpaceTab {
 
     #region Actions - Page
 
+    internal SettingsCommit? Offering(SettingsPageContext context, Intent edit) =>
+        IsOffered(context.Platform, context.Offers) ? page?.Offering(context, edit) : null;
+
     /// The tab's content for the Space `context` holds. Asking for a tab
     /// whose content the core does not describe is a programming error: a
     /// platform asks only for the tabs it draws from the core.
     internal SettingsPageContentAnswer Content(SettingsPageContext context) {
         ArgumentNullException.ThrowIfNull(context);
         if (page is null) throw new InvalidOperationException($"The core does not describe the {Name} tab of a Space's page.");
-        return new(new SettingsSpaceTabTitleText(this), page.Offered(context));
+        return page.Content(new SettingsSpaceTabTitleText(this), context);
     }
 
     #endregion

@@ -1,7 +1,4 @@
-/// What a piece of a wide window's layout draws as on touch: a member of the
-/// core's `LayoutPieceRole`, or for a button the way its command draws, each
-/// reached through the core's visitors, so one the core adds fails to compile
-/// until a touch window draws it.
+/// How a piece or command appears in a wide touch layout.
 enum MobileLayoutPieceRole {
     case address
     case pins
@@ -21,46 +18,34 @@ enum MobileLayoutPieceRole {
     /// One that another device draws and this one does not.
     case absent
 
-    // MARK: - Types
-
-    private struct RoleVisitor: LayoutPieceRoleVisitor {
-        let piece: LayoutPiece
-
-        func windowControls() -> MobileLayoutPieceRole { .absent }
-        func command() -> MobileLayoutPieceRole { MobileLayoutPieceRole.button(piece.command) }
-        func addressField() -> MobileLayoutPieceRole { .address }
-        func pinnedTiles() -> MobileLayoutPieceRole { .pins }
-        func pinnedCells() -> MobileLayoutPieceRole { .absent }
-        func tabList() -> MobileLayoutPieceRole { .tabs }
-        func spaceSwitcher() -> MobileLayoutPieceRole { .spaces }
-        func spaceSelector() -> MobileLayoutPieceRole { .spacesButton }
-        func widgetDeck() -> MobileLayoutPieceRole { .nowPlaying }
-        func emptyRoom() -> MobileLayoutPieceRole { .room }
-    }
-
-    private struct ButtonVisitor: CommandButtonViewVisitor {
-        let command: BrowserCommand
-
-        func plain() -> MobileLayoutPieceRole { command == .newTab ? .newTab : .command }
-        func historyStep() -> MobileLayoutPieceRole { .historyStep }
-        func reload() -> MobileLayoutPieceRole { .reload }
-        func siteControls() -> MobileLayoutPieceRole { .siteControls }
-        func library() -> MobileLayoutPieceRole { .library }
-        func downloads() -> MobileLayoutPieceRole { .command }
-        func extensions() -> MobileLayoutPieceRole { .absent }
-    }
-
     // MARK: - Initializers
 
     @MainActor init(_ piece: LayoutPiece) {
-        self = piece.kind.role.visit(with: RoleVisitor(piece: piece))
+        switch piece.kind.role.member {
+        case .windowControls, .pinnedCells: self = .absent
+        case .command: self = Self.button(piece.command)
+        case .addressField: self = .address
+        case .pinnedTiles: self = .pins
+        case .tabList: self = .tabs
+        case .spaceSwitcher: self = .spaces
+        case .spaceSelector: self = .spacesButton
+        case .widgetDeck: self = .nowPlaying
+        case .emptyRoom: self = .room
+        }
     }
 
     // MARK: - Actions - Reading
 
     @MainActor private static func button(_ command: BrowserCommand?) -> MobileLayoutPieceRole {
         guard let command else { return .absent }
-        let visitor = ButtonVisitor(command: command)
-        return command.button?.view.visit(with: visitor) ?? visitor.plain()
+        switch command.button?.view.member ?? .plain {
+        case .plain: return command == .newTab ? .newTab : .command
+        case .historyStep: return .historyStep
+        case .reload: return .reload
+        case .siteControls: return .siteControls
+        case .library: return .library
+        case .downloads: return .command
+        case .extensions: return .absent
+        }
     }
 }

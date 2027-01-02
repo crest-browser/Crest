@@ -19,36 +19,26 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
     @State private var windowControlsAnchor = BrowserWindowControlsAnchor()
     private var revealsSidebarInFullscreen: Bool { BrowserDeviceAppearanceStore.shared.revealsSidebarInFullScreen }
 
-    /// The shell places the sidebar; the page frames under it read the rest.
-    private var sidebarOnRight: Bool { BrowserDeviceAppearanceStore.shared.sidebarOnRight }
-    private var sidebarEdge: HorizontalEdge {
-        if let primary = plan.primary { return primary.edge }
-        return BrowserChromeAppearance.sidebarEdge(onRight: sidebarOnRight, in: layoutDirection)
-    }
-
-    /// The layout's plan as the window shows it now.
-    private var plan: BrowserLayoutPlan { model.windowPlan }
-
-    /// Where the sidebar shows: nowhere in a layout without a side.
-    private var sidebarPresentation: BrowserSidebarPresentation {
-        plan.primary == nil ? .collapsed : model.sidebarPresentation
-    }
-
     // MARK: - Actions - Presentation
 
     var body: some View {
+        let plan = model.windowPlan
+        let sidebarEdge =
+            plan.primary?.edge
+            ?? BrowserChromeAppearance.sidebarEdge(
+                onRight: BrowserDeviceAppearanceStore.shared.sidebarOnRight, in: layoutDirection)
         ZStack(alignment: .leading) {
             BrowserRootFullscreenContent(
                 pages: model.pages,
                 revealsSidebar: revealsSidebarInFullscreen,
                 sidebarEdge: sidebarEdge
             ) {
-                standardContent
+                standardContent(plan, sidebarEdge: sidebarEdge)
             } sidebar: {
-                sidebarSurface
+                sidebarSurface(in: plan)
                     .modifier(BrowserCommandPaletteBackgroundGuard(chrome: model.chrome))
             } controls: {
-                shellControls
+                shellControls(on: sidebarEdge)
                     .modifier(BrowserCommandPaletteBackgroundGuard(chrome: model.chrome))
             }
             .animation(chromeAnimation(CrestMotion.collection), value: sidebarEdge)
@@ -134,6 +124,11 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         // One per-window host answers for every row and tile in this shell,
         // so the sidebar reads it from here rather than being handed a value
         // per tab through the tree between them.
+        .modifier(
+            BrowserLibraryPresenter(
+                browser: model.browser, surface: model.chrome.utilityPresentation.surface,
+                spaceAccess: model.spaceAccess, showsPane: model.showsUtilityPane(in: model.layoutPlan))
+        )
         .environment(downloadFeedback)
         .environment(model.extensionTileLift)
         .environment(\.spacePagerPresentation, model.chrome.spacePagerPresentation)
@@ -162,7 +157,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         }
     }
 
-    private var standardContent: some View {
+    private func standardContent(_ plan: BrowserLayoutPlan, sidebarEdge: HorizontalEdge) -> some View {
         ZStack(alignment: .leading) {
             BrowserSpaceManagerBackdrop(state: model.spaceManager)
 
@@ -173,7 +168,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             .modifier(BrowserSpaceManagerRecede(state: model.spaceManager))
             .allowsHitTesting(model.chrome.layoutEditor == nil)
 
-            pageAndSidebar
+            pageAndSidebar(plan, sidebarEdge: sidebarEdge)
                 // The stage keeps the page and the sidebar out of the way
                 // under the Space manager itself.
                 .modifier(BrowserSpaceManagerRecede(state: model.spaceManager, guardsContent: false))
@@ -225,10 +220,9 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
     /// The page and the sidebar on the window's stage, which moves them
     /// between places frame by frame outside SwiftUI, and the controls along
     /// the sidebar's edge.
-    private var pageAndSidebar: some View {
-        let plan = plan
+    private func pageAndSidebar(_ plan: BrowserLayoutPlan, sidebarEdge: HorizontalEdge) -> some View {
         let placement = BrowserShellStagePlacement(
-            presentation: sidebarPresentation,
+            presentation: plan.primary == nil ? .collapsed : model.sidebarPresentation,
             width: plan.primaryWidth(keeping: model.sidebarWidth),
             edge: sidebarEdge)
         let insets = plan.stageInsets(
@@ -259,13 +253,15 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             } sidebar: {
                 // A bar or a corner of its own that takes the sidebar's
                 // corner stands where the sidebar would reach.
-                sidebarSurface
+                sidebarSurface(in: plan)
                     .padding(plan.primary.map(plan.insets(of:)) ?? EdgeInsets())
             } pageBar: { _ in
-                layoutRegion(plan, flyoutChanged: { model.chrome.isBarFlyoutShown = $0 }) { pieces in
-                    BrowserLayoutBarsLayer(
-                        plan: plan, context: pieces, ends: barEnds(plan, placement: placement, insets: insets),
-                        grid: plan.barGrid(sidebarWidth: model.sidebarWidth))
+                if plan.top != nil || plan.bottom != nil {
+                    layoutRegion(plan, flyoutChanged: { model.chrome.isBarFlyoutShown = $0 }) { pieces in
+                        BrowserLayoutBarsLayer(
+                            plan: plan, context: pieces, ends: barEnds(plan, placement: placement, insets: insets),
+                            grid: plan.barGrid(sidebarWidth: model.sidebarWidth))
+                    }
                 }
             } secondary: {
                 if let side = plan.secondary {
@@ -306,7 +302,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             // A layout without a side has no sidebar to resize or reveal,
             // and a rail keeps the width its layout gives it.
             if let primary = plan.primary, !primary.isRail {
-                shellControls
+                shellControls(on: sidebarEdge)
                     // Clear of a bar or a corner of its own that takes the
                     // sidebar's corner.
                     .padding(plan.insets(of: primary))
@@ -374,7 +370,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         }
     }
 
-    private var sidebarSurface: some View {
+    private func sidebarSurface(in plan: BrowserLayoutPlan) -> some View {
         Group {
             if let side = plan.primary {
                 // The region stands around the card, which clips what it
@@ -382,7 +378,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                 // as the Space Selector's does beside a rail, stands over the
                 // page.
                 layoutRegion(plan, flyoutChanged: { model.chrome.sideFlyouts.showsSidebar = $0 }) { pieces in
-                    sidebarCard {
+                    sidebarCard(in: plan, edge: side.edge) {
                         BrowserLayoutSideContent(
                             side: side, context: pieces, holdsPager: true, tabPromotionNamespace: tabPromotionNamespace)
                     }
@@ -403,11 +399,13 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
     }
 
     /// The sidebar's card around `content`.
-    private func sidebarCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    private func sidebarCard<Content: View>(
+        in plan: BrowserLayoutPlan, edge: HorizontalEdge, @ViewBuilder content: () -> Content
+    ) -> some View {
         BrowserRootSidebarSurfaceLayer(
-            presentation: sidebarPresentation,
+            presentation: model.sidebarPresentation,
             width: plan.primaryWidth(keeping: model.sidebarWidth),
-            edge: sidebarEdge,
+            edge: edge,
             space: model.browser.shownSpace,
             reduceTransparency: reduceTransparency,
             spaces: model.browser.availableSpaces,
@@ -424,7 +422,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             })
     }
 
-    private var shellControls: some View {
+    private func shellControls(on sidebarEdge: HorizontalEdge) -> some View {
         BrowserRootShellControls(
             model: model, storedSidebarWidth: $storedSidebarWidth, sidebarEdge: sidebarEdge)
     }
@@ -440,8 +438,8 @@ private struct BrowserRootFullscreenContent<Content: View, Sidebar: View, Contro
     let revealsSidebar: Bool
     let sidebarEdge: HorizontalEdge
     @ViewBuilder let content: Content
-    @ViewBuilder let sidebar: Sidebar
-    @ViewBuilder let controls: Controls
+    @ViewBuilder let sidebar: () -> Sidebar
+    @ViewBuilder let controls: () -> Controls
 
     var body: some View {
         if let page = pages.activePage, page.isContentFullscreen {
@@ -456,8 +454,8 @@ private struct BrowserRootFullscreenContent<Content: View, Sidebar: View, Contro
                 .background(.black)
 
                 if revealsSidebar {
-                    sidebar.frame(maxWidth: .infinity, alignment: edgeAlignment)
-                    controls.frame(maxWidth: .infinity, alignment: edgeAlignment)
+                    sidebar().frame(maxWidth: .infinity, alignment: edgeAlignment)
+                    controls().frame(maxWidth: .infinity, alignment: edgeAlignment)
                 }
             }
             .ignoresSafeArea()

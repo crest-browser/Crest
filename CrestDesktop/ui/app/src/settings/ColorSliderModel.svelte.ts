@@ -1,7 +1,9 @@
+import { NumberTextStyle, TextFormat } from "@crest/contracts";
+
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { metrics } from "./color-popover";
-import { ColorEditorArrow } from "./ColorEditorArrow";
 import type { ColorSliderValue } from "./ColorSliderValue";
+import { ControlArrow } from "./controls/ControlArrow";
 
 // #region Types
 
@@ -35,6 +37,11 @@ export class ColorSliderModel {
     public readonly thumbColor: string;
     /** The value announced as a whole percentage. */
     public readonly percent: number;
+
+    /** The value the slider announces in this locale. */
+    public get readout(): string {
+        return TextFormat.shared.number(this.input.value, NumberTextStyle.wholePercent);
+    }
 
     /** The observed track. */
     public get element(): HTMLDivElement | undefined {
@@ -102,10 +109,10 @@ export class ColorSliderModel {
 
     /** Moves the value five percentage points in the arrow's direction. */
     public key(event: KeyboardEvent): void {
-        const arrow = ColorEditorArrow.named(event.key);
+        const arrow = ControlArrow.pressedBy(event);
         if (!arrow) return;
         event.preventDefault();
-        this.input.change(this.clamp(this.input.value + arrow.direction * 0.05));
+        this.input.change(this.clamp(this.input.value + arrow.colorStep * 0.05));
     }
 
     private move(event: SliderPointer): void {

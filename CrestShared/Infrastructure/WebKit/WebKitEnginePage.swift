@@ -16,10 +16,7 @@ final class WebKitEnginePage: EngineHostedPage {
     let profileID: UUID
     let webView: WKWebView
     let engine: BrowserWebKitPageEngine
-    /// The content rules the page was built with.
-    let contentRuleLists: [WKContentRuleList]
-    /// Whether the page's Space blocks at a URL's site, which the core answers.
-    let blocksSite: @MainActor (URL?) -> Bool
+    let contentRuleSession: BrowserPageContentRuleSession
     /// False when the page shares the user content controller of the page its
     /// configuration came from, which every popup does: WebKit copies the
     /// opener's configuration and the copy keeps the same controller.
@@ -67,8 +64,7 @@ final class WebKitEnginePage: EngineHostedPage {
         self.profileID = profileID
         self.webView = webView
         engine = BrowserWebKitPageEngine(webView: webView)
-        self.contentRuleLists = contentRuleLists
-        self.blocksSite = blocksSite
+        contentRuleSession = BrowserPageContentRuleSession(ruleLists: contentRuleLists, blocksSite: blocksSite)
         self.ownsUserContentController = ownsUserContentController
         self.isPrivate = isPrivate
         self.restoring = restoring

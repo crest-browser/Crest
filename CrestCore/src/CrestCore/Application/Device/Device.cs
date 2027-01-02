@@ -261,6 +261,9 @@ internal sealed partial class Device {
         var changes = new List<Change>(owner?.Changes(previous, next) ?? SessionChanges.Publish(workspaceId, previous, next));
         changes.AddRange(events.Changes(workspaceId));
         lock (gate) {
+            if (changes.Find(change => change is SpaceGroupsChanged) is SpaceGroupsChanged groups)
+                RefreshPermissionGroups(previous, groups, changes);
+            ForgetUnavailableLibraries(changes);
             var drawn = Drawn(next);
             changes.AddRange(Changing(open.Values.Where(window => window.WorkspaceId == workspaceId), window => {
                 if (followUp is not null && window.Id == followUp.Window?.Id) window.Apply(followUp);
@@ -304,7 +307,21 @@ internal sealed partial class Device {
         lock (gate) sessions = [.. workspaces.Values];
         foreach (var session in sessions) {
             var current = session.Current;
-            foreach (var change in session.Changes(current, current)) announce(change);
+            var changes = session.Changes(current, current);
+            lock (gate) ForgetUnavailableLibraries(changes);
+            foreach (var change in changes) announce(change);
+        }
+    }
+
+    /// A relock or deletion retires even the drafts of hidden Library
+    /// views. Read the published access decision under the device lock,
+    /// without reacquiring a session lock.
+    private void ForgetUnavailableLibraries(IReadOnlyList<Change> changes) {
+        foreach (var change in changes.OfType<SpaceAvailabilityChanged>()) {
+            if (!change.IsLocked && !change.IsDeleting) continue;
+            foreach (var window in open.Values)
+                if (window.WorkspaceId == change.WorkspaceId && window.Library.Current?.SpaceId == change.SpaceId)
+                    window.Library.Close();
         }
     }
 
@@ -344,6 +361,8 @@ internal sealed partial class Device {
     /// device last published for it, keeping a saved window's record current
     /// with what it chose to show. The caller holds the device lock.
     internal WindowChanged? Publishing(Window window, SessionState session) {
+        if (window.Library.Current is not null)
+            window.Library.Retain(window.ShownSpaceId, session.ViewedSpace(window.ShownSpaceId)?.ProfileId);
         var state = window.State(Drawn(session), workspaces.GetValueOrDefault(window.WorkspaceId)?.Kind.IsPrivate == true,
             held => new(held, PinCapacity(window, held)), fallsBack: !Platform.Tabs.OpensSpacesWithoutLoading);
         published.TryGetValue(window.Id, out var before);

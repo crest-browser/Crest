@@ -10,7 +10,7 @@ namespace CrestCore.Domain;
 /// the name its tab goes by starts with the text. An exact open tab title
 /// gets priority in the ranked results.
 internal sealed record PaletteCandidate(PaletteRow Row, PaletteSource Source, int Score, string? Place, bool MayLead,
-    bool IsNamed = false, bool HasExactTabTitle = false);
+    bool IsNamed = false, bool HasExactTabTitle = false, PaletteReason? Reason = null);
 
 #endregion
 
@@ -155,7 +155,7 @@ public sealed partial class Palette {
         if (completion is not null && habit is not null && habit != PaletteDestination.Address(completion.Opens)) completion = null;
         var ranked = Rank(query, question, found.FirstOrDefault());
         var lead = PaletteLeadRule.First(context, new(query, completion, completes ? habit : null, ranked, completes, searches));
-        if (lead is not null) ranked.RemoveAll(entry => entry.Row with { Reason = lead.Row.Reason } == lead.Row);
+        if (lead is not null) ranked.RemoveAll(entry => entry.Row == lead.Row);
         List<PaletteGroup> groups = [];
         List<PaletteRow> intents = [];
         if (lead is not null && Preferences.ShowsTopHit) groups.Add(new(PaletteSection.TopHit, [Displayed(lead)]));
@@ -168,12 +168,13 @@ public sealed partial class Palette {
             if (offer.Address is null || offer.Address != lead?.Row.Address && intents.All(kept => kept.Address != offer.Address))
                 intents.Add(offer);
         if (intents.Count > 0) groups.Add(new(PaletteSection.Intent, intents));
-        var shown = groups.SelectMany(group => group.Rows).Concat(ranked.Select(entry => entry.Row)).ToList();
-        groups.AddRange(Preferences.Layout.GroupsByKind ? Sections(ranked) : Blended(ranked));
-        if (Preferences.Offers(PaletteSource.Suggestions)) {
-            var suggestions = Suggestions(question.Text, question.Remote, shown, context.Search);
-            if (suggestions.Count > 0) groups.Add(new(PaletteSection.SearchSuggestions, suggestions));
+        IReadOnlyList<PaletteRow> suggestions = [];
+        if (question.Remote.Count > 0 && Preferences.Offers(PaletteSource.Suggestions)) {
+            var shown = groups.SelectMany(group => group.Rows).Concat(ranked.Select(entry => entry.Row));
+            suggestions = Suggestions(question.Text, question.Remote, shown, context.Search);
         }
+        groups.AddRange(Preferences.Layout.GroupsByKind ? Sections(ranked) : Blended(ranked));
+        if (suggestions.Count > 0) groups.Add(new(PaletteSection.SearchSuggestions, suggestions));
         return new(groups, completion is null ? null : new(question.Text, completion.Text[question.Text.Length..], Accepted(completion)),
             SuggestionAddress(question.Text), offered, Preferences.Offers(PaletteSource.Scopes) ? PaletteScope.Keyed(query.Text) : null,
             matching, null);
@@ -192,7 +193,8 @@ public sealed partial class Palette {
     private List<PaletteCandidate> Rank(PaletteQuery query, PaletteRankingInput question, PaletteRow? intent) {
         List<PaletteCandidate> ranked = [.. PaletteSource.All.Where(Preferences.Offers)
             .SelectMany(source => source.Candidates(context, query, question, narrowed: false))];
-        var claimed = new HashSet<string>(StringComparer.Ordinal);
+        if (!ranked.Exists(entry => entry.Source == PaletteSource.History && entry.Place is not null)) return ranked;
+        var claimed = new HashSet<string>(context.Space?.Tabs.Count ?? 0, StringComparer.Ordinal);
         if (intent?.Address is { } opened && PaletteMemory.Place(opened) is { } intentPlace) claimed.Add(intentPlace);
         if (context is { Space: { } space, Tabs: { } tabs })
             for (int i = 0; i < space.Tabs.Count; i++)
@@ -214,10 +216,8 @@ public sealed partial class Palette {
 
     #region Actions - Layout
 
-    /// The row `entry` shows. A page in history names the tabs whose icon it
-    /// may wear for its site, which only a row the palette shows looks up.
-    private PaletteRow Displayed(PaletteCandidate entry) => entry.Row.Kind == PaletteRowKind.History
-        ? entry.Row with { IconTabIds = context.IconTabs(entry.Row.Address!) } : entry.Row;
+    private PaletteRow Displayed(PaletteCandidate entry) =>
+        entry.Row.Kind.Displayed(entry.Row, context, entry.Reason ?? entry.Row.Reason);
 
     /// Each kind under its own header in the person's order, each capped.
     private IEnumerable<PaletteGroup> Sections(IReadOnlyList<PaletteCandidate> ranked) {

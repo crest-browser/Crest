@@ -2,9 +2,7 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// Advanced settings, as the Mac's `BrowserAdvancedSettingsPane` shows them:
-/// Setup actions, the route to Feature Flags where the platform and its
-/// engines offer it, and data portability.
+/// Setup entry points, engine flags and data portability.
 internal sealed class AdvancedSettingsPage() : SettingsPageDescription(Sections) {
     #region Static Variables
 

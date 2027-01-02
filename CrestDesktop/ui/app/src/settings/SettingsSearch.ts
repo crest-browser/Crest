@@ -1,4 +1,4 @@
-import { type BrowserCommand, SettingsDestination } from "@crest/contracts";
+import { type BrowserCommand, type SettingsDestination } from "@crest/contracts";
 
 /**
  * What the person typed in Settings' search field, as the Mac's
@@ -37,11 +37,6 @@ export class SettingsSearch {
                 (text) => this.contains(text),
             )
         );
-    }
-
-    /** Whether the search finds a Space named `name`: by its name, or as Spaces' own page. */
-    public findsSpace(name: string): boolean {
-        return this.finds(SettingsDestination.spaces) || this.contains(name);
     }
 
     /** Whether the search finds the row named `name` that runs `command`: by either's name, or the command's words. */

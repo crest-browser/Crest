@@ -39,10 +39,11 @@ public sealed partial class NativeSessionAuthority {
     /// the pages `windowId` shows; see `StartFromSourcePage`. Answers what the
     /// copies publish.
     internal SessionTabEvents StartingCopies(SelectionEdit batch, IReadOnlyList<(Guid Source, Guid Copy)> copies, Guid windowId,
-        Pages? pages) {
-        foreach (var (source, copy) in copies) StartFromSourcePage(batch.Edited.Tab(copy), source, windowId, pages);
-        return new([.. copies.Select(pair => new SessionTabCopy(pair.Source, pair.Copy))], null);
-    }
+        Pages? pages) => StartingCopies(batch.Edited, copies, windowId, pages);
+
+    private SessionTabEvents StartingCopies(BrowserTabCollection edited, IReadOnlyList<(Guid Source, Guid Copy)> copies,
+        Guid windowId, Pages? pages) =>
+        new([.. copies.Select(pair => StartFromSourcePage(edited.Tab(pair.Copy), pair.Source, windowId, pages))], null);
 
     #endregion
 }

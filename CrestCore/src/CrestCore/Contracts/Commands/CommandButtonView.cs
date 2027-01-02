@@ -28,10 +28,10 @@ public sealed class CommandButtonView {
     public static readonly CommandButtonView Library = new(name: "library", carriesNewFiles: true);
 
     /// The downloads, whose button takes new files from the Library's.
-    public static readonly CommandButtonView Downloads = new(name: "downloads", carriesNewFiles: true);
+    public static readonly CommandButtonView Downloads = new(name: "downloads", carriesNewFiles: true, needsUtilityPane: true);
 
     /// The Space's extensions, which list beside the button.
-    public static readonly CommandButtonView Extensions = new(name: "extensions", worksFromMenu: false);
+    public static readonly CommandButtonView Extensions = new(name: "extensions", worksFromMenu: false, listsExtensions: true);
 
     public static IReadOnlyList<CommandButtonView> All { get; } = [
         Plain, HistoryStep, Reload, SiteControls, Library, Downloads, Extensions
@@ -56,6 +56,12 @@ public sealed class CommandButtonView {
     /// brings it out while a site asks.
     public bool AsksForSite { get; }
 
+    /// Whether the button opens a native extensions list of its own.
+    public bool ListsExtensions { get; }
+
+    /// Whether the button needs the window to have a place for the utility pane.
+    public bool NeedsUtilityPane { get; }
+
     /// Whether the button may leave its row while its command can't run: any
     /// but the one a page's prompts ask from.
     public bool MayHide => !AsksForSite;
@@ -64,11 +70,14 @@ public sealed class CommandButtonView {
 
     #region Constructors
 
-    private CommandButtonView(string name, bool worksFromMenu = true, bool carriesNewFiles = false, bool asksForSite = false) {
+    private CommandButtonView(string name, bool worksFromMenu = true, bool carriesNewFiles = false, bool asksForSite = false,
+        bool listsExtensions = false, bool needsUtilityPane = false) {
         Name = name;
         WorksFromMenu = worksFromMenu;
         CarriesNewFiles = carriesNewFiles;
         AsksForSite = asksForSite;
+        ListsExtensions = listsExtensions;
+        NeedsUtilityPane = needsUtilityPane;
     }
 
     #endregion

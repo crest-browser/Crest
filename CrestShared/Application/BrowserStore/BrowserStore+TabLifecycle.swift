@@ -81,6 +81,16 @@ extension BrowserStore {
         )
     }
 
+    /// Opens the documents the engine accepts in the Space chosen when
+    /// the picker opened. The last accepted tab is the one to present.
+    func openLocalDocuments(_ urls: [URL], in assignment: BrowserSpaceRuntimeAssignment) -> Bool {
+        var opened = false
+        for url in urls where ExternalLocalDocument.accepts(url) {
+            if openNewTab(url: url, matching: assignment) != nil { opened = true }
+        }
+        return opened
+    }
+
     /// Opens `url` in a new tab of Space `spaceID`, where links open, for a
     /// link that comes from no tab: one another app handed Crest, a visit from
     /// History, or a page Crest itself points to, such as a release's notes.
@@ -280,19 +290,6 @@ extension BrowserStore {
             workspaceID: family.workspaceID, spaceID: assignment.spaceID, tabID: id, mode: mode, emoji: emoji,
             accent: iconAccent)
         return family.perform(choice, from: self, offering: faviconData) != nil
-    }
-
-    /// Returns a saved or pinned tab to the address it belongs to, and answers
-    /// that address, including for a tab already there, or nil when the core
-    /// refused it.
-    @discardableResult
-    func restoreTabSavedLocation(
-        _ id: UUID,
-        in spaceID: UUID
-    ) -> URL? {
-        let returning = ReturnToSavedAddress(workspaceID: family.workspaceID, spaceID: spaceID, tabID: id)
-        guard family.perform(returning, from: self) != nil else { return nil }
-        return spaceModel(spaceID)?.shownTab(id)?.address
     }
 
     /// Gives the selected tab, while it shows a native view or the Start

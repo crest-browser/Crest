@@ -90,10 +90,31 @@ public sealed class CommandTurnTests {
     }
 
     [Fact]
+    public void ExtensionsRequiresTheShownTabsSiteControlsDestination() {
+        var (document, space, tab) = SavedSession();
+        using var device = new TestDevice(document["session"]!, platform: DevicePlatform.Windows);
+        device.Register(EngineKind.Chromium, EngineCapability.Extensions);
+        var window = device.Open(space, (space, tab));
+        const string address = "https://example.com/";
+        var page = device.ShowPage(window, space, tab,
+            new PageSnapshot(address, null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None));
+        device.Report(new NavigationCommitted(page, address, SameDocument: false));
+        var command = new PerformCommand(BrowserCommand.ListExtensions, ContextFor(window, page));
+
+        Assert.Equal([new PresentExtensions(page)], PlatformActionsIn(device.Send(command)));
+        device.Report(new NavigationFailed(page,
+            new PageFailure(NavigationError.CannotFindServer, address, ReplacedDocument: true, "net", -105)));
+        Assert.Empty(PlatformActionsIn(device.Send(command)));
+
+        device.Report(new NavigationCommitted(page, address, SameDocument: false));
+        Assert.Equal([new PresentExtensions(page)], PlatformActionsIn(device.Send(command)));
+        device.Send(new ShowStartPage(device.Workspace, window, space, Guid.NewGuid(), OutsideSplits: true));
+        Assert.Empty(PlatformActionsIn(device.Send(command)));
+    }
+
+    [Fact]
     public void HostedPageZoomStepsFromTheLiveFactorAndStopsAtTheLimit() {
-        var context = new StandaloneContext(DateTimeOffset.UnixEpoch);
-        double? Target(PageZoomStep step, double current) =>
-            new DescribePageZoomStep(step, current, DefaultZoom: 1.25).AnswerWithoutApp(context).Factor;
+        static double? Target(PageZoomStep step, double current) => step.Target(current, defaultZoom: 1.25);
 
         Assert.Equal(1.25, Target(PageZoomStep.In, 1.1005));
         Assert.Equal(1.0, Target(PageZoomStep.Out, 1.1005));
@@ -219,8 +240,7 @@ public sealed class CommandTurnTests {
     }
 
     /// Moving a split card left/right honors reading direction: left steps
-    /// toward the head in LTR and toward the tail in RTL (from
-    /// `BrowserSplitCardMoveDirection.memberOffset(layoutDirection:)`).
+    /// toward the head in LTR and toward the tail in RTL.
     [Fact]
     public void MoveSplitCardLeftAndRightFollowReadingDirectionInLtrAndRtlLayouts() {
         var session = SavedSession().Document["session"]!;

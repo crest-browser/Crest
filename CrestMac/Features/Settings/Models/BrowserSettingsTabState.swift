@@ -14,18 +14,13 @@ final class BrowserSettingsTabState {
     /// The Space a person is dragging in Settings, from a group's crest row,
     /// which the crests it passes over may take.
     var draggedSpaceID: UUID?
+    let preparation = BrowserInternalPage.Preparation()
     let sidebarScroll = BrowserNativeScrollState()
     private(set) var consumedRouteRevision = 0
     var requestedSection: BrowserSettingsDestinationRequest.Section?
     var pictureInPicturePreviewSpace: BrowserSpaceRuntimeAssignment?
     @ObservationIgnored private var scrollStates: [String: BrowserNativeScrollState] = [:]
-    @ObservationIgnored private var shortcuts: BrowserShortcutSettingsModel?
-
-    func retainShortcuts(_ initial: BrowserShortcutSettingsModel) -> BrowserShortcutSettingsModel {
-        if let shortcuts { return shortcuts }
-        shortcuts = initial
-        return initial
-    }
+    @ObservationIgnored var shortcutSearch: ReadShortcutSettings?
 
     func scroll(for destination: BrowserSettingsDestination) -> BrowserNativeScrollState {
         scroll(forKey: destination.name)
@@ -46,18 +41,39 @@ final class BrowserSettingsTabState {
         if intent != .none { renameSpaceID = id }
     }
 
+    func takeRequest(
+        _ presentation: BrowserSpaceSettingsPresentationState, in browser: BrowserStore,
+        tabAssignment: BrowserTabRuntimeAssignment?, catalog: SettingsCatalogAnswer
+    ) {
+        if let tabAssignment,
+            presentation.requestedAssignment
+                != BrowserSpaceRuntimeAssignment(
+                    spaceID: tabAssignment.spaceID, profileID: tabAssignment.profileID)
+        {
+            return
+        }
+        applyExternalRoute(
+            presentation.request,
+            spaceID: presentation.requestedSpaceID(in: browser),
+            searchText: presentation.searchText,
+            revision: presentation.revision,
+            catalog: catalog
+        )
+    }
+
     func applyExternalRoute(
         _ request: any BrowserSettingsRequest,
         spaceID: UUID?,
         searchText: String?,
-        revision: Int
+        revision: Int,
+        catalog: SettingsCatalogAnswer
     ) {
         guard revision > consumedRouteRevision else { return }
         consumedRouteRevision = revision
         if let searchText { navigation.searchText = searchText }
         requestedSection = nil
         pictureInPicturePreviewSpace = nil
-        request.apply(to: self, spaceID: spaceID)
+        request.apply(to: self, spaceID: spaceID, catalog: catalog)
     }
 }
 

@@ -125,7 +125,7 @@ struct BrowserSpaceManagerStage: NSViewRepresentable {
                 actions.openSettings(for: $0.spaceID, intent: .newSpace)
             })
         let utilityActions = BrowserSidebarUtilityCoordinator(
-            browser: browser, pages: model.pages, spaceAccess: model.spaceAccess
+            browser: browser, downloadCenter: model.pages.downloadCenter, spaceAccess: model.spaceAccess
         ).actions
         return BrowserSidebarContext(
             sidebarInteraction: drag.rows, browser: browser,

@@ -2,18 +2,9 @@ import { SettingsLabel, type SettingsRow, TextFormat } from "@crest/contracts";
 import { motion } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
-import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+import type { SettingsPageModel } from "./SettingsPageModel";
 import { SettingsResetLine } from "./SettingsResetLine";
 
-/**
- * What every row of a Settings page the core describes draws around its
- * control, as the Mac's `CrestSettingRow`: the reset beside the title, which
- * keeps its slot there and shows only while the core answers one, named for
- * the row in the core's words, and offered again as "Reset to Default" in the
- * row's menu on the window's menu layer; and the quiet note the core puts
- * before the control, such as "Customized". Pressing the reset commits what
- * the core says it commits.
- */
 export class SettingsRowFrameModel {
     // #region Static Variables
 
@@ -43,19 +34,9 @@ export class SettingsRowFrameModel {
 
     // #region Actions - Reset
 
-    /** Whether `row` shows its reset, which it does only while it has moved off its default. */
-    public showsReset(row: SettingsRow): boolean {
-        return row.reset !== null;
-    }
-
     /** The reset's accessible name and help, which name the row. */
     public resetName(row: SettingsRow): string {
         return SettingsRowFrameModel.textFormat.format(SettingsLabel.resetSettingToDefault.text, [row.title]);
-    }
-
-    /** Puts `row` back as it ships, as its reset commits. */
-    public reset(row: SettingsRow): void {
-        if (row.reset) this.page.commit(row.reset);
     }
 
     /** Opens `row`'s menu where the person asked for it, offering its reset while it has one, as the Mac's row does. */

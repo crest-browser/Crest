@@ -1,5 +1,4 @@
 import AppKit
-import Observation
 
 /// The application's Dock tile, which the shell owns for either product: the
 /// app icon the person picked, and while downloads are in progress, how many
@@ -35,8 +34,7 @@ final class BrowserMacDockTile {
     /// another domain names it before the tile starts.
     var defaults = BrowserChromeAppearancePreference.defaults
     private let view = BrowserMacDockTileView()
-    /// The read model whose downloads the tile shows.
-    private weak var state: CoreState?
+    private weak var core: CrestCore?
     private var appearanceObserver: BrowserMacAppIconAppearanceObserver?
     /// The face as last drawn.
     private var face: Face?
@@ -53,11 +51,11 @@ final class BrowserMacDockTile {
     /// Draws the picked icon, and from now on again whenever the choice, the
     /// system's appearance or `core`'s downloads change.
     func start(following core: CrestCore) {
-        guard state == nil else { return }
-        state = core.state
+        guard self.core == nil else { return }
+        self.core = core
         appearanceObserver = BrowserMacAppIconAppearanceObserver { [weak self] in self?.refreshIcon() }
         refreshIcon()
-        followDownloads()
+        core.follow(TaskbarDownloads(), owner: self) { [weak self] in self?.redraw() }
     }
 
     // MARK: - Actions - Icon
@@ -133,26 +131,18 @@ final class BrowserMacDockTile {
 
     // MARK: - Actions - Downloads
 
-    /// Redraws the tile now and whenever the downloads change.
-    private func followDownloads() {
-        withObservationTracking {
-            redraw()
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.followDownloads() }
-        }
-    }
-
     /// Draws the downloads in progress: their count as the badge, and a bar
     /// for how far along they are once every one knows its size. The tile
     /// draws the icon itself only when it draws its own icon or a bar to show,
     /// and takes the tile back if anything else drew there.
     private func redraw() {
-        let live = state?.downloads.filter(\.phase.isLive) ?? []
+        let downloads = try? core?.query(TaskbarDownloads())
+        let live = downloads?.liveCount ?? 0
         let systemRendered = BrowserMacAppIconAssets.usesSystemAppearance
-        let progress = systemRendered ? nil : live.notificationProgress
+        let progress = systemRendered ? nil : downloads?.progress
         let next = Face(
             drawsIcon: !systemRendered && (drawsOwnIcon || progress != nil),
-            badge: live.isEmpty ? nil : live.count.formatted(), progress: progress)
+            badge: live == 0 ? nil : live.formatted(), progress: progress)
         let tile = NSApp.dockTile
         let ownsTile = next.drawsIcon ? tile.contentView === view : tile.contentView == nil
         guard next != face || !ownsTile else { return }

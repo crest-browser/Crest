@@ -1,19 +1,29 @@
 import { untrack } from "svelte";
 
 import {
-    BrowserCommand,
+    type ApplySelectionMenuAction,
+    type ClearSidebarPicks,
     CollapseFolder,
     type FolderState,
-    type SelectedTabs,
+    type MoveSidebarFocus,
+    type PreparedSidebarLift,
+    SavedAddressChoice,
     SelectionMenuAction,
     ShowTab,
+    type SidebarKeyActionVisitor,
+    type SidebarLiftPlaced,
+    type SpaceState,
+    type TabState,
+    visitSidebarKeyAction,
 } from "@crest/contracts";
 
+import { ShortcutKeys } from "../../core/ShortcutKeys";
+import { SpecialKey } from "../../core/SpecialKey";
 import type { Session } from "../../Session";
 import { SpacePager } from "../../spaces/SpacePager";
-import { SidebarCommand, type SidebarKeyStroke } from "./SidebarCommand";
+import { SidebarCommand } from "./SidebarCommand";
 import { SidebarItem } from "./SidebarItem";
-import { type Landing, type LiftItem, SidebarLift } from "./SidebarLift.svelte";
+import { type LiftItem, SidebarLift } from "./SidebarLift.svelte";
 import { SidebarLiftReach } from "./SidebarLiftReach";
 import type { SidebarMenus } from "./SidebarMenus";
 import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
@@ -21,27 +31,7 @@ import { SidebarSelectionMotion } from "./SidebarSelectionMotion";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
 
 /** The mounted sidebar's input, as in the Mac's BrowserTabSelectionMonitor. */
-export class SidebarInput {
-    // #region Static Variables
-
-    private static readonly keys = {
-        backspace: 0x08,
-        enter: 0x0d,
-        escape: 0x1b,
-        end: 0x23,
-        home: 0x24,
-        left: 0x25,
-        up: 0x26,
-        right: 0x27,
-        down: 0x28,
-        delete: 0x2e,
-        a: 0x41,
-        c: 0x43,
-        d: 0x44,
-    } as const;
-
-    // #endregion
-
+export class SidebarInput implements SidebarKeyActionVisitor<boolean> {
     // #region Variables
 
     private readonly session: Session;
@@ -68,7 +58,7 @@ export class SidebarInput {
     private get closable(): string[] | null {
         if (!this.hasKeyboard()) return null;
         const selection = this.sidebar.selection;
-        const item = this.selectionItemAt(document.activeElement) ?? selection.current.focused;
+        const item = this.selectionItemAt(document.activeElement) ?? selection.focused;
         const picks = item ? selection.pickedWith(item) : null;
         return picks?.length === 1 && picks[0] === this.active ? null : picks;
     }
@@ -156,20 +146,12 @@ export class SidebarInput {
     /** Quietly picks a pressed row that the picks do not hold. */
     private pickAlone(item: string): void {
         const { selection } = this.sidebar;
-        if (!selection.pickedWith(item)) selection.click(item, false, false, this.active);
+        if (!selection.contains(item) || selection.position(item) < 0) selection.click(item, false, false, this.active);
     }
 
     /** The row `item` names as a lift takes it, with the picks it belongs to. */
     private liftItem(item: string): LiftItem {
-        const parts = this.sidebar.selection.pickedWith(item)?.map(SidebarItem.parts);
-        if (!parts) return SidebarItem.parts(item);
-        return {
-            ...SidebarItem.parts(item),
-            carried: {
-                tabIds: parts.filter(({ kind }) => !kind.opensList).map(({ id }) => id),
-                folderIds: parts.filter(({ kind }) => kind.opensList).map(({ id }) => id),
-            },
-        };
+        return { ...SidebarItem.parts(item), carried: this.sidebar.selection.lift(item) };
     }
 
     /** Whether the release activates a row, as opposed to selecting or dropping it. */
@@ -179,10 +161,29 @@ export class SidebarInput {
 
     /** Shows a tab and quietly selects the corresponding visible unit. */
     public activate(tabId: string): void {
-        const { spaceId, selection } = this.sidebar;
+        const { spaceId } = this.sidebar;
         if (!spaceId) return;
-        selection.click(SidebarItem.tab(tabId), false, false, this.active);
+        this.pickTab(tabId);
         void this.session.core.send(ShowTab({ windowId: this.session.windowId, spaceId, tabId }));
+    }
+
+    /** The Space manager's cards have no picks of their own. The core shows the tab only if it accepts the return. */
+    public showSavedAddress(space: SpaceState, tab: TabState | undefined, event: MouseEvent, picks: boolean): boolean {
+        if (!this.activates(event) || !tab?.isAwayFromSavedAddress) return false;
+        if (picks) this.pickTab(tab.id);
+        this.menus.presenter.choose(
+            SavedAddressChoice({
+                workspaceId: this.session.workspaceId,
+                spaceId: space.id,
+                profileId: space.profileId,
+                tabId: tab.id,
+            }),
+        );
+        return true;
+    }
+
+    private pickTab(tabId: string): void {
+        this.sidebar.selection.click(SidebarItem.tab(tabId), false, false, this.active);
     }
 
     /** Opens or closes the folder, including one drawn inside a retained path. */
@@ -203,29 +204,20 @@ export class SidebarInput {
         );
     }
 
-    /** Releases the pins and moves a released anchor or focus to the first remaining tab. */
-    public releasePins(pins: readonly string[], remaining: SelectedTabs): void {
-        const selection = this.sidebar.selection;
-        if (this.liftRevision === null || selection.changedSince(this.liftRevision)) return;
-        const member = remaining.members[0];
-        selection.letGo(pins.map(SidebarItem.tab), member ? SidebarItem.tab(member.id) : null);
-        this.liftRevision = selection.revision;
-        this.shaken = new Set(pins);
+    /** Discard the quiet mark as soon as the press becomes a drag, even if cancelled during preparation. */
+    public forgetPress(): void {
+        if (this.liftRevision !== null) this.sidebar.selection.clear(this.liftRevision);
     }
 
-    /** Carries the picks to the rows the lift placed if the selection stayed current. */
-    public landed({ leftSpace, selected, copies }: Landing): void {
+    public lifted(plan: PreparedSidebarLift): void {
         const { selection } = this.sidebar;
-        if (this.liftRevision === null || selection.changedSince(this.liftRevision)) return;
-        if (leftSpace) {
-            selection.clear();
-            return;
-        }
-        selection.selectAll(
-            selected.roots.map((row) => [
-                row.kind.opensList ? SidebarItem.folder(row.id) : SidebarItem.tab(copies.get(row.id) ?? row.id),
-            ]),
-        );
+        if (!plan.afterRelease || !selection.followLift(plan.afterRelease, this.liftRevision)) return;
+        this.liftRevision = selection.revision;
+        this.shaken = new Set(plan.releasedPinIds);
+    }
+
+    public landed(placed: SidebarLiftPlaced): void {
+        this.sidebar.selection.followLift(placed.selection, this.liftRevision);
     }
 
     // #endregion
@@ -235,11 +227,8 @@ export class SidebarInput {
     private listen(): () => void {
         this.sidebar.input = this;
         const keydown = (event: KeyboardEvent): void => {
-            if (event.defaultPrevented) return;
-            if (
-                !this.takeKey({ code: event.keyCode, control: event.ctrlKey, shift: event.shiftKey, alt: event.altKey })
-            )
-                return;
+            if (event.defaultPrevented || event.isComposing) return;
+            if (!this.takeKey(event)) return;
             event.preventDefault();
             event.stopPropagation();
         };
@@ -250,8 +239,7 @@ export class SidebarInput {
                 if (this.sidebar.element?.contains(event.target) && this.sidebar.elements.contains(event.target))
                     return;
             }
-            const { current, isPicking } = this.sidebar.selection;
-            if (current.items.size || current.engaged || isPicking) this.sidebar.selection.clear();
+            this.sidebar.selection.pressedOutside();
         };
         const focus = (event: FocusEvent): void => {
             if (event.target instanceof HTMLEmbedElement && this.sidebar.selection.isEngaged)
@@ -259,7 +247,7 @@ export class SidebarInput {
         };
         const command = (event: Event): void => {
             if (!(event instanceof SidebarCommand) || event.defaultPrevented) return;
-            if (event.keys !== null && this.takeKey(event.keys)) event.preventDefault();
+            if (this.takeKey(event)) event.preventDefault();
         };
         window.addEventListener("keydown", keydown, true);
         window.addEventListener("pointerdown", pointer, true);
@@ -275,9 +263,9 @@ export class SidebarInput {
     }
 
     private hasKeyboard(): boolean {
-        if (!this.sidebar.selection.isEngaged || this.menus.presenter.showsMenu) return false;
+        if (this.menus.presenter.showsMenu) return false;
         const active = document.activeElement;
-        return active === document.body || this.rowHasFocus(active);
+        return active === document.body ? this.sidebar.selection.isEngaged : this.rowHasFocus(active);
     }
 
     private rowHasFocus(active: Element | null): boolean {
@@ -290,57 +278,68 @@ export class SidebarInput {
         );
     }
 
-    private takeKey(key: SidebarKeyStroke): boolean {
-        if (key.alt) return false;
-        const keys = SidebarInput.keys;
-        const selection = this.sidebar.selection;
-        if (key.code === keys.escape && this.drag.current) {
-            selection.clear();
-            return false;
-        }
-        const active = document.activeElement;
-        const onRow = this.rowHasFocus(active);
-        if (!this.hasKeyboard() && !onRow) return false;
-        if (key.code === keys.escape) {
-            selection.clear();
-            return true;
-        }
-        if (key.control && key.code === keys.a) {
-            if (key.shift) selection.clear();
-            else selection.selectAll();
-            return true;
-        }
-        const { focused } = selection.current;
-        const rowItem = onRow ? this.selectionItemAt(active) : undefined;
-        const commandItem = rowItem ?? focused;
-        if (key.control && !key.shift && commandItem) {
-            const action =
-                key.code === keys.c
-                    ? SelectionMenuAction.copyLinks
-                    : key.code === keys.d
-                      ? SelectionMenuAction.duplicate
-                      : key.code === keys.backspace || key.code === keys.delete
-                        ? SelectionMenuAction.delete
-                        : null;
-            if (action && this.batch(commandItem, action)) return true;
-        }
-        const moves: readonly number[] = [keys.left, keys.up, keys.right, keys.down, keys.home, keys.end];
-        if (moves.includes(key.code) && selection.units.length) {
-            // The keyboard is still on the row before until the last step lands, so go on from the focus it leaves.
-            const from = selection.isStepping ? null : (rowItem ?? null);
-            const backwards = key.code === keys.left || key.code === keys.up || key.code === keys.home;
-            const toEdge = key.control || key.code === keys.home || key.code === keys.end;
-            void selection.step(from, backwards, toEdge, key.shift, this.active).then((unit) => {
-                if (unit) this.sidebar.elements.focus(unit);
-            });
-            return true;
-        }
-        if (onRow || key.code !== keys.enter || !focused) return false;
-        const { kind, id } = SidebarItem.parts(focused);
-        const folder = this.sidebar.space?.folders.find((candidate) => candidate.id === id);
-        if (!kind.opensList) this.activate(id);
-        if (kind.opensList && folder) this.toggleFolder(folder);
+    private takeKey(event: KeyboardEvent | SidebarCommand): boolean {
+        // The pointer's Escape listener also runs when focus left the lifted row.
+        const command = event instanceof SidebarCommand;
+        if (!this.hasKeyboard() && (command || !this.drag.current || !SpecialKey.escape.matches(event))) return false;
+        const keys = command ? event.keys : ShortcutKeys.pressed(event);
+        if (!keys) return false;
+        const binding = this.session.core.state.shortcuts?.sidebar.find(
+            (candidate) =>
+                candidate.keys.key === keys.key &&
+                candidate.keys.isSpecialKey === keys.isSpecialKey &&
+                candidate.keys.modifiers === (keys.modifiers & ~candidate.ignored),
+        );
+        return binding ? visitSidebarKeyAction(binding.action, this) : false;
+    }
+
+    public clearSidebarPicks({ cancelsDrag }: ClearSidebarPicks): boolean {
+        this.sidebar.selection.clear();
+        // Let the pointer finish putting the lifted rows back.
+        return !cancelsDrag || !this.drag.current;
+    }
+
+    public pickAllSidebarRows(): boolean {
+        this.sidebar.selection.selectAll();
         return true;
+    }
+
+    public applySelectionMenuAction({ action }: ApplySelectionMenuAction): boolean {
+        const { selection } = this.sidebar;
+        const row = selection.isPicking ? undefined : this.selectionItemAt(document.activeElement);
+        return this.whenSettled(() => {
+            const item = row ?? selection.focused;
+            return item !== null && this.act(selection.pickedWith(item), action);
+        });
+    }
+
+    public moveSidebarFocus({ step }: MoveSidebarFocus): boolean {
+        const { selection } = this.sidebar;
+        if (!selection.units.length) return false;
+        // The row still has the keyboard until the previous step lands.
+        const from = selection.isStepping ? null : (this.selectionItemAt(document.activeElement) ?? null);
+        void selection.step(step, from, this.active).then((unit) => {
+            if (unit && this.hasKeyboard()) this.sidebar.elements.focus(unit);
+        });
+        return true;
+    }
+
+    public activateSidebarFocus(): boolean {
+        // A focused DOM row handles its own activation unless a pending step is moving focus away.
+        const { selection } = this.sidebar;
+        if (!selection.isPicking && this.rowHasFocus(document.activeElement)) return false;
+        return this.whenSettled(() => {
+            const { focused } = selection;
+            if (!focused || selection.position(focused) < 0) return false;
+            const { kind, id } = SidebarItem.parts(focused);
+            if (kind.opensList) {
+                const folder = this.sidebar.space?.folders.find((candidate) => candidate.id === id);
+                if (folder) this.toggleFolder(folder);
+            } else {
+                this.activate(id);
+            }
+            return true;
+        });
     }
 
     /** The item the focused row represents, when it belongs to the visible selection. */
@@ -351,29 +350,22 @@ export class SidebarInput {
 
     /** Closes what is selected together, as the selection's own Archive does, while it stands in front. */
     public closeSelection(): void {
-        this.act(() => this.closable, SelectionMenuAction.archive);
+        this.whenSettled(() => this.act(this.closable, SelectionMenuAction.archive));
     }
 
-    private batch(item: string, action: SelectionMenuAction): boolean {
-        return this.act(() => this.sidebar.selection.pickedWith(item), action);
+    private act(picks: string[] | null, action: SelectionMenuAction): boolean {
+        if (!picks) return false;
+        void this.menus.actOnSelection(picks, action);
+        return true;
     }
 
-    /**
-     * Does `action` to the picks `read` answers, or answers that there are
-     * none. A step still waiting settles first, so the action takes what the
-     * person picked last, unless they picked again or let go meanwhile.
-     */
-    private act(read: () => string[] | null, action: SelectionMenuAction): boolean {
+    /** Finish a pending step before acting, unless the picks or keyboard owner changed meanwhile. */
+    private whenSettled(perform: () => boolean): boolean {
         const { selection } = this.sidebar;
-        const perform = (): boolean => {
-            const picks = read();
-            if (picks) void this.menus.actOnSelection(picks, action);
-            return picks !== null;
-        };
         if (!selection.isPicking) return perform();
         const expected = selection.revision;
         void selection.settled().then(() => {
-            if (!selection.changedSince(expected)) perform();
+            if (!selection.changedSince(expected) && this.hasKeyboard()) perform();
         });
         return true;
     }

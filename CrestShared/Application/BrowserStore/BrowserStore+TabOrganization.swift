@@ -120,10 +120,12 @@ extension BrowserStore {
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> UUID? {
         guard spaceModel(matching: assignment)?.shownTab(id) != nil else { return nil }
-        return sendCopying(
+        let changes = family.perform(
             DuplicateTab(
                 workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID, tabID: id,
-                placement: nil, shows: true))?.first?.copyTabID
+                placement: nil, shows: true),
+            from: self)?.changes
+        return changes?.lazy.compactMap(\.tabCopied).first { $0.workspaceID == self.family.workspaceID }?.copyTabID
     }
 }
 

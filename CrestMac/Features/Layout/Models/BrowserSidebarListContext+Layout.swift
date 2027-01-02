@@ -26,15 +26,6 @@ extension BrowserSidebarListContext {
                 browser.selectTab(tabID)
                 model.pages.select()
             },
-            restoreSavedLocation: { [model] tabID in
-                BrowserSavedLocationRestoreAction(
-                    browser: browser, pages: model.pages, spaceAccess: model.spaceAccess,
-                    show: { assignment in
-                        browser.selectTab(assignment.tabID)
-                        model.pages.select()
-                        return model.pages.activePage(matching: assignment)
-                    }
-                ).perform(BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID))
-            })
+            restoreSavedLocation: { browser.showSavedAddress($0, in: assignment) })
     }
 }

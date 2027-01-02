@@ -1,10 +1,7 @@
 namespace CrestCore.Contracts;
 
-/// How the last clearing of a Space's browsing data went, as the Mac's
-/// `BrowserClearBrowsingDataSection.Outcome` says it beside its button: the
-/// words and symbol, and whether everything asked was cleared, which the
-/// platform matches against the outcome of its own request. An outcome
-/// travels as its index in `All`, so `All` is append-only.
+/// What Settings shows beside Clear once the core and engines finish the request.
+/// An outcome travels as its index in `All`, so `All` is append-only.
 public sealed class SettingsClearingOutcome {
     #region Static Variables
 

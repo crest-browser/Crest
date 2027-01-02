@@ -108,6 +108,9 @@ public sealed class DateTextStyle {
     public bool IncludesDay { get; }
     public bool IncludesTime { get; }
 
+    /// A clock label can be reused at the same local minute on another day.
+    public bool IsTimeOnly => this == Time;
+
     /// Whether the date names its day of the week, in full.
     public bool IncludesWeekday { get; }
 

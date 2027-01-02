@@ -15,8 +15,11 @@ struct BrowserSettingsPane<Content: View>: View {
     }
 
     var body: some View {
-        BrowserPlatformSettingsPaneContainer(destination: destination) {
-            content
-        }
+        Form { content }
+            #if os(macOS)
+                .modifier(BrowserSettingsFormLayout(destination: destination))
+            #else
+                .accessibilityIdentifier(BrowserMobileAccessibilityID.settingsForm(destination))
+            #endif
     }
 }

@@ -31,6 +31,10 @@ internal abstract class LayoutComponent {
     /// away.
     public virtual bool OffersMenuRow => Kind.Role.OffersMenuRow;
 
+    /// What the menu can show when the row folds this piece, after the
+    /// window has settled which buttons it leaves out.
+    public virtual LayoutPiece? InMore(IReadOnlyList<Guid> hidden) => OffersMenuRow ? Piece : null;
+
     /// Whether it keeps its place in the window's corner as the sidebar that
     /// leads with it comes and goes.
     public virtual bool KeepsWindowCorner => Kind.KeepsWindowCorner;

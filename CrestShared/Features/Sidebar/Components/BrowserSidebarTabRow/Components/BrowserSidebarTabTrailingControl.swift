@@ -1,24 +1,11 @@
 import SwiftUI
 
-/// The one control a tab row carries: close for a tab that belongs to the
-/// session, unload for one that outlives it and only has a page to put away.
-///
-/// Once a saved tab is unloaded, its row offers to delete it instead, unless
-/// unloaded saved tabs stay as they are.
-///
 /// On a pointer row the control covers the title on hover. A touch row
 /// always keeps a separate place for the control, except a part of a split's
 /// one row, which has it only on the shown tab and offers it to VoiceOver on
 /// the rest. While the sidebar picks, the row's circle stands there instead,
 /// one for a whole split.
 struct BrowserSidebarTabTrailingControl: ViewModifier {
-    // MARK: - Static Variables
-
-    /// How long the delete control waits after this row unloads its tab,
-    /// longer than a double click takes, so the second click of a double
-    /// click on unload never deletes the tab.
-    private static let deleteHold = Duration.milliseconds(600)
-
     // MARK: - Variables
 
     let configuration: BrowserSidebarTabRowConfiguration
@@ -34,19 +21,18 @@ struct BrowserSidebarTabTrailingControl: ViewModifier {
     func body(content: Content) -> some View {
         let metrics = configuration.trailingControlMetrics
         let reveal = isRevealed
-        let held =
-            reveal && configuration.tab.placement == .saved && !configuration.isLoaded
-            && sidebarInteraction.holdsDelete(of: configuration.tab.id)
-        let visible = reveal && !held && hasControl
+        let action = reveal ? configuration.trailingAction : nil
+        let held = reveal && !configuration.isLoaded && sidebarInteraction.holdsDelete(of: configuration.tab.id)
+        let visible = action != nil && !held
         let isPicking = configuration.context.isPicking
         if metrics.isAlwaysVisible {
             HStack(spacing: configuration.metrics.contentSpacing) {
                 content
                     .accessibilityActions {
-                        if visible, !isPicking, !configuration.showsTrailingControl,
+                        if let action, visible, !isPicking, !configuration.showsTrailingControl,
                             configuration.isAvailableForDisplay
                         {
-                            leftOutAction
+                            Button(String(localized: action.tooltip.text)) { perform(action) }
                         }
                     }
                 if isPicking {
@@ -54,15 +40,19 @@ struct BrowserSidebarTabTrailingControl: ViewModifier {
                         BrowserTabPickButton(item: .tab(configuration.tab.id), context: configuration.context)
                     }
                 } else if configuration.showsTrailingControl {
-                    control(isVisible: visible)
+                    if let action, visible {
+                        control(action)
+                    } else {
+                        Color.clear.frame(width: metrics.controlSize.width, height: metrics.controlSize.height)
+                    }
                 }
             }
         } else {
             content
                 .modifier(BrowserSidebarTrailingControlClearance(width: metrics.controlSize.width, isActive: visible))
                 .overlay(alignment: .trailing) {
-                    if visible {
-                        control(isVisible: true)
+                    if let action, visible {
+                        control(action)
                     } else if held {
                         // A second click on Unload must not reopen the tab underneath.
                         Color.clear
@@ -75,44 +65,8 @@ struct BrowserSidebarTabTrailingControl: ViewModifier {
         }
     }
 
-    @ViewBuilder
-    private func control(isVisible: Bool) -> some View {
-        if configuration.tab.placement == .saved {
-            if offersDelete {
-                BrowserSidebarTabDeleteButton(
-                    configuration: configuration,
-                    isVisible: isVisible,
-                    delete: delete
-                )
-            } else {
-                BrowserSidebarTabUnloadButton(
-                    configuration: configuration,
-                    isVisible: isVisible,
-                    unload: unload
-                )
-            }
-        } else {
-            BrowserSidebarTabCloseButton(
-                configuration: configuration,
-                isVisible: isVisible,
-                close: close
-            )
-        }
-    }
-
-    /// The control as a named action, for a part of a split's one row that
-    /// has no room for it or whose tab the window does not show.
-    @ViewBuilder
-    private var leftOutAction: some View {
-        if configuration.tab.placement == .saved {
-            if offersDelete {
-                Button("Delete Tab", action: delete)
-            } else {
-                Button("Unload Tab", action: unload)
-            }
-        } else {
-            Button("Close Tab", action: close)
-        }
+    private func control(_ action: SidebarTabAction) -> some View {
+        BrowserSidebarTabButton(configuration: configuration, action: action) { perform(action) }
     }
 
     /// Assistive technologies can reach the action without a pointer. On
@@ -123,134 +77,46 @@ struct BrowserSidebarTabTrailingControl: ViewModifier {
         return metrics.isRevealed(isHovering: isHovering) || isVoiceOverEnabled || isSwitchControlEnabled
     }
 
-    private var hasControl: Bool {
-        guard configuration.tab.placement == .saved else { return configuration.canClose }
-        return configuration.isLoaded || offersDelete
-    }
-
-    /// Whether the row offers to delete its saved tab: once the tab is
-    /// unloaded, unless unloaded saved tabs stay as they are.
-    private var offersDelete: Bool {
-        !configuration.isLoaded && !BrowserAppPreferenceStore.shared.unloadedSavedTabsStay
-    }
-
-    // MARK: - Actions - Putting Away
-
-    private func close() {
-        configuration.context.closeTab(configuration.tab.id, matching: configuration.assignment)
-    }
-
-    /// Unloads the tab, and keeps the delete control away for a moment after.
-    private func unload() {
-        guard configuration.isCurrentAndUnlocked else { return }
-        configuration.context.unload(configuration.tab.id)
-        sidebarInteraction.holdDelete(of: configuration.tab.id, for: Self.deleteHold)
-    }
-
-    private func delete() {
-        guard configuration.isCurrentAndUnlocked else { return }
-        configuration.browser.deleteTab(configuration.tab.id, matching: configuration.assignment)
+    private func perform(_ action: SidebarTabAction) {
+        if action == .unload {
+            sidebarInteraction.holdDelete(
+                of: configuration.tab.id, for: .milliseconds(SidebarTabAction.deleteHoldMilliseconds))
+        }
+        configuration.perform(action)
     }
 }
 
-private struct BrowserSidebarTabCloseButton: View {
+private struct BrowserSidebarTabButton: View {
     @Environment(CrestCore.self) private var core: CrestCore?
     @Environment(\.closeTabKeysCloseShownTab) private var keysCloseShownTab
     let configuration: BrowserSidebarTabRowConfiguration
-    let isVisible: Bool
-    let close: () -> Void
+    let action: SidebarTabAction
+    let perform: () -> Void
 
     var body: some View {
-        Button(action: close) {
-            BrowserSidebarTabTrailingControlLabel(
-                systemName: "xmark",
-                metrics: metrics
-            )
+        let metrics = configuration.trailingControlMetrics
+        let title = configuration.tab.shownTitle(in: configuration.isLoaded ? core?.state : nil)
+        Button(action: perform) {
+            BrowserSidebarTabTrailingControlLabel(systemName: action.symbol, metrics: metrics)
         }
         .modifier(BrowserSidebarTabTrailingControlStyle(metrics: metrics))
         .contentShape(.rect)
-        .foregroundStyle(Color.primary)
-        .opacity(
-            isVisible
-                ? metrics.closeOpacity(isSelected: configuration.isSelected)
-                : 0
-        )
-        .disabled(!configuration.canClose || !configuration.isAvailableForDisplay)
-        .allowsHitTesting(isVisible)
+        .foregroundColor(action == .close ? .primary : nil)
+        .opacity(action == .unload ? 1 : metrics.closeOpacity(isSelected: configuration.isSelected))
+        .disabled(!configuration.isAvailableForDisplay)
         .commandHelp(
-            configuration.isSelected && keysCloseShownTab ? .closeTabOrWindow : nil,
-            titled: String(localized: "Close Tab")
+            configuration.isSelected && keysCloseShownTab ? action.command : nil,
+            titled: String(localized: action.tooltip.text)
         )
-        .accessibilityLabel("Close \(configuration.tab.shownTitle(in: configuration.isLoaded ? core?.state : nil))")
+        .accessibilityLabel(String(format: String(localized: action.accessibleLabel.text), title))
         #if os(macOS)
             .modifier(
                 BrowserPlatformTabSelectionControl(
                     assignment: configuration.assignment,
-                    isEnabled: isVisible && configuration.canClose && configuration.isAvailableForDisplay
+                    isEnabled: action == .close && configuration.isAvailableForDisplay
                         && configuration.capabilities.allowsMultiSelection)
             )
         #endif
-    }
-
-    private var metrics: BrowserTabTrailingControlMetrics {
-        configuration.trailingControlMetrics
-    }
-}
-
-private struct BrowserSidebarTabUnloadButton: View {
-    @Environment(CrestCore.self) private var core: CrestCore?
-    let configuration: BrowserSidebarTabRowConfiguration
-    let isVisible: Bool
-    let unload: () -> Void
-
-    var body: some View {
-        Button(action: unload) {
-            BrowserSidebarTabTrailingControlLabel(
-                systemName: "minus",
-                metrics: metrics
-            )
-        }
-        .modifier(BrowserSidebarTabTrailingControlStyle(metrics: metrics))
-        .contentShape(.rect)
-        .opacity(isVisible ? 1 : 0)
-        .disabled(!configuration.isLoaded || !configuration.isAvailableForDisplay)
-        .allowsHitTesting(isVisible)
-        .accessibilityLabel("Unload \(configuration.tab.shownTitle(in: configuration.isLoaded ? core?.state : nil))")
-        .help("Unload Tab")
-    }
-
-    private var metrics: BrowserTabTrailingControlMetrics {
-        configuration.trailingControlMetrics
-    }
-}
-
-private struct BrowserSidebarTabDeleteButton: View {
-    let configuration: BrowserSidebarTabRowConfiguration
-    let isVisible: Bool
-    let delete: () -> Void
-
-    var body: some View {
-        Button(action: delete) {
-            BrowserSidebarTabTrailingControlLabel(
-                systemName: "xmark",
-                metrics: metrics
-            )
-        }
-        .modifier(BrowserSidebarTabTrailingControlStyle(metrics: metrics))
-        .contentShape(.rect)
-        .opacity(
-            isVisible
-                ? metrics.closeOpacity(isSelected: configuration.isSelected)
-                : 0
-        )
-        .disabled(!configuration.isAvailableForDisplay)
-        .allowsHitTesting(isVisible)
-        .accessibilityLabel("Delete \(configuration.tab.shownTitle(in: nil))")
-        .help("Delete Tab")
-    }
-
-    private var metrics: BrowserTabTrailingControlMetrics {
-        configuration.trailingControlMetrics
     }
 }
 

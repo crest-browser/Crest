@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Text;
 
 using Microsoft.Win32.SafeHandles;
 
@@ -97,9 +96,8 @@ internal static unsafe partial class ContentFilterLibrary {
 
     #region Actions - Texts
 
-    /// Lends `text` as UTF-8 to the call `use` makes, and answers what it answers.
-    public static T LendText<T>(string text, LentText<T> use) {
-        var bytes = Encoding.UTF8.GetBytes(text);
+    /// Lends UTF-8 `bytes` to the call `use` makes, and answers what it answers.
+    public static T LendText<T>(byte[] bytes, LentText<T> use) {
         fixed (byte* lent = bytes) return use(new Text { Bytes = lent, Length = (nuint)bytes.Length });
     }
 
@@ -160,6 +158,9 @@ internal static unsafe partial class ContentFilterLibrary {
 
     [LibraryImport(Library)]
     public static partial SlotHandle crest_content_filter_slot_create();
+
+    [LibraryImport(Library)]
+    public static partial SlotHandle crest_content_filter_slot_create_pending();
 
     [LibraryImport(Library)]
     public static partial int crest_content_filter_slot_install(SlotHandle slot, FilterHandle filter);

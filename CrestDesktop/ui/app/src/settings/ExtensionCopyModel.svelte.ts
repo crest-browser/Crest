@@ -56,7 +56,7 @@ export class ExtensionCopyModel {
 
     /** Whether the review can start with the current selection. */
     public get canReview(): boolean {
-        return this.isReady && this.selected.length > 0;
+        return this.tab.owner.isCurrent && this.isReady && this.selected.length > 0;
     }
 
     /** Whether the selection includes every available Space. */

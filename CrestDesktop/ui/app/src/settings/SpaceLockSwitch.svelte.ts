@@ -1,8 +1,8 @@
-import { PromptLabel, SettingsLabel, SpaceMenuAction, SpaceMenuChoice, type SpaceState } from "@crest/contracts";
+import { SettingsLabel, SpaceMenuAction, SpaceMenuChoice } from "@crest/contracts";
 
-import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { SpaceAccess } from "../spaces/SpaceAccess";
+import type { SpaceSettingsCommits } from "./SpaceSettingsCommits.svelte";
 
 /**
  * The lock on a Space, as the Mac's BrowserSpaceAccessPolicySection draws it
@@ -13,54 +13,43 @@ import { SpaceAccess } from "../spaces/SpaceAccess";
 export class SpaceLockSwitch {
     // #region Variables
 
-    private readonly session: Session;
+    private readonly owner: SpaceSettingsCommits;
     private readonly menus: CoreMenuPresenter;
-    private readonly spaceOf: () => SpaceState;
 
     /** What the switch says. */
     public readonly title = SettingsLabel.requireWindowsHello.text;
 
-    /** What the line under the switch says while the lock changes. */
-    public readonly updatingText = SettingsLabel.updatingSpaceProtection.text;
-
-    /** What cancels Crest’s wait for verification. */
-    public readonly cancelText = PromptLabel.cancel.text;
-
     /** Why this device cannot protect a Space, when verification is unavailable. */
     public get unavailableText(): string | null {
-        return this.isOn ? null : SpaceAccess.shared.useProtectionUnavailable(this.session);
+        return this.isOn ? null : SpaceAccess.shared.useProtectionUnavailable(this.owner.session);
     }
 
     /** Whether the Space asks its owner before it shows. */
     public get isOn(): boolean {
-        return this.space.settings.requiresAuthentication;
+        return this.owner.current?.settings.requiresAuthentication ?? false;
     }
 
     /** Whether this Space is waiting for verification. */
     public get isUpdating(): boolean {
-        return SpaceAccess.shared.useIsVerifying(this.session, this.space.id);
+        return SpaceAccess.shared.useIsVerifying(this.owner.session, this.owner.spaceId);
     }
 
     /** Whether the window can start another change to the lock. */
     public get isDisabled(): boolean {
-        return this.unavailableText !== null || SpaceAccess.shared.useIsVerifying(this.session);
-    }
-
-    /** The Space as the core holds it now. */
-    private get space(): SpaceState {
-        const shown = this.spaceOf();
-        return this.session.state.space(this.session.workspaceId, shown.id) ?? shown;
+        return (
+            !this.owner.isCurrent ||
+            this.unavailableText !== null ||
+            SpaceAccess.shared.useIsVerifying(this.owner.session)
+        );
     }
 
     // #endregion
 
     // #region Constructors
 
-    /** The lock of the Space `spaceOf` answers, changed through the window's `menus`. */
-    public constructor(session: Session, menus: CoreMenuPresenter, spaceOf: () => SpaceState) {
-        this.session = session;
+    public constructor(owner: SpaceSettingsCommits, menus: CoreMenuPresenter) {
+        this.owner = owner;
         this.menus = menus;
-        this.spaceOf = spaceOf;
     }
 
     // #endregion
@@ -71,12 +60,14 @@ export class SpaceLockSwitch {
     public toggle(): void {
         if (this.isDisabled) return;
         const action = this.isOn ? SpaceMenuAction.turnLockOff : SpaceMenuAction.turnLockOn;
-        this.menus.choose(SpaceMenuChoice({ workspaceId: this.session.workspaceId, spaceId: this.space.id, action }));
+        this.menus.choose(
+            SpaceMenuChoice({ workspaceId: this.owner.session.workspaceId, spaceId: this.owner.spaceId, action }),
+        );
     }
 
     /** Cancels Crest’s wait and keeps the Space’s current policy. */
     public cancel(): void {
-        SpaceAccess.shared.cancelVerification(this.session);
+        if (this.owner.isCurrent && this.isUpdating) SpaceAccess.shared.cancelVerification(this.owner.session);
     }
 
     // #endregion

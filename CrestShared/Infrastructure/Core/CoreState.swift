@@ -14,6 +14,20 @@ import Observation
 @MainActor
 @Observable
 final class CoreState {
+    // MARK: - Types
+
+    /// A badge is shared by all the controls showing one profile. Forget it
+    /// before notifying its readers, so a redraw can ask the core again.
+    @MainActor
+    @Observable
+    final class DownloadBadgeSnapshot {
+        var value: DownloadBadgeState?
+
+        init(_ value: DownloadBadgeState) {
+            self.value = value
+        }
+    }
+
     // MARK: - Variables
 
     var settingsCatalog: SettingsCatalogAnswer?
@@ -57,10 +71,16 @@ final class CoreState {
     let favicons = FaviconAssets()
     /// This run's downloads as their rows show them, newest first.
     var downloadRows: [DownloadRowPresentation] {
-        get { observed(\.downloadRowsStorage, as: \.downloadRows) }
-        set { publish(newValue, into: \.downloadRowsStorage, as: \.downloadRows) }
+        observed(\.downloadRowsStorage, as: \.downloadRows)
     }
-    @ObservationIgnored private var downloadRowsStorage: [DownloadRowPresentation] = []
+    @ObservationIgnored var downloadRowsStorage: [DownloadRowPresentation] = []
+    @ObservationIgnored var downloadBadges: [UUID: DownloadBadgeSnapshot] = [:]
+    @ObservationIgnored var downloadPositions: [UUID: Int]?
+    /// Each profile's list changes independently of transfer telemetry.
+    var downloadListRevisions: [UUID: UInt64] {
+        observed(\.downloadListRevisionsStorage, as: \.downloadListRevisions)
+    }
+    @ObservationIgnored var downloadListRevisionsStorage: [UUID: UInt64] = [:]
     /// This run's download records, newest first.
     var downloads: [DownloadState] { downloadRows.map(\.download) }
     /// What each open window shows, by window. The dictionary changes only
@@ -208,12 +228,12 @@ final class CoreState {
         set { publish(newValue, into: \.shortcutsStorage, as: \.shortcuts) }
     }
     @ObservationIgnored private var shortcutsStorage: [BrowserCommand: ShortcutBinding] = [:]
-    /// The numbered commands' bindings, one for all the numbers of each target.
-    var numberedShortcuts: [NumberedShortcuts] {
-        get { observed(\.numberedShortcutsStorage, as: \.numberedShortcuts) }
-        set { publish(newValue, into: \.numberedShortcutsStorage, as: \.numberedShortcuts) }
+    /// The keys a window's sidebar selection answers before its commands.
+    var sidebarShortcuts: [SidebarShortcut] {
+        get { observed(\.sidebarShortcutsStorage, as: \.sidebarShortcuts) }
+        set { publish(newValue, into: \.sidebarShortcutsStorage, as: \.sidebarShortcuts) }
     }
-    @ObservationIgnored private var numberedShortcutsStorage: [NumberedShortcuts] = []
+    @ObservationIgnored private var sidebarShortcutsStorage: [SidebarShortcut] = []
     /// The keys this device keeps for something of its own.
     var fixedShortcuts: [FixedShortcutBinding] {
         get { observed(\.fixedShortcutsStorage, as: \.fixedShortcuts) }
@@ -290,6 +310,18 @@ final class CoreState {
         observed(\.spaceAccessStorage, as: \.spaceAccess)
     }
     @ObservationIgnored var spaceAccessStorage: [BrowserSpaceRuntimeAssignment: SpaceLockChanged] = [:]
+    // MARK: - Actions - Downloads
+
+    /// The rows keep their places while progress flows. Build the index
+    /// only if a reader needs it and share it across lists and windows.
+    func downloadRow(_ id: UUID) -> DownloadRowPresentation? {
+        let rows = downloadRows
+        if downloadPositions == nil {
+            downloadPositions = Dictionary(uniqueKeysWithValues: rows.indices.lazy.map { (rows[$0].download.id, $0) })
+        }
+        guard let index = downloadPositions?[id] else { return nil }
+        return rows[index]
+    }
 }
 
 extension CoreState: BrowserStoreFirstObservable {}

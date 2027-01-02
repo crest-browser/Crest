@@ -4,8 +4,8 @@ namespace CrestCore.Contracts;
 
 #region Types
 
-/// Whether Crest has an active transfer, and its aggregate fraction when known.
-public sealed record TaskbarDownloadProgress(bool IsTransferring, double? Progress);
+/// The Dock counts all live downloads. Only transfers contribute progress.
+public sealed record TaskbarDownloadProgress(int LiveCount, bool IsTransferring, double? Progress);
 
 #endregion
 
@@ -16,8 +16,8 @@ public sealed record TaskbarDownloads() : Query<TaskbarDownloadProgress> {
     #region Actions - Answering
 
     internal override TaskbarDownloadProgress Answer(CrestApp app) {
-        var items = app.Downloads.Ledger.Items;
-        return new(items.Any(download => download.Phase.IsTransferring), DownloadBadgeState.AggregateProgress(items));
+        var totals = app.Downloads.Ledger.Totals;
+        return new(totals.LiveCount, totals.IsTransferring, totals.Progress);
     }
 
     #endregion

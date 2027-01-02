@@ -53,14 +53,27 @@ public sealed class SetupWalkTests {
         using var device = new TestDevice(session, platform: DevicePlatform.Desktop);
         device.Send(new StartSetup(device.Workspace, SetupEntry.FirstRun));
         device.Send(new OfferImportSources([ImportSource.Arc]));
-        device.Send(new ToggleImportSource(ImportSource.Arc));
-        device.Send(new ContinueImport());
+        device.Send(new SelectImportSource(ImportSource.Arc));
         var onYourSpace = Flowing(device.Send(new ShowSetupPlace(new SetupStepPlace(SetupWalkStep.YourSpace))));
         Assert.Equal(new SetupStepPlace(SetupWalkStep.YourSpace), onYourSpace.Place);
         Assert.NotNull(onYourSpace.Walk.EditedSpaceId);
 
         var reviewed = Flowing(device.Send(new ReviewImport(ImportSource.Arc,
             ReadSpaces(ImportedSpace("Work", ImportedTab("https://work.example/"))), [])));
+
+        var list = new SetupSpaceList(device.Workspace);
+        var incoming = Assert.Single(device.Query(list).Incoming);
+        var row = Assert.Single(device.Query(new SetupImportList(device.Workspace)).Rows);
+        Assert.Equal(reviewed.Review!.Spaces[0].Source.Id, incoming);
+        Assert.Equal(incoming, row.Id);
+        Assert.Equal(SetupLabel.ImportNewSpace, row.Detail);
+        Assert.Equal(1, row.TabCount);
+        var primary = Guid.NewGuid();
+        var child = Guid.NewGuid();
+        device.Send(new AddSetupSpace(primary));
+        device.Send(new AddSetupSpace(child, primary));
+        var group = device.Query(list).Groups.Single(group => group.Primary.SpaceId == primary);
+        Assert.Contains(group.Members, member => member.SpaceId == child);
 
         Assert.Equal([SetupWalkStep.Bring, SetupWalkStep.Spaces, SetupWalkStep.Home],
             reviewed.Walk.Chips.Select(chip => chip.Step));
@@ -70,6 +83,13 @@ public sealed class SetupWalkTests {
         var spaces = Flowing(device.Send(Assert.IsType<SetupGoMove>(reviewed.Walk.Forward.Move).Show));
         Assert.Equal(new SetupStepPlace(SetupWalkStep.Spaces), spaces.Place);
         Assert.False(spaces.CameBack);
+
+        var editing = Flowing(device.Send(new ShowSetupPlace(new SetupSpacePlace(incoming))));
+        Assert.Equal(incoming, editing.Walk.EditedSpaceId);
+        device.Send(new CustomizeSetupSpace(incoming, reviewed.Review.Spaces[0].Customization with { Name = "Studio" }));
+        Assert.Equal("Studio", Assert.Single(device.Query(new SetupImportList(device.Workspace)).Rows).Name);
+        spaces = Flowing(device.Send(Assert.IsType<SetupGoMove>(editing.Walk.Forward.Move).Show));
+        Assert.Equal(new SetupStepPlace(SetupWalkStep.Spaces), spaces.Place);
 
         var bring = Flowing(device.Send(Assert.IsType<SetupGoMove>(spaces.Walk.Leading?.Move).Show));
         Assert.Equal(new SetupStepPlace(SetupWalkStep.Bring), bring.Place);
@@ -83,8 +103,7 @@ public sealed class SetupWalkTests {
         using var device = new TestDevice(SavedSession().Document["session"]!, platform: DevicePlatform.Windows);
         device.Send(new StartSetup(device.Workspace, SetupEntry.ImportBrowser));
         device.Send(new OfferImportSources([ImportSource.Chrome]));
-        device.Send(new ToggleImportSource(ImportSource.Chrome));
-        device.Send(new ContinueImport());
+        device.Send(new SelectImportSource(ImportSource.Chrome));
         var reviewed = Flowing(device.Send(new ReviewImport(ImportSource.Chrome,
             ReadSpaces(ImportedSpace("Fixture", ImportedTab("https://fixture.example/"))), [new("Fixture", "fixture.example")])));
 
@@ -119,9 +138,8 @@ public sealed class SetupWalkTests {
         Assert.Equal(new SetupOfferedButton(SetupButton.StartBrowsing, IsEnabled: true, new SetupFinishMove(ImportsFirst: false)),
             home.Walk.Forward);
 
-        device.Send(new OfferImportSources([ImportSource.Arc]));
-        device.Send(new ToggleImportSource(ImportSource.Arc));
-        var reading = Flowing(device.Send(new ContinueImport()));
+        device.Send(new OfferImportSources([ImportSource.Arc, ImportSource.Chrome]));
+        var reading = Flowing(device.Send(new SelectImportSource(ImportSource.Arc)));
         Assert.Equal(new SetupOfferedButton(SetupButton.StartBrowsing, IsEnabled: false, new SetupFinishMove(ImportsFirst: false)),
             reading.Walk.Forward);
 
@@ -133,6 +151,11 @@ public sealed class SetupWalkTests {
         var excluded = Flowing(device.Send(new IncludeImportSpace(SpaceId(work), Included: false)));
         Assert.Equal(new SetupOfferedButton(SetupButton.StartBrowsing, IsEnabled: true, new SetupFinishMove(ImportsFirst: false)),
             excluded.Walk.Forward);
+
+        var picking = Flowing(device.Send(new SelectImportSource(ImportSource.Chrome, Read: false)));
+        Assert.Equal(ImportSource.Chrome, picking.Source);
+        Assert.Null(picking.Review);
+        Assert.Equal(home.Walk.Forward, picking.Walk.Forward);
     }
 
     [Fact]

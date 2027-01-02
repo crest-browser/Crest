@@ -76,8 +76,7 @@ extension MobileBrowserRootContent {
         if model.selectedPage?.translation.showsToolbar == true { switches.append(.translationToolbar) }
         if showsSidebar { switches.append(.sidebar) }
         if let surface = shownList {
-            switches.append(.library)
-            if surface != .library { switches.append(surface.turns) }
+            switches.append(contentsOf: surface.switches)
         }
         return switches
     }

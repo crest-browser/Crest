@@ -61,16 +61,16 @@ public sealed class PaletteSurface {
     public bool OffersAlternateOpenings { get; }
 
     /// The source follows the window's shown content.
-    internal bool FollowsWindow { get; }
+    public bool FollowsWindow { get; }
 
     /// The source must be the Start Page of the card it appears on.
-    internal bool RequiresStartPage { get; }
+    public bool RequiresStartPage { get; }
 
     /// The host navigates a native destination in place.
-    internal bool OpensNatively { get; }
+    public bool OpensNatively { get; }
 
     /// The source is the tab the window shows on entering the Space, for a read-only Start Page preview.
-    internal bool UsesRememberedTabAsStandIn { get; }
+    public bool UsesRememberedTabAsStandIn { get; }
 
     /// Whether the palette opens at an address field along the window's top
     /// or bottom, as the person chose.

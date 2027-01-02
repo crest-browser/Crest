@@ -1,4 +1,4 @@
-import { RadioStep } from "./RadioStep";
+import { ControlArrow } from "./ControlArrow";
 
 // #region Types
 
@@ -43,11 +43,11 @@ export class RadioNavigation<T> {
 
     /** Selects and focuses the option the pressed arrow moves to. */
     public move(event: RadioKey, choose: (value: T) => void): void {
-        const step = RadioStep.named(event.key);
+        const arrow = ControlArrow.pressedBy(event);
         const count = this.choices.length;
-        if (!step || count === 0) return;
+        if (!arrow || count === 0) return;
         event.preventDefault();
-        const next = (this.index + step.offset + count) % count;
+        const next = (this.index + arrow.radioStep() + count) % count;
         choose(this.choices[next].value);
         event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
     }

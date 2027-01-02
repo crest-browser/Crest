@@ -99,15 +99,15 @@ internal sealed class SettingsReadout {
     /// apart.
     internal IReadOnlyList<SettingsText> Along(double minimum, double maximum) {
         int last = (int)Math.Round((maximum - minimum) / Interval, MidpointRounding.AwayFromZero);
-        return [.. Enumerable.Range(0, last + 1).Select(index => text(Listed(minimum, maximum, index)))];
+        var labels = new SettingsText[last + 1];
+        for (int index = 0; index <= last; index++) labels[index] = text(Listed(minimum, maximum, index));
+        return Array.AsReadOnly(labels);
     }
 
-    /// The readout of `value`: that of the listed value nearest it, between
-    /// `minimum` and `maximum`, half an interval rounding up.
-    internal SettingsText Of(double value, double minimum, double maximum) {
+    /// The nearest listed value, half an interval rounding up.
+    internal int IndexOf(double value, double minimum, double maximum) {
         double held = Math.Clamp(double.IsFinite(value) ? value : minimum, minimum, maximum);
-        int index = (int)Math.Round((held - minimum) / Interval, MidpointRounding.AwayFromZero);
-        return text(Listed(minimum, maximum, index));
+        return (int)Math.Round((held - minimum) / Interval, MidpointRounding.AwayFromZero);
     }
 
     /// The listed value `index` intervals above `minimum`.

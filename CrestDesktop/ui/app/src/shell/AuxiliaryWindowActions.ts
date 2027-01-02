@@ -1,0 +1,155 @@
+import type * as Actions from "@crest/contracts";
+
+import { WindowPageActions } from "./WindowPageActions";
+
+/**
+ * The actions a Quick Window and Getting Started’s practice window have in
+ * common. Both can copy. Neither owns a full browser window’s controls.
+ * Each concrete window still implements PlatformActionPerformer so a new
+ * action must have an explicit home.
+ */
+export abstract class AuxiliaryWindowActions extends WindowPageActions {
+    // #region Abstract Methods
+
+    protected abstract neverOffered(action: Actions.PlatformAction): never;
+
+    // #endregion
+
+    // #region Actions - Space Management in the Browser Window
+
+    public verifySpaceProtection(_action: Actions.VerifySpaceProtection): void {}
+
+    // #endregion
+
+    // #region Actions - Browser Tabs, Layout and Navigation
+
+    public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {}
+
+    public revealSidebarTab(_action: Actions.RevealSidebarTab): void {}
+
+    public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {}
+
+    public offerClearUndo(_action: Actions.OfferClearUndo): void {}
+
+    public toggleSidebar(_action: Actions.ToggleSidebar): void {}
+
+    public presentLayoutEditor(_action: Actions.PresentLayoutEditor): void {}
+
+    public togglePageOnly(_action: Actions.TogglePageOnly): void {}
+
+    public performStandardMenuAction(_action: Actions.PerformStandardMenuAction): void {}
+
+    public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {}
+
+    public dismissPalette(_action: Actions.DismissPalette): void {}
+
+    public openWebLink(_action: Actions.OpenWebLink): void {}
+
+    public openLocalFile(_action: Actions.OpenLocalFile): void {}
+
+    public openLinkInPeek(_action: Actions.OpenLinkInPeek): void {}
+
+    public closePeek(_action: Actions.ClosePeek): void {}
+
+    public presentSamplePeek(_action: Actions.PresentSamplePeek): void {}
+
+    public presentSetup(_action: Actions.PresentSetup): void {}
+
+    // #endregion
+
+    // #region Actions - Browser Window Tools and Lists
+
+    public findAgainInPage(_action: Actions.FindAgainInPage): void {}
+
+    public presentFindInPage(_action: Actions.PresentFindInPage): void {}
+
+    public presentSiteControls(_action: Actions.PresentSiteControls): void {}
+
+    public presentExtensions(_action: Actions.PresentExtensions): void {}
+
+    public refreshExtensionActions(_action: Actions.RefreshExtensionActions): void {}
+
+    public confirmRemoveExtension(_action: Actions.ConfirmRemoveExtension): void {}
+
+    public showPageQrCode(_action: Actions.ShowPageQrCode): void {}
+
+    public startElementBlocking(_action: Actions.StartElementBlocking): void {}
+
+    public setLibraryView(_action: Actions.SetLibraryView): void {}
+
+    public announceFinishedDownload(_action: Actions.AnnounceFinishedDownload): void {}
+
+    public openDownloadFile(_action: Actions.OpenDownloadFile): void {}
+
+    public revealDownloadInFolder(_action: Actions.RevealDownloadInFolder): void {}
+
+    // #endregion
+
+    // #region Actions - Other Platforms’ Sidebar and Tab Hosts
+
+    public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
+
+    public showSelectedTab(_action: Actions.ShowSelectedTab): void {}
+
+    public returnHostTabToSavedAddress(_action: Actions.ReturnHostTabToSavedAddress): void {}
+
+    public reloadHostTab(_action: Actions.ReloadHostTab): void {}
+
+    // #endregion
+
+    // #region Actions - Never Offered in These Windows
+
+    public addPageToHomeScreen(action: Actions.AddPageToHomeScreen): void {
+        this.neverOffered(action);
+    }
+
+    public beginDownloadSaveToFiles(action: Actions.BeginDownloadSaveToFiles): void {
+        this.neverOffered(action);
+    }
+
+    public checkForUpdates(action: Actions.CheckForUpdates): void {
+        this.neverOffered(action);
+    }
+
+    public closePrivateBrowsing(action: Actions.ClosePrivateBrowsing): void {
+        this.neverOffered(action);
+    }
+
+    public hideCompactToolbar(action: Actions.HideCompactToolbar): void {
+        this.neverOffered(action);
+    }
+
+    public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
+        this.neverOffered(action);
+    }
+
+    public closeExtensionSidePanel(action: Actions.CloseExtensionSidePanel): void {
+        this.neverOffered(action);
+    }
+
+    public openGettingStarted(action: Actions.OpenGettingStarted): void {
+        this.neverOffered(action);
+    }
+
+    public openSettings(action: Actions.OpenSettings): void {
+        this.neverOffered(action);
+    }
+
+    public showAbout(action: Actions.ShowAbout): void {
+        this.neverOffered(action);
+    }
+
+    public showDownloadPreview(action: Actions.ShowDownloadPreview): void {
+        this.neverOffered(action);
+    }
+
+    public toggleTranslationToolbar(action: Actions.ToggleTranslationToolbar): void {
+        this.neverOffered(action);
+    }
+
+    public translateHostPage(action: Actions.TranslateHostPage): void {
+        this.neverOffered(action);
+    }
+
+    // #endregion
+}

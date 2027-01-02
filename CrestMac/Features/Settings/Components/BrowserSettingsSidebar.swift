@@ -18,22 +18,31 @@ struct BrowserSettingsSidebar: View {
 
     private var navigation: BrowserSettingsNavigationState { tabState.navigation }
     private var state: CoreState { browser.core.state }
+    private var selectedRow: BrowserSettingsSidebarItem {
+        guard case .destination(let page) = navigation.selection,
+            let path = state.settingsCatalog?.path(to: page)
+        else { return navigation.selection }
+        return .destination(path.sidebar)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             BrowserSettingsBuildHeader()
             searchField
             ScrollViewReader { reader in
+                let groups = visibleGroups
+                let commands = windowRows
+                let picked = selectedRow
                 List(selection: selection) {
-                    if !showsSpaces, !showsLayout, visibleGroups.allSatisfy(\.isEmpty) {
+                    if commands.isEmpty, groups.allSatisfy(\.isEmpty) {
                         Text("No matches").foregroundStyle(.secondary)
                     }
-                    if let first = visibleGroups.first {
-                        destinationSection(first)
+                    if let first = groups.first {
+                        destinationSection(first, picked: picked)
                     }
-                    overWindowSection
-                    ForEach(Array(visibleGroups.dropFirst().enumerated()), id: \.offset) { _, group in
-                        destinationSection(group)
+                    overWindowSection(commands)
+                    ForEach(Array(groups.dropFirst().enumerated()), id: \.offset) { _, group in
+                        destinationSection(group, picked: picked)
                     }
                 }
                 .listStyle(.sidebar)
@@ -43,7 +52,7 @@ struct BrowserSettingsSidebar: View {
                 // palette, and a search gives the picked row back as it ends.
                 // Each letter typed goes back to the first results.
                 .onAppear { followSearch(reader) }
-                .onChange(of: navigation.selection.row) { revealSelection(reader) }
+                .onChange(of: selectedRow) { revealSelection(reader) }
                 .onChange(of: navigation.query) { followSearch(reader) }
             }
         }
@@ -59,7 +68,9 @@ struct BrowserSettingsSidebar: View {
 
     // MARK: - Destinations
 
-    private func destinationSection(_ group: [BrowserSettingsDestination]) -> some View {
+    private func destinationSection(_ group: [BrowserSettingsDestination], picked: BrowserSettingsSidebarItem)
+        -> some View
+    {
         Section {
             ForEach(group) { destination in
                 Label {
@@ -69,69 +80,55 @@ struct BrowserSettingsSidebar: View {
                 }
                 .settingsSidebarRow(
                     .destination(destination),
-                    isSelected: navigation.selection.row == .destination(destination)
+                    isSelected: picked == .destination(destination)
                 )
                 .accessibilityIdentifier("settings-\(destination.name)")
+                .onHover { over in
+                    if destination.usesDesktopFormOnMac, case .destination(let current) = picked,
+                        !current.usesDesktopFormOnMac
+                    {
+                        tabState.preparation.hover(over)
+                    }
+                }
             }
         }
     }
 
     /// The catalog's groups, keeping only the destinations the search shows.
     private var visibleGroups: [[BrowserSettingsDestination]] {
-        let visible = Set(navigation.visibleDestinations(locale: locale, in: state))
-        guard let catalog = state.settingsCatalog else { return [] }
-        return [catalog.leading.filter(visible.contains), catalog.trailing.filter(visible.contains)]
+        BrowserSettingsDestination.groups(matching: navigation.searchText, locale: locale, in: state)
     }
 
     // MARK: - Over the Window
 
-    /// The rows that open something over the window rather than a pane, as
-    /// the mark at each one's end says: the Space manager, where the Spaces
-    /// are arranged and each one's settings open beside its card, and the
-    /// layout editor, where a window that has one arranges its chrome. A
-    /// search shows each while its name or its words in the core match.
+    private var windowRows: [SettingsWindowRow] {
+        guard let rows = state.settingsCatalog?.overWindow else { return [] }
+        return rows.filter { row in
+            guard row.command == .showSpaces || windowCommands?.actions.canPerform(row.command) == true else {
+                return false
+            }
+            return matches(row.title) || row.destination?.matchesSearchQuery(navigation.query, locale: locale) == true
+                || matches(String(localized: row.command.title))
+                || row.command.searchTerms.map { matches(String(localized: $0)) } == true
+        }
+    }
+
     @ViewBuilder
-    private var overWindowSection: some View {
-        if showsSpaces || showsLayout {
+    private func overWindowSection(_ rows: [SettingsWindowRow]) -> some View {
+        if !rows.isEmpty {
             Section {
-                if showsSpaces {
-                    SettingsSidebarOverWindowRow(
-                        title: spacesTitle, symbol: "rectangle.split.3x1.fill", command: .showSpaces,
-                        help: "Open the Space manager",
-                        identifier: "settings-\(SettingsDestination.spaces.name)"
-                    ) {
-                        window.presentSpaceManager(true)
-                    }
-                }
-                if showsLayout, let layoutCommands {
-                    SettingsSidebarOverWindowRow(
-                        title: layoutTitle, symbol: "rectangle.3.group.fill", command: .customizeLayout,
-                        help: "Customize the window’s layout",
-                        identifier: "settings-layout"
-                    ) {
-                        layoutCommands.actions.perform(.customizeLayout)
+                ForEach(rows, id: \.identifier) { row in
+                    SettingsSidebarOverWindowRow(row: row) {
+                        // The settings store can differ from the presenting window in a temporary session.
+                        if row.command == .showSpaces {
+                            window.presentSpaceManager(true)
+                        } else {
+                            windowCommands?.actions.perform(row.command)
+                        }
                     }
                 }
             }
         }
-    }
-
-    private var spacesTitle: String { String(localized: SettingsDestination.spaces.title) }
-    private var layoutTitle: String { String(localized: "Layout") }
-
-    private var showsSpaces: Bool {
-        matches(spacesTitle) || SettingsDestination.spaces.matchesSearchQuery(navigation.query, locale: locale)
-    }
-
-    /// The commands that open the layout editor, where the window has one.
-    private var layoutCommands: BrowserWindowCommands? {
-        windowCommands.flatMap { $0.actions.canPerform(.customizeLayout) ? $0 : nil }
-    }
-
-    private var showsLayout: Bool {
-        layoutCommands != nil
-            && (matches(layoutTitle) || matches(String(localized: BrowserCommand.customizeLayout.title))
-                || BrowserCommand.customizeLayout.searchTerms.map { matches(String(localized: $0)) } == true)
     }
 
     /// Whether `title` shows under the search: always while it is empty.
@@ -143,8 +140,7 @@ struct BrowserSettingsSidebar: View {
     private var firstResult: String? {
         let groups = visibleGroups
         if let first = groups.first?.first { return first.id }
-        if showsSpaces { return SettingsSidebarOverWindowRow.id(of: .showSpaces) }
-        if showsLayout { return SettingsSidebarOverWindowRow.id(of: .customizeLayout) }
+        if let first = windowRows.first { return first.identifier }
         return groups.dropFirst().joined().first?.id
     }
 
@@ -154,7 +150,7 @@ struct BrowserSettingsSidebar: View {
     /// under; clearing the selection is ignored, so a pane is always shown.
     private var selection: Binding<BrowserSettingsSidebarItem?> {
         Binding {
-            navigation.selection.row
+            selectedRow
         } set: { item in
             item?.select(on: tabState) { id in
                 openSpace(id, tab: navigation.matchingSpaceTab(locale: locale, in: state))
@@ -173,7 +169,7 @@ struct BrowserSettingsSidebar: View {
     /// Scrolls the list as far as it takes to show the picked row, if the
     /// list has it.
     private func revealSelection(_ reader: ScrollViewProxy) {
-        guard case .destination(let destination) = navigation.selection.row else { return }
+        guard case .destination(let destination) = selectedRow else { return }
         reader.scrollTo(destination.id)
     }
 }
@@ -184,17 +180,8 @@ struct BrowserSettingsSidebar: View {
 private struct SettingsSidebarOverWindowRow: View {
     // MARK: - Variables
 
-    let title: String
-    let symbol: String
-    let command: BrowserCommand
-    let help: LocalizedStringResource
-    let identifier: String
+    let row: SettingsWindowRow
     let action: () -> Void
-
-    // MARK: - Actions - Finding
-
-    /// What the list scrolls to the row that runs `command` by.
-    static func id(of command: BrowserCommand) -> String { command.name }
 
     // MARK: - Actions - Presentation
 
@@ -202,9 +189,9 @@ private struct SettingsSidebarOverWindowRow: View {
         Button(action: action) {
             HStack(spacing: BrowserSettingsSidebarMetrics.overWindowRowSpacing) {
                 Label {
-                    Text(title)
+                    Text(row.title)
                 } icon: {
-                    Image(systemName: symbol)
+                    Image(systemName: row.symbol)
                         .fontWeight(.semibold)
                         .foregroundStyle(.tint)
                 }
@@ -219,9 +206,9 @@ private struct SettingsSidebarOverWindowRow: View {
         }
         .buttonStyle(.plain)
         .modifier(SettingsSidebarOverWindowHoverModifier())
-        .commandHelp(command, titled: String(localized: help))
-        .accessibilityIdentifier(identifier)
-        .id(Self.id(of: command))
+        .commandHelp(row.command, titled: row.help)
+        .accessibilityIdentifier(row.identifier)
+        .id(row.identifier)
     }
 }
 

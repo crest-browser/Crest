@@ -32,7 +32,6 @@ enum BrowserPageConfiguration {
     static func make(
         forProfile profileID: UUID,
         websiteDataStore: WKWebsiteDataStore? = nil,
-        contentRuleList: WKContentRuleList? = nil,
         contentRuleLists: [WKContentRuleList] = [],
         preferredContentMode: WKWebpagePreferences.ContentMode = .desktop,
         decorate: @MainActor (WKWebViewConfiguration) -> Void = { _ in }
@@ -68,11 +67,6 @@ enum BrowserPageConfiguration {
         configuration.limitsNavigationsToAppBoundDomains = false
         for ruleList in contentRuleLists {
             configuration.userContentController.add(ruleList)
-        }
-        if let contentRuleList,
-            !contentRuleLists.contains(where: { $0 === contentRuleList })
-        {
-            configuration.userContentController.add(contentRuleList)
         }
         decorate(configuration)
         return configuration

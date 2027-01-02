@@ -2,12 +2,9 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// More Customization, the fine tuning Appearance leaves out, as the Mac's
-/// `BrowserLookAndFeelSettingsPane` shows it under its More Customization
-/// header: each group's rows that `LookAndFeelSettingsPage` does not
-/// keep on the page, in the page's order. Space icon sizing shows while Space
-/// icons are icons. Each group's Reset puts back only the rows shown here.
-internal sealed class MoreCustomizationSettingsPage() : SettingsPageDescription(Sections) {
+/// Each group resets only the rows it offers here.
+internal sealed class MoreCustomizationSettingsPage() : SettingsPageDescription(Sections,
+    typeof(DeviceAppearanceChanged)) {
     #region Static Variables
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [

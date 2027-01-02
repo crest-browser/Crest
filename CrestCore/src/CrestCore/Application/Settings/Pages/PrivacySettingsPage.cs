@@ -2,13 +2,9 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// The Privacy page, as the Mac's `BrowserSystemPrivacySettingsPane` shows
-/// it: what the operating system lets Crest reach, where the platform lists
-/// it, then each Space, which opens that Space's own Privacy, where Spaces
-/// have pages of their own in Settings. Where they have none, as on iPhone
-/// and iPad, the page picks a Space itself and shows its privacy
-/// (`BrowserPrivacySettingsPane`), which the platform draws.
-internal sealed class PrivacySettingsPage() : SettingsPageDescription(Sections) {
+/// A platform with separate Space pages links to each one. Other platforms embed the selected Space's privacy controls.
+internal sealed class PrivacySettingsPage() : SettingsPageDescription(Sections,
+    typeof(SpacesChanged), typeof(SpaceSettingsChanged), typeof(WorkspaceChanged)) {
     #region Static Variables
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [

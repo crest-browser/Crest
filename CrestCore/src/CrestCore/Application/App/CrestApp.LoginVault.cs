@@ -3,6 +3,31 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 public sealed partial class CrestApp {
+    #region Types
+
+    /// A native edit returns no change batch. Wake the host after releasing the lock,
+    /// and only for a committed write, including an import or a confirmed fill.
+    internal ref struct PasswordEdit(CrestApp app, LoginVault vault) {
+        #region Variables
+
+        private Lock.Scope held = app.Gate.EnterScope();
+        private readonly long before = vault.Revision;
+
+        #endregion
+
+        #region Actions - Lifetime
+
+        public void Dispose() {
+            bool changed = vault.Revision != before;
+            held.Dispose();
+            if (changed) app.Announce(new PasswordsChanged());
+        }
+
+        #endregion
+    }
+
+    #endregion
+
     #region Variables
 
     private LoginVault? hostedLoginVault;

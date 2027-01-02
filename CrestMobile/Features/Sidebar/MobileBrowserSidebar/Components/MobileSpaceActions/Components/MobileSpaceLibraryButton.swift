@@ -16,9 +16,8 @@ struct MobileSpaceLibraryButton: View {
 
     let browser: BrowserStore
     let isOpen: Bool
-    let downloads: [DownloadState]
-    let newDownloads: [DownloadState]
-    let badgeColor: Color
+    let badge: DownloadBadgeState?
+    let accent: Color
     let toggle: () -> Void
     /// Reports where the button lies, so a finished download flies to it.
     let recordFrame: (CGRect) -> Void
@@ -46,13 +45,13 @@ struct MobileSpaceLibraryButton: View {
         }
         .menuStyle(.button)
         .foregroundStyle(.primary)
-        .symbolEffect(.bounce, value: reduceMotion ? nil : newDownloads.first?.id)
+        .symbolEffect(.bounce, value: reduceMotion ? nil : badge?.newestUnacknowledgedID)
         .modifier(
             MobileSpaceUtilityBadge(
-                count: newDownloads.count,
-                tint: badgeColor,
-                progress: downloads.notificationProgress,
-                isTransferring: downloads.contains { $0.phase.isTransferring }
+                count: badge?.newCount ?? 0,
+                tint: badge?.usesDangerTint == true ? CrestColor.danger : accent,
+                progress: badge?.progress,
+                isTransferring: badge?.isTransferring == true
             )
         )
         .accessibilityLabel(Text(BrowserUtilitySurface.library.title))
@@ -67,27 +66,20 @@ struct MobileSpaceLibraryButton: View {
 
     private var accessibilityValue: String {
         let state = isOpen ? String(localized: "Open") : String(localized: "Closed")
-        guard !newDownloads.isEmpty else { return state }
-        return String(localized: "\(state), \(newDownloads.count) new downloads")
+        guard let badge, badge.newCount > 0 else { return state }
+        return String(localized: "\(state), \(badge.newCount) new downloads")
     }
 }
 
 #if DEBUG
     #Preview("Download badge") {
         @Previewable @State var isOpen = false
-        let fixture = BrowserUtilityListPreviewFixture.self
-        // New and running, seen and running, and a failure nobody has seen.
-        let states: [(downloads: [DownloadState], new: [DownloadState])] = [
-            ([fixture.activeDownload, fixture.finishedDownload], [fixture.finishedDownload]),
-            ([fixture.activeDownload], []),
-            ([fixture.failedDownload], [fixture.failedDownload]),
-        ]
+        let badges = BrowserUtilityListPreviewFixture.downloadBadges
         HStack(spacing: CrestSpacing.large) {
-            ForEach(states.indices, id: \.self) { index in
-                let state = states[index]
+            ForEach(badges.indices, id: \.self) { index in
                 MobileSpaceLibraryButton(
-                    browser: .preview(), isOpen: isOpen, downloads: state.downloads, newDownloads: state.new,
-                    badgeColor: state.downloads.badgeTint(otherwise: SpaceBranding.fallbackColor.color),
+                    browser: .preview(), isOpen: isOpen, badge: badges[index],
+                    accent: SpaceBranding.fallbackColor.color,
                     toggle: { isOpen.toggle() }, recordFrame: { _ in }
                 )
             }

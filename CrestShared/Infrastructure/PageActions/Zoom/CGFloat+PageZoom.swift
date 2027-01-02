@@ -12,6 +12,6 @@ extension CGFloat {
 
     /// Whether this page zoom and `other` are the same level once rounding is set aside.
     func matchesPageZoom(_ other: CGFloat) -> Bool {
-        abs(self - other) <= PageZoomStep.tolerance
+        abs(self - other) <= PagePreferences.zoomTolerance
     }
 }

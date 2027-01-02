@@ -5,9 +5,8 @@ namespace CrestCore.Application;
 
 /// Setup on this device: the flow the person is in, over one workspace, and
 /// whether this device has completed setup, which the device store keeps. The
-/// flow holds the browsers chosen to import from, the queue of them and the
-/// review of the one it is on; the platform reads each browser and imports its
-/// passwords, and tells the flow how that went. `FinishSetup` applies the
+/// flow holds the chosen browser and its review. The platform reads it, imports its
+/// passwords and tells the flow how that went. `FinishSetup` applies the
 /// manual setup and completes setup; see `CrestApp`.
 internal sealed partial class Device {
     #region Types
@@ -66,7 +65,7 @@ internal sealed partial class Device {
         var walk = new SetupWalkContext(platform, entry, SetupPhase.Idle, review: null, setupDraft);
         var place = entry.Opening(walk);
         return new(workspaceId, entry, SetupPhase.Idle,
-            Offered: setupFlow?.Offered ?? [], Selected: [], Queue: null, Source: null, Review: null, Failure: null, Summary: null,
+            Offered: setupFlow?.Offered ?? [], Source: null, Review: null, Failure: null, Summary: null,
             OpensGuide: false, OpensCrestFromWelcome: false, SetupLook.Heraldic, place, CameBack: false, walk.Walk(place));
     }
 

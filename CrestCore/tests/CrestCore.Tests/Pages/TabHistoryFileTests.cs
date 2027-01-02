@@ -449,5 +449,25 @@ public sealed class TabHistoryFileTests {
         Assert.Equal(TabHistoryFolder.MaximumTabsPerSpace, Stored(directory).Count);
     }
 
+    [Fact]
+    public void AHostsViewsGoWithTheirTabsAndAClosedTabsPageKeepsItsState() {
+        using var directory = new StorageDirectory();
+        using var launch = new Launch(directory, DevicePlatform.Desktop);
+        var workspace = launch.Workspace;
+        var (tab, _) = launch.Browse(workspace, launch.Space, First, Second);
+        var profile = launch.App.Workspace(workspace).Current.KnownSpace(launch.Space).ProfileId;
+        var resident = new TabPageAssignment(tab, launch.Space, profile);
+        var moved = resident with { ProfileId = Guid.NewGuid() };
+        Assert.Empty(launch.App.Query(new ReconcileTabPages(workspace, [resident])).Release);
+        Assert.Equal([tab], launch.App.Query(new ReconcileTabPages(workspace, [moved])).Release);
+
+        launch.App.Send(new CloseTab(workspace, launch.Window, launch.Space, tab));
+        var closed = launch.App.Query(new ReconcileTabPages(workspace, [resident]));
+        Assert.Equal([tab], closed.Release);
+        Assert.Equal([tab], closed.Archived);
+        Assert.Empty(launch.App.Query(new ReconcileTabPages(workspace, [moved])).Archived);
+        Assert.Equal([tab], launch.App.Query(new ReconcileTabPages(Guid.NewGuid(), [resident])).Release);
+    }
+
     #endregion
 }

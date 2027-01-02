@@ -11,11 +11,8 @@ using static CrestCore.Tests.StorageFixtures;
 
 namespace CrestCore.Tests;
 
-/// Setup as the core walks a person through it: where each entry opens and
-/// where Back and Next lead on each platform, the queue of browsers it imports
-/// in turn, finishing, which applies the manual setup and opens the Getting
-/// Started guide only in an unlocked first Space, and whether the device has
-/// completed setup, which the device store adopts once and keeps.
+/// The setup walk, finishing into an unlocked first Space and the device
+/// store's record of completion.
 public sealed class SetupFlowTests {
     #region Actions - Setup Flow
 

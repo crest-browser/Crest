@@ -279,6 +279,8 @@ export class PointerDrag {
 
     /** A held button still reports to the window, so only a pointer lost with it up ends the drag. */
     private loseCapture(press: HeldPress, event: PointerEvent): void {
+        // WebKit reports no buttons on the old element when the drag transfers capture.
+        if (press.holder !== press.pressed && event.target === press.pressed) return;
         if (event.pointerId === press.pointerId && !(event.buttons & PointerDrag.primaryHeld)) this.missRelease(press);
     }
 

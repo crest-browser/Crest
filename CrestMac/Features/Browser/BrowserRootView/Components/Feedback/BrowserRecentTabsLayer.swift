@@ -11,7 +11,7 @@ struct BrowserRecentTabsLayer: View {
         ZStack {
             if let model = chrome.recentTabs {
                 GeometryReader { proxy in
-                    let natural = RecentTabSwitcherMetrics.naturalSize(for: model.session.items)
+                    let natural = RecentTabSwitcherMetrics.naturalSize(for: model.held.items)
                     let available = max(proxy.size.width - RecentTabSwitcherMetrics.windowMargin * 2, 0)
                     RecentTabSwitcherView(
                         model: model, scale: natural.width > available ? available / natural.width : 1

@@ -13,15 +13,7 @@ public sealed record CarryLift(CarriedItem Item, Guid SpaceId, CarrySection Sect
     /// The rows the lift shows as: the lifted row alone, or the top rows of
     /// its selection, each split of a section that holds splits as its one
     /// row.
-    internal IReadOnlySet<CarryRowId> RowIds {
-        get {
-            if (Picks is null) return new HashSet<CarryRowId> { Item.Row };
-            var members = Picks.Members.GroupBy(member => member.Id).ToDictionary(group => group.Key, group => group.First());
-            return Picks.Roots.Select(root => members.TryGetValue(root.Id, out var member) && member.SplitGroupId is { } group
-                && member.Placement.HoldsSplits ? new CarryRowId(SidebarRowKind.Split, group) : new CarryRowId(root.Kind, root.Id))
-                .ToHashSet();
-        }
-    }
+    internal IReadOnlySet<CarryRowId> RowIds => Picks is null ? new HashSet<CarryRowId> { Item.Row } : Rows(Picks);
 
     /// The rows the lift takes out of the lists it leaves: its own rows, its
     /// folders and every member's row.
@@ -33,6 +25,17 @@ public sealed record CarryLift(CarriedItem Item, Guid SpaceId, CarrySection Sect
                     ? new CarryRowId(SidebarRowKind.Split, group) : new CarryRowId(SidebarRowKind.Tab, member.Id))];
             return hidden;
         }
+    }
+
+    #endregion
+
+    #region Actions - Lifting
+
+    /// The rows that show the picks, with the tabs of a split shown together.
+    internal static HashSet<CarryRowId> Rows(SelectedTabs picks) {
+        var members = picks.Members.DistinctBy(member => member.Id).ToDictionary(member => member.Id);
+        return picks.Roots.Select(root => members.TryGetValue(root.Id, out var member) && member.SplitGroupId is { } group
+            && member.Placement.HoldsSplits ? new CarryRowId(SidebarRowKind.Split, group) : root).ToHashSet();
     }
 
     #endregion

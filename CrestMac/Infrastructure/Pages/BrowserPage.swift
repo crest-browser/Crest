@@ -212,8 +212,6 @@ final class BrowserPage: NSObject {
     /// loading it here is what breaks `window.opener` and `document.write`.
     @ObservationIgnored var isAwaitingPopupNavigation = false
 
-    var allowsPageZoomChange: Bool { developerViewport == nil }
-
     @ObservationIgnored let dialogPresenter: BrowserDialogPresenter
     /// The app's passkey access, refreshed when a secure page commits.
     @ObservationIgnored let passkeyAccess: BrowserPasskeyAccessController?
@@ -385,7 +383,6 @@ final class BrowserPage: NSObject {
         spaceName: String,
         allowsCredentialAccess: Bool = true,
         isCredentialAccessEnabled: Bool = true,
-        defaultPageZoom: CGFloat = BrowserDefaultPageZoomStore.defaultLevel,
         loadHTTPAuthenticationCredential:
             @escaping BrowserHTTPAuthenticationSession.LoadCredential = { _ in nil },
         saveHTTPAuthenticationCredential:
@@ -422,7 +419,7 @@ final class BrowserPage: NSObject {
         sitePermissionSession = BrowserPageSitePermissionSession(
             page: engineAdapter.enginePage, permissionCenter: permissionCenter, spaceID: spaceID)
         zoomSession = BrowserPageZoomSession(
-            page: corePage, profileID: profileID, defaultZoom: defaultPageZoom, url: corePage.live.documentURL)
+            page: corePage, profileID: profileID, url: corePage.live.documentURL)
         self.openModifiedLink = openModifiedLink
         self.openPeek = openPeek
         self.handleLinkDrag = handleLinkDrag
@@ -1172,7 +1169,6 @@ final class BrowserPage: NSObject {
     /// The page as a PDF: the PDF document it shows, as it was served, or
     /// else the PDF its engine makes of the page.
     func pdfData() async throws -> Data {
-        guard live.url != nil else { throw BrowserPageExportError.pageUnavailable }
         if let document = try await shownPDFDocument() { return document }
         return try await enginePage.export(.pdf)
     }
@@ -1210,59 +1206,25 @@ final class BrowserPage: NSObject {
         return document
     }
 
-    func exportPDF() {
+    func save(_ document: BrowserPageExport, named filename: String) {
         guard let window = nativeView.window, live.url != nil else { return }
-        let suggestedFilename = live.suggestedFilename(pathExtension: "pdf")
         Task { [weak self, weak window] in
             guard let self, let window else { return }
             do {
-                let data = try await pdfData()
+                guard live.url != nil else { throw BrowserPageExportError.pageUnavailable }
+                let data = try await document.data(self)
                 let panel = NSSavePanel()
-                panel.allowedContentTypes = [.pdf]
+                panel.allowedContentTypes = [document.contentType]
                 panel.canCreateDirectories = true
-                panel.nameFieldStringValue = suggestedFilename
-                panel.title = String(localized: "Export Page as PDF")
-                panel.prompt = String(localized: "Export")
-                guard await panel.beginSheetModal(for: window) == .OK,
-                    let destinationURL = panel.url
-                else { return }
+                panel.nameFieldStringValue = filename
+                panel.title = String(localized: document.title)
+                panel.prompt = String(localized: document.prompt)
+                guard await panel.beginSheetModal(for: window) == .OK, let destinationURL = panel.url else { return }
                 try await Task.detached(priority: .userInitiated) {
                     try data.write(to: destinationURL, options: .atomic)
                 }.value
             } catch {
-                presentPDFExportError(error, in: window)
-            }
-        }
-    }
-
-    /// The page's document and resources, in the archive its engine keeps.
-    func webArchiveData() async throws -> Data {
-        guard live.url != nil else { throw BrowserPageExportError.pageUnavailable }
-        return try await enginePage.export(pageEngine.registration.archiveFormat.exportFormat)
-    }
-
-    func exportWebArchive() {
-        guard let window = nativeView.window, live.url != nil else { return }
-        let format = pageEngine.registration.archiveFormat
-        let suggestedFilename = live.suggestedFilename(pathExtension: format.pathExtension)
-        Task { [weak self, weak window] in
-            guard let self, let window else { return }
-            do {
-                let data = try await webArchiveData()
-                let panel = NSSavePanel()
-                panel.allowedContentTypes = [format.contentType]
-                panel.canCreateDirectories = true
-                panel.nameFieldStringValue = suggestedFilename
-                panel.title = String(localized: "Save Page as Web Archive")
-                panel.prompt = String(localized: "Save")
-                guard await panel.beginSheetModal(for: window) == .OK,
-                    let destinationURL = panel.url
-                else { return }
-                try await Task.detached(priority: .userInitiated) {
-                    try data.write(to: destinationURL, options: .atomic)
-                }.value
-            } catch {
-                presentWebArchiveExportError(error, in: window)
+                Self.postFailureNotice(document.failure, error: error)
             }
         }
     }
@@ -1293,7 +1255,7 @@ final class BrowserPage: NSObject {
         elementPicker.cancel()
         // The site it goes to may have content blocking turned off, or on.
         if let url, let webKit = webKitAdapter {
-            webKit.contentRuleSession.navigating(to: url, in: webKit.webView)
+            webKit.webKitPage.contentRuleSession.navigating(to: url, in: webKit.webView)
             if webKit.ownsUserContentController {
                 scriptlets.navigating(to: url, in: webKit.webView.configuration.userContentController)
             }
@@ -1365,14 +1327,6 @@ final class BrowserPage: NSObject {
     var navigationReporter: EnginePageReporter? { engineAdapter.reporter }
 
     // MARK: - Actions - Failure notices
-
-    private func presentPDFExportError(_ error: Error, in window: NSWindow) {
-        Self.postFailureNotice("The page couldn’t be exported.", error: error)
-    }
-
-    private func presentWebArchiveExportError(_ error: Error, in window: NSWindow) {
-        Self.postFailureNotice("The page couldn’t be saved as a web archive.", error: error)
-    }
 
     /// A failed export or print needs nothing from the person, so it is a
     /// notice rather than an alert.

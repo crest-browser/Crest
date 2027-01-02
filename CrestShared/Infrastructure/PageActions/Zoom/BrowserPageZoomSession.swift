@@ -31,16 +31,14 @@ final class BrowserPageZoomSession {
 
     // MARK: - Initializers
 
-    /// The zoom of `page`, of the profile `profileID`, showing `url`, against
-    /// the device's `defaultZoom`.
-    init(page: CorePage, profileID: UUID, defaultZoom: CGFloat, url: URL?) {
+    init(page: CorePage, profileID: UUID, url: URL?) {
         self.page = page
         self.profileID = profileID
-        self.defaultZoom = BrowserDefaultPageZoomStore.normalized(defaultZoom)
-        factor = self.defaultZoom
+        defaultZoom = page.defaultZoom
+        factor = defaultZoom
         self.url = url
         synchronize()
-        page.followSiteZoom(self) { [weak self] change in self?.siteZoomChanged(change) }
+        page.followZoom(self)
     }
 
     // MARK: - Actions - Navigation
@@ -61,34 +59,12 @@ final class BrowserPageZoomSession {
     func committed(_ url: URL?) {
         hasCommittedDocument = true
         self.url = url
+        let previous = factor
         synchronize()
-        apply(factor)
+        if previous == factor { apply(factor) }
     }
 
     // MARK: - Actions - Zoom
-
-    /// Steps from the factor this page is actually showing.
-    func step(_ step: PageZoomStep) -> Bool {
-        let question = DescribePageZoomStep(step: step, current: Double(factor), defaultZoom: Double(defaultZoom))
-        guard let next = (try? CrestCore.answer(question))?.factor else { return false }
-        return set(CGFloat(next))
-    }
-
-    /// Shows the page at `zoom`, which its site keeps from now on in the
-    /// page's profile. Says whether the page's zoom changed.
-    @discardableResult
-    func set(_ zoom: CGFloat) -> Bool {
-        let previous = factor
-        if preference.host != nil, let url {
-            // The core's change reaches every page of the site, this one too.
-            guard page.setSiteZoom(Double(zoom), for: url) else { return false }
-        } else {
-            unsavedZoom = zoom.matchesPageZoom(defaultZoom) ? nil : zoom
-            unsavedZoomURL = url
-            show(zoom)
-        }
-        return factor != previous
-    }
 
     /// Whether `zoom` is the device's default.
     func isDefault(_ zoom: CGFloat) -> Bool {
@@ -104,31 +80,14 @@ final class BrowserPageZoomSession {
         show(zoom)
     }
 
-    /// Returns the page, and its site in the page's profile, to the device's
-    /// default zoom. Says whether the page's zoom changed.
-    @discardableResult
-    func reset() -> Bool {
-        let previous = factor
-        if preference.host != nil, let url {
-            guard page.setSiteZoom(nil, for: url) else { return false }
-        }
-        unsavedZoom = nil
-        synchronize()
-        return factor != previous
-    }
-
-    /// The device's default zoom is now `zoom`, which a site without a zoom
-    /// of its own follows. Says whether the page's zoom changed.
-    @discardableResult
-    func applyDefault(_ zoom: CGFloat) -> Bool {
-        let previous = factor
-        defaultZoom = BrowserDefaultPageZoomStore.normalized(zoom)
-        if unsavedZoom?.matchesPageZoom(defaultZoom) == true { unsavedZoom = nil }
-        synchronize()
-        return factor != previous
-    }
-
     // MARK: - Actions - Following the core
+
+    func defaultZoomChanged(_ zoom: CGFloat) {
+        guard defaultZoom != zoom else { return }
+        defaultZoom = zoom
+        if unsavedZoom?.matchesPageZoom(zoom) == true { unsavedZoom = nil }
+        if preference.factor == nil, unsavedZoom == nil { show(zoom) }
+    }
 
     /// Reads what the site of `url` keeps from the core and shows it. A zoom
     /// chosen for an address without a host lasts only while the page shows
@@ -141,7 +100,7 @@ final class BrowserPageZoomSession {
 
     /// Another page of the profile, or this one, changed what the site this
     /// page shows keeps.
-    private func siteZoomChanged(_ change: SiteZoomChanged) {
+    func siteZoomChanged(_ change: SiteZoomChanged) {
         guard change.profileID == profileID, change.host == preference.host else { return }
         preference = SiteZoomPreference(host: change.host, factor: change.factor)
         show(change.factor.map { CGFloat($0) } ?? defaultZoom)

@@ -55,11 +55,14 @@ internal sealed class CommandMenuSubject {
     /// here now, as `Row` makes it.
     internal MenuRow? Row(BrowserCommand command, MenuTitle? title) {
         if (!bindings.TryGetValue(command, out var binding)) return null;
-        var (choice, face) = (new MenuCommandChoice(command), command.FaceAt(Place));
-        if (face is not null && command.ToggleAt(Place) is { } toggle)
-            return new MenuToggleRow(face.Title, new SymbolMenuIcon(face.Symbol), choice, toggle.IsActive, Place.Allows(command), Keys(binding));
+        var choice = new MenuCommandChoice(command);
+        var toggle = command.ToggleAt(Place);
+        var face = command.FaceAt(Place, toggle);
+        var enabled = Place.Check(command, toggle).Obstacle is null;
+        if (face is not null && toggle is not null)
+            return new MenuToggleRow(face.Title, new SymbolMenuIcon(face.Symbol), choice, toggle.IsActive, enabled, Keys(binding));
         return new MenuActionRow(title ?? face?.Title ?? new MenuCommandTitle(command), new SymbolMenuIcon(face?.Symbol ?? command.Symbol),
-            choice, Place.Allows(command), IsDestructive: false, Keys(binding), command.IsOptionAlternate);
+            choice, enabled, IsDestructive: false, Keys(binding), command.IsOptionAlternate);
     }
 
     /// The keys a row shows: those of its command, which act on the Space the

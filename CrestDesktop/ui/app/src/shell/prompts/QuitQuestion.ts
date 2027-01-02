@@ -1,4 +1,5 @@
 import { ChoiceQuestion } from "../questions/ChoiceQuestion";
+import type { QuitQuestions } from "./QuitQuestions.svelte";
 
 /**
  * A question quitting asks in the window that quits, as the Mac's
@@ -9,6 +10,8 @@ import { ChoiceQuestion } from "../questions/ChoiceQuestion";
 export abstract class QuitQuestion extends ChoiceQuestion {
     // #region Variables
 
+    protected readonly questions: QuitQuestions;
+    public readonly promptId: string;
     public readonly paragraphs: readonly string[] = [];
 
     /** The question itself, which no other question is. */
@@ -18,19 +21,20 @@ export abstract class QuitQuestion extends ChoiceQuestion {
 
     // #endregion
 
+    // #region Constructors
+
+    protected constructor(questions: QuitQuestions, promptId: string) {
+        super();
+        this.questions = questions;
+        this.promptId = promptId;
+    }
+
+    // #endregion
+
     // #region Abstract Methods
 
     /** The person answered: Crest quits when `quits`. */
     public abstract answer(quits: boolean): void;
-
-    // #endregion
-
-    // #region Actions - Settling
-
-    /** Whether the core settled this question as it settled the prompt `promptId` names, which puts it away. */
-    public isSettledBy(_promptId: string): boolean {
-        return false;
-    }
 
     // #endregion
 }

@@ -16,7 +16,9 @@ extension CoreState {
     func adoptImages(
         _ images: [UUID: Data], saved: [UUID: BrowserSavedFavicon] = [:], unkept: Set<UUID> = [], in workspaceID: UUID
     ) {
-        guard let workspace = workspaces[workspaceID] else { return }
+        guard !images.isEmpty || !saved.isEmpty || !unkept.isEmpty,
+            let workspace = workspaces[workspaceID]
+        else { return }
         let held = Set(workspace.tabIDs)
         favicons.adopt(images) { held.contains($0) }
         favicons.adoptSaved(saved, unkept: unkept) { held.contains($0) }

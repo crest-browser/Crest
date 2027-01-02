@@ -36,14 +36,15 @@ public sealed record FileTabsInSpace(Guid WorkspaceId, Guid WindowId, Guid Space
         if (destination.ArchivedTabs.FirstOrDefault(archived => batch.Selected.Holds(archived.Tab.Id)) is { } held)
             throw new Rejected(new TabAlreadyExists(held.Tab.Id));
         var receiving = BrowserTabCollection.Restore(destination);
+        Dictionary<Guid, Guid>? movedFolders = batch.Selected.HoldsFolders ? [] : null;
         int pinned = receiving.PinnedCount;
         var shown = batch.Edited.FileSelectedInto(receiving, batch.Selected, Placement, FolderId, BeforeTabId, BeforeFolderId,
-            batch.Shown, batch.Fallback(), turn.Ids, turn.Now);
+            batch.Shown, batch.Fallback(), turn.Ids, turn.Now, movedFolders);
         workspace.RequirePinRoom(WindowId, pinned, receiving);
         receiving.PruneSplitMetadata();
         batch.FollowUp.ShowTab(batch.Space.Id, shown);
         return batch.Result(turn.Basis, batch.Selected.HoldsFolders ? SyncStaging.FolderMove : SyncStaging.Transfer,
-            alsoEdited: receiving.Capture(destination));
+            movedFolders is null ? null : SessionTabEvents.None with { MovedFolders = movedFolders }, receiving.Capture(destination));
     }
 
     #endregion

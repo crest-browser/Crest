@@ -9,7 +9,7 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, OnceLock, RwLock};
 
 use adblock::Engine;
 use adblock::content_blocking::{CbRule, CbRuleEquivalent, CbType, ignore_previous_fp_documents};
@@ -73,7 +73,18 @@ pub struct Filter(Engine);
 
 /// Where the core installs the filter in force, for an engine to check
 /// requests against from any thread.
-pub struct Slot(RwLock<Option<Arc<Filter>>>);
+#[derive(Default)]
+pub struct Slot {
+    ready: OnceLock<()>,
+    current: RwLock<Option<Arc<Filter>>>,
+}
+
+impl Slot {
+    fn for_request(&self) -> Result<Option<Arc<Filter>>, i32> {
+        self.ready.wait();
+        Ok(self.current.read().map_err(|_| FAILED)?.clone())
+    }
+}
 
 const _: fn() = || {
     fn shared<T: Send + Sync>() {}
@@ -643,7 +654,17 @@ pub unsafe extern "C" fn crest_content_filter_buffer_free(buffer: *mut Buffer) {
 /// A slot that holds no filter: every request it checks is allowed.
 #[unsafe(no_mangle)]
 pub extern "C" fn crest_content_filter_slot_create() -> *mut Slot {
-    Box::into_raw(Box::new(Slot(RwLock::new(None))))
+    Box::into_raw(Box::new(Slot {
+        ready: OnceLock::from(()),
+        ..Slot::default()
+    }))
+}
+
+/// Core-only constructor. The request sequence waits for the first install,
+/// including an explicit empty install after a failed build.
+#[unsafe(no_mangle)]
+pub extern "C" fn crest_content_filter_slot_create_pending() -> *mut Slot {
+    Box::into_raw(Box::new(Slot::default()))
 }
 
 /// Puts `filter` in force in `slot`, retaining it, or empties the slot for a
@@ -665,7 +686,8 @@ pub unsafe extern "C" fn crest_content_filter_slot_install(slot: *const Slot, fi
                     Some(Arc::from_raw(filter))
                 }
             };
-            let previous = std::mem::replace(&mut *slot.0.write().map_err(|_| FAILED)?, installed);
+            let previous = std::mem::replace(&mut *slot.current.write().map_err(|_| FAILED)?, installed);
+            let _ = slot.ready.set(());
             drop(previous);
             Ok(())
         })())
@@ -684,7 +706,7 @@ pub unsafe extern "C" fn crest_content_filter_slot_check(
 ) -> i32 {
     guarded(|| {
         answer((|| {
-            let current = self::slot(slot)?.0.read().map_err(|_| FAILED)?.clone();
+            let current = self::slot(slot)?.for_request()?;
             // SAFETY: the caller lends `request` for the call.
             let request = unsafe { request.as_ref() }.ok_or(INVALID_ARGUMENT)?;
             if out.is_null() {
@@ -717,7 +739,7 @@ pub unsafe extern "C" fn crest_content_filter_slot_check_redirect(
 ) -> i32 {
     guarded(|| {
         answer((|| {
-            let current = self::slot(slot)?.0.read().map_err(|_| FAILED)?.clone();
+            let current = self::slot(slot)?.for_request()?;
             // SAFETY: the caller lends `request` for the call.
             let request = unsafe { request.as_ref() }.ok_or(INVALID_ARGUMENT)?;
             if out.is_null() || redirect.is_null() {
@@ -753,7 +775,7 @@ pub unsafe extern "C" fn crest_content_filter_slot_page_resources(
 ) -> i32 {
     guarded(|| {
         answer((|| {
-            let current = self::slot(slot)?.0.read().map_err(|_| FAILED)?.clone();
+            let current = self::slot(slot)?.current.read().map_err(|_| FAILED)?.clone();
             if out.is_null() {
                 return Err(INVALID_ARGUMENT);
             }

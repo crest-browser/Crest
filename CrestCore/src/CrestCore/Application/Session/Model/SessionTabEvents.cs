@@ -40,16 +40,6 @@ internal sealed record SessionTransientPromotion(Guid PageId, Guid TabId, bool A
     #endregion
 }
 
-/// A saved or pinned tab put its page away as window `WindowId` asked,
-/// keeping what brings it back unless it returned to its saved address.
-internal sealed record SessionPagePutAway(Guid WindowId, Guid SpaceId, Guid TabId, bool KeepsState) {
-    #region Actions - Publishing
-
-    public TabPagePutAway PutAway(Guid workspaceId) => new(workspaceId, WindowId, SpaceId, TabId, KeepsState);
-
-    #endregion
-}
-
 /// The tabs a command of window `WindowId` opened, in the order it opened
 /// them.
 internal sealed record SessionTabsOpened(Guid WindowId, IReadOnlyList<OpenedTab> Tabs) {
@@ -63,12 +53,12 @@ internal sealed record SessionTabsOpened(Guid WindowId, IReadOnlyList<OpenedTab>
 /// The tabs a command copied, the image it assigned, the transient page it
 /// kept as a tab, the tabs an import placed from its Spaces, the pages saved
 /// or pinned tabs put away, what became of the images kept for tabs' saved
-/// pages and the tabs a window opened, which comparing the sessions before
+/// pages, the tabs a window opened and where a lift landed, which comparing the sessions before
 /// and after it cannot tell.
 internal sealed record SessionTabEvents(IReadOnlyList<SessionTabCopy> Copies, SessionFaviconUpdate? Favicon,
     SessionTransientPromotion? Promotion = null, IReadOnlyList<ImportedTab>? Imported = null,
-    IReadOnlyList<SessionPagePutAway>? PutAways = null, IReadOnlyList<SessionSavedImage>? SavedImages = null,
-    SessionTabsOpened? Opened = null) {
+    IReadOnlyList<TabPagePutAway>? PutAways = null, IReadOnlyList<SessionSavedImage>? SavedImages = null,
+    SessionTabsOpened? Opened = null, IReadOnlyDictionary<Guid, Guid>? MovedFolders = null, SessionSidebarLanding? Landing = null) {
     #region Static Variables
 
     public static SessionTabEvents None { get; } = new([], null);
@@ -94,8 +84,9 @@ internal sealed record SessionTabEvents(IReadOnlyList<SessionTabCopy> Copies, Se
             .Concat(Favicon is { } favicon ? [favicon.Assigned(workspaceId)] : [])
             .Concat(Promotion is { } promotion ? [promotion.Promoted(workspaceId)] : [])
             .Concat(Imported is { Count: > 0 } imported ? [new TabsImported(workspaceId, imported)] : [])
-            .Concat((PutAways ?? []).Select(putAway => putAway.PutAway(workspaceId)))
-            .Concat(Opened is { Tabs.Count: > 0 } opened ? [opened.Opened(workspaceId)] : []);
+            .Concat(PutAways ?? [])
+            .Concat(Opened is { Tabs.Count: > 0 } opened ? [opened.Opened(workspaceId)] : [])
+            .Concat(Landing is { } landing ? [landing.Placed(workspaceId, this)] : []);
 
     #endregion
 }

@@ -7,11 +7,8 @@ namespace CrestCore.Contracts;
 /// them. `Roots` are the picks no picked folder holds, in sidebar order;
 /// `Members` every tab the selection holds, in sidebar order; `FolderIds` the
 /// picked folders and every folder inside them, in sidebar order.
-public sealed record SelectedTabs(TabSelection Selection, IReadOnlyList<SelectedRoot> Roots, IReadOnlyList<SelectedTab> Members,
+public sealed record SelectedTabs(TabSelection Selection, IReadOnlyList<CarryRowId> Roots, IReadOnlyList<SelectedTab> Members,
     IReadOnlyList<Guid> FolderIds);
-
-/// A pick no picked folder holds: a tab, or a folder with everything in it.
-public sealed record SelectedRoot(Guid Id, SidebarRowKind Kind);
 
 /// A tab a selection holds, with where it lives.
 public sealed record SelectedTab(Guid Id, TabPlacement Placement, Guid? FolderId, Guid? SplitGroupId);

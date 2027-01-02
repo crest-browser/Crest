@@ -7,5 +7,5 @@ protocol BrowserSettingsRequest: Sendable {
     /// Shows the requested page in `tabState`. `spaceID` is the Space the
     /// request was made for, where this window has it.
     @MainActor
-    func apply(to tabState: BrowserSettingsTabState, spaceID: UUID?)
+    func apply(to tabState: BrowserSettingsTabState, spaceID: UUID?, catalog: SettingsCatalogAnswer)
 }

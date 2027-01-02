@@ -55,6 +55,8 @@ internal sealed class Window {
     /// Whether the window keeps its record in the device store.
     public bool Saved { get; }
     public Guid ShownSpaceId { get; private set; }
+
+    internal WindowLibrary Library { get; } = new();
     /// The tab the window moved to the Space it shows to show, while it has
     /// shown no other there; null when it went to the Space itself. Kept in
     /// memory only.
@@ -159,7 +161,9 @@ internal sealed class Window {
         var space = spaces.FirstOrDefault(candidate => candidate.Id == (spaceId ?? ShownSpaceId));
         var shown = space is not null && Tab(space.Id) is { } tabId ? space.Tabs.FirstOrDefault(tab => tab.Id == tabId) : null;
         var stops = space?.Stops();
-        var reached = space is null ? null : StepStops(space, loaded ?? space.Tabs.Select(tab => tab.Id).ToHashSet());
+        // Only a collapsed folder can add a kept tab to the stepping order.
+        var reached = space is not null && shown is not null && space.Folders.Any(folder => folder.IsCollapsed)
+            ? StepStops(space, loaded ?? space.Tabs.Select(tab => tab.Id).ToHashSet()) : stops;
         IReadOnlyList<Guid> cards = space is not null && shown is not null ? Cards(space, shown.Id).TabIds : [];
         var pins = pinRoom(space?.Tabs.Count(tab => tab.IsPinned) ?? 0);
         return new(space?.Id, isPrivate, shown, space?.ArchivedTabs.Count > 0,

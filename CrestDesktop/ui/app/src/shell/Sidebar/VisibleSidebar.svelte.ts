@@ -1,4 +1,4 @@
-import { type SidebarList, type SpaceState, TabPlacement } from "@crest/contracts";
+import { type SelectableRow, type SidebarList, SidebarRowKind, type SpaceState, TabPlacement } from "@crest/contracts";
 
 import { SidebarItem } from "./SidebarItem";
 
@@ -6,6 +6,8 @@ import { SidebarItem } from "./SidebarItem";
 
 /** The visible lists and their corresponding selection units, in presentation order. */
 export interface SidebarProjection {
+    readonly spaceId: string;
+    readonly profileId: string;
     readonly pinned: SidebarList | undefined;
     readonly current: SidebarList | undefined;
     readonly roots: readonly SidebarList[];
@@ -14,9 +16,8 @@ export interface SidebarProjection {
     readonly folderCounts: ReadonlyMap<string, number>;
     readonly inherited: ReadonlySet<string>;
     readonly expanded: ReadonlySet<string>;
-    readonly units: readonly (readonly string[])[];
+    readonly units: readonly SelectableRow[];
     readonly positions: ReadonlyMap<string, number>;
-    readonly tabSections: ReadonlyMap<string, TabPlacement>;
 }
 
 interface FolderRetention {
@@ -87,13 +88,13 @@ export class VisibleSidebar {
         const previous = stored?.space.profileId === space.profileId ? stored : undefined;
         const sameLists = previous?.space.sidebar === space.sidebar;
         const disclosureRevision = this.disclosureRevision;
-        const residencyChanged =
-            previous?.residents.size !== residents.size || [...residents].some((id) => !previous.residents.has(id));
+        // Only a folded folder can change its visible rows as pages come and go.
+        const residencyChanged = !!previous?.retention.size && !this.sameResidents(previous.residents, residents);
         if (
             previous &&
             sameLists &&
             previous.space.folders === space.folders &&
-            previous.shown === shown &&
+            (!previous.retention.size || previous.shown === shown) &&
             previous.savedExpanded === savedExpanded &&
             previous.disclosureRevision === disclosureRevision &&
             !residencyChanged
@@ -128,21 +129,19 @@ export class VisibleSidebar {
         const visibleInsides = new Map<string, SidebarList>();
         const inherited = new Set<string>();
         const expanded = new Set<string>();
-        const units: string[][] = [];
-        const tabSections = new Map<string, TabPlacement>();
+        const units: SelectableRow[] = [];
         const walk = (list: SidebarList, kept: ReadonlySet<string> | null): SidebarList => {
             const rows = list.rows.filter((row) => {
                 if (!row.kind.opensList) {
                     if (kept && !row.members.some((id) => kept.has(id))) return false;
-                    const unit = row.members.map(SidebarItem.tab);
-                    for (const item of unit) tabSections.set(item, list.section);
-                    units.push(unit);
+                    const items = row.members.map((id) => ({ kind: SidebarRowKind.tab, id }));
+                    units.push({ items, section: list.section });
                     return true;
                 }
                 if (!folders.has(row.id)) return false;
                 const members = folderMembers.get(row.id) ?? [];
                 if (kept && !members.some((id) => kept.has(id))) return false;
-                units.push([SidebarItem.folder(row.id)]);
+                units.push({ items: [{ kind: SidebarRowKind.folder, id: row.id }], section: list.section });
                 if (kept) inherited.add(row.id);
                 else this.overrides.delete(row.id);
                 const closed = retention.get(row.id);
@@ -164,9 +163,11 @@ export class VisibleSidebar {
         const current = roots.find((list) => list.section === TabPlacement.current);
         const positions = new Map<string, number>();
         units.forEach((unit, index) => {
-            for (const item of unit) positions.set(item, index);
+            for (const item of unit.items) positions.set(SidebarItem.of(item), index);
         });
         const view = {
+            spaceId: space.id,
+            profileId: space.profileId,
             pinned,
             current,
             roots,
@@ -177,10 +178,16 @@ export class VisibleSidebar {
             expanded,
             units,
             positions,
-            tabSections,
         };
         this.projections.set(space.id, { space, shown, residents, savedExpanded, disclosureRevision, retention, view });
         return view;
+    }
+
+    private sameResidents(previous: ReadonlySet<string>, residents: ReadonlySet<string>): boolean {
+        if (previous === residents) return true;
+        if (previous.size !== residents.size) return false;
+        for (const id of residents) if (!previous.has(id)) return false;
+        return true;
     }
 
     private indexMembers(insides: ReadonlyMap<string, SidebarList>): ReadonlyMap<string, readonly string[]> {

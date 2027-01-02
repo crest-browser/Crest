@@ -30,7 +30,6 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
     private(set) var reporter: EnginePageReporter?
     /// The document's address as WebKit last published it.
     private var documentURL: URL?
-    let contentRuleSession: BrowserPageContentRuleSession
     var geolocationCoordinator: BrowserGeolocationCoordinator?
     private let geolocationService: any BrowserGeolocationServicing
     private let recoverGeolocationSystemAuthorization: BrowserGeolocationCoordinator.RecoverSystemAuthorization?
@@ -70,7 +69,7 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
         )
     }
 
-    var isContentBlockingActive: Bool { contentRuleSession.isActive }
+    var isContentBlockingActive: Bool { webKitPage.contentRuleSession.isActive }
     var credentialEvaluator: BrowserCredentialSession.Evaluate? {
         BrowserCredentialSession.evaluator(in: webView)
     }
@@ -81,11 +80,8 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
 
     // MARK: - Initializers
 
-    /// The adapter over the page WebKit's binding built. `contentRuleList` is
-    /// a rule list the page applies beside its Space's.
     init(
         page webKitPage: WebKitEnginePage,
-        contentRuleList: WKContentRuleList? = nil,
         geolocationService: any BrowserGeolocationServicing = BrowserGeolocationSystemService(),
         recoverGeolocationSystemAuthorization: BrowserGeolocationCoordinator.RecoverSystemAuthorization? = nil
     ) {
@@ -96,11 +92,6 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
         enginePage = webKitPage.makeEnginePage()
         self.webView = webView
         webKit = webKitPage.engine
-        contentRuleSession = BrowserPageContentRuleSession(
-            ruleLists: webKitPage.contentRuleLists,
-            additionalRuleList: contentRuleList,
-            blocksSite: webKitPage.blocksSite
-        )
         ownsUserContentController = webKitPage.ownsUserContentController
         scriptBridges = WebKitScriptBridges(page: webKitPage)
         self.geolocationService = geolocationService
@@ -237,19 +228,6 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
 
     /// A private WebKit page is private through its website data store.
     func setPrivateBrowsing(_ isPrivate: Bool) {}
-
-    func applyContentBlocking(
-        policy: ContentBlockingPolicy,
-        balancedRuleLists: [WKContentRuleList],
-        reloadsImmediately: Bool
-    ) {
-        contentRuleSession.apply(
-            policy: policy,
-            balancedRuleLists: balancedRuleLists,
-            to: webView,
-            reloadsImmediately: reloadsImmediately
-        )
-    }
 
     // MARK: - Actions - Observation
 

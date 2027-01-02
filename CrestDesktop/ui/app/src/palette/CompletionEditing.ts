@@ -58,12 +58,20 @@ export class CompletionEditing {
     // #region Actions - Editing
 
     /** Updates DOM facts, comparing committed text by UTF-16 units. */
-    public update(text: string, start: number, end: number, composing: boolean): void {
+    public update(text: string, start: number, end: number, composing: boolean): boolean {
+        if (
+            text === this.text &&
+            start === this.selectionStart &&
+            end === this.selectionEnd &&
+            composing === this.composing
+        )
+            return false;
         if (text !== this.text) this.suppressed = text.length < this.text.length;
         this.text = text;
         this.selectionStart = start;
         this.selectionEnd = end;
         this.composing = composing;
+        return true;
     }
 
     /** Allows the core to rank with a completion for this edit. */
@@ -82,8 +90,10 @@ export class CompletionEditing {
     }
 
     /** Suppresses the offer until the next eligible edit. */
-    public reject(): void {
+    public reject(): boolean {
+        if (this.suppressed) return false;
         this.suppressed = true;
+        return true;
     }
 
     /** Returns the insertion or full replacement for the visible completion. */

@@ -8,11 +8,10 @@ import {
     type PaletteCopyMove,
     type PaletteMove,
     type PaletteMovePerformer,
+    type PaletteNarrowMove,
     type PaletteNativeOpenMove,
     type PaletteNextMove,
     type PaletteOpenExternalMove,
-    type PaletteProviderMove,
-    type PaletteScopeMove,
     type PaletteSettingsMove,
     type PaletteSpaceMove,
     performPaletteMove,
@@ -23,14 +22,12 @@ import {
 /** The offer and the field snippet that renders it. */
 export interface PaletteOffer {
     readonly draw: Snippet<[PaletteOffer]> | undefined;
-    readonly provider?: PaletteProviderMove;
-    readonly scope?: PaletteScopeMove;
+    readonly search?: PaletteNarrowMove;
 }
 
-/** The field's three offer presentations. */
+/** The field's offer presentations. */
 export interface PaletteOfferRenderers {
-    readonly provider: Snippet<[PaletteOffer]>;
-    readonly scope: Snippet<[PaletteOffer]>;
+    readonly search: Snippet<[PaletteOffer]>;
     readonly completion: Snippet<[PaletteOffer]>;
 }
 
@@ -78,14 +75,9 @@ export class PaletteOfferViews implements PaletteMovePerformer {
         this.offer = { draw: this.renderers?.completion };
     }
 
-    /** Shows the provider the Tab move enters. */
-    public paletteProviderMove(move: PaletteProviderMove): void {
-        this.offer = { draw: this.renderers?.provider, provider: move };
-    }
-
-    /** Shows the scope the Tab move enters. */
-    public paletteScopeMove(move: PaletteScopeMove): void {
-        this.offer = { draw: this.renderers?.scope, scope: move };
+    /** Shows the search the Tab move enters. */
+    public paletteNarrowMove(move: PaletteNarrowMove): void {
+        this.offer = { draw: this.renderers?.search, search: move };
     }
 
     /** Commands are represented in the rows. */
@@ -96,6 +88,11 @@ export class PaletteOfferViews implements PaletteMovePerformer {
 
     /** Copying is represented in the rows. */
     public paletteCopyMove(_move: PaletteCopyMove): void {}
+
+    // Only a Quick Window attached to a browser gets these handoffs.
+    public paletteNativeTabMove(): void {}
+    public paletteNativeArchiveMove(): void {}
+    public paletteNativeSpaceMove(): void {}
 
     /** Native openings are represented in the rows. */
     public paletteNativeOpenMove(_move: PaletteNativeOpenMove): void {}

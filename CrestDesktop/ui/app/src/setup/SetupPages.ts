@@ -20,6 +20,8 @@ import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import BringPage from "./pages/BringPage.svelte";
 import HomePage from "./pages/HomePage.svelte";
 import ImportReviewPage from "./pages/ImportReviewPage.svelte";
+import { SetupHomePageModel } from "./pages/SetupHomePageModel.svelte";
+import { SetupSpacesPageModel } from "./pages/SetupSpacesPageModel.svelte";
 import SpacePage from "./pages/SpacePage.svelte";
 import SpacesPage from "./pages/SpacesPage.svelte";
 import type { SetupWindowModel } from "./SetupWindowModel.svelte";
@@ -104,7 +106,10 @@ export class SetupPages implements SetupPlaceVisitor<SetupPage>, SetupWalkStepVi
 
     /** Draws the Spaces of the reviewed browser. */
     public setupSourcePlace(place: SetupSourcePlace): SetupPage {
-        return this.page(place.source.name, ImportReviewPage, { model: this.walk.importing });
+        return this.page(place.source.name, ImportReviewPage, {
+            model: this.walk.importing,
+            details: this.walk.importing,
+        });
     }
 
     // #endregion
@@ -114,7 +119,10 @@ export class SetupPages implements SetupPlaceVisitor<SetupPage>, SetupWalkStepVi
     /** Pairs the installed browsers page with its chip's paper. */
     public bring(): SetupPageStep {
         return {
-            page: this.page(SetupWalkStep.bring.name, BringPage, { model: this.walk.importing }),
+            page: this.page(SetupWalkStep.bring.name, BringPage, {
+                model: this.walk.importing,
+                profiles: this.walk.importing,
+            }),
             paper: DesignBrandPalette.sky,
         };
     }
@@ -136,9 +144,7 @@ export class SetupPages implements SetupPlaceVisitor<SetupPage>, SetupWalkStepVi
     public spaces(): SetupPageStep {
         return {
             page: this.page(SetupWalkStep.spaces.name, SpacesPage, {
-                session: this.session,
-                menus: this.menus,
-                walk: this.walk,
+                makePage: () => new SetupSpacesPageModel(this.session, this.menus, this.walk),
             }),
             paper: DesignBrandPalette.sage,
         };
@@ -147,7 +153,9 @@ export class SetupPages implements SetupPlaceVisitor<SetupPage>, SetupWalkStepVi
     /** Pairs the final choices with their chip's paper. */
     public home(): SetupPageStep {
         return {
-            page: this.page(SetupWalkStep.home.name, HomePage, { session: this.session }),
+            page: this.page(SetupWalkStep.home.name, HomePage, {
+                makePage: () => SetupHomePageModel.inWindow(this.session),
+            }),
             paper: DesignBrandPalette.butter,
         };
     }

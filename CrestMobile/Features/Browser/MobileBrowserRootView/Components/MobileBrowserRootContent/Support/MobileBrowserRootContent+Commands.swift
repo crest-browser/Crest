@@ -29,15 +29,6 @@ extension MobileBrowserRootContent {
         )
     }
 
-    /// Opens the Library on `surface`, or puts away the list the window shows
-    /// when it is that one. The Library itself goes whichever list it is on.
-    func toggleList(_ surface: BrowserUtilitySurface) {
-        guard let shown = shownList, shown == surface || surface == .library else {
-            return presentation.presentList(surface, in: self)
-        }
-        if presentedListSheet != nil { presentedListSheet = nil } else { navigation.utilityPresentation.dismiss() }
-    }
-
     func dismissCommandPalette() {
         commandPaletteMode = nil
     }

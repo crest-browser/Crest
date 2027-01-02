@@ -105,29 +105,6 @@ struct BrowserFolderGroup: View {
         }
     }
 
-    private var interaction: BrowserFolderGroupInteractionContext {
-        BrowserFolderGroupInteractionContext(
-            isExpanded: isExpanded,
-            editingFolderRequest: editingFolderRequest,
-            draftTitle: $draftTitle,
-            isChoosingColor: colorPresentation,
-            isChoosingIcon: iconPresentation,
-            folderSymbol: folderSymbolBinding,
-            isConfirmingDeletion: deletionPresentation,
-            collapsedTabVisibility: Binding(
-                get: { collapsedTabVisibility }, set: { collapsedTabVisibility = $0 }),
-            folderColor: folderColorBinding,
-            nameNestedFolder: nameNestedFolder,
-            beginRenaming: beginRenaming,
-            toggleExpansion: toggleExpansion,
-            closeAllTabs: closeAllTabs,
-            beginTitleEditingIfNeeded: beginTitleEditingIfNeeded,
-            commitTitle: commitTitle,
-            cancelTitleEditing: cancelTitleEditing,
-            deleteFolder: deleteFolder
-        )
-    }
-
     // MARK: - Initializers
 
     /// A folder that `defersContents` holds back what it holds when it is
@@ -149,7 +126,7 @@ struct BrowserFolderGroup: View {
 
     var body: some View {
         let configuration = self.configuration
-        let interaction = self.interaction
+        let interaction = self.interaction(for: configuration)
         Group {
             if headsOpenGroup {
                 BrowserOpenGroupHeading(configuration: configuration, interaction: interaction)
@@ -160,7 +137,7 @@ struct BrowserFolderGroup: View {
             }
         }
         .environment(\.browserInteractionCapabilities, context.capabilities)
-        .onChange(of: configuration.folderRuntimeAssignment) { _, _ in
+        .onChange(of: configuration.runtimeAssignment) { _, _ in
             clearUnavailableDeferredActions()
         }
         .onChange(of: isReceivingLanding, initial: true) { _, isReceivingLanding in
@@ -181,6 +158,30 @@ struct BrowserFolderGroup: View {
             if drawsItself { collapsedTabVisibility.closedFolderAroundOpened() }
         }
         .padding(.vertical, card == nil && !headsOpenGroup ? BrowserSidebarMetrics.containerSpacing : 0)
+    }
+
+    private func interaction(for configuration: BrowserFolderGroupConfiguration) -> BrowserFolderGroupInteractionContext
+    {
+        BrowserFolderGroupInteractionContext(
+            isExpanded: isExpanded,
+            editingFolderRequest: editingFolderRequest,
+            draftTitle: $draftTitle,
+            isChoosingColor: configuration.presentation(for: $colorRequest),
+            isChoosingIcon: configuration.presentation(for: $iconRequest),
+            folderSymbol: folderSymbolBinding,
+            isConfirmingDeletion: configuration.presentation(for: $deletionRequest),
+            collapsedTabVisibility: Binding(
+                get: { collapsedTabVisibility }, set: { collapsedTabVisibility = $0 }),
+            folderColor: folderColorBinding,
+            nameNestedFolder: nameNestedFolder,
+            beginRenaming: beginRenaming,
+            toggleExpansion: toggleExpansion,
+            closeAllTabs: closeAllTabs,
+            beginTitleEditingIfNeeded: beginTitleEditingIfNeeded,
+            commitTitle: commitTitle,
+            cancelTitleEditing: cancelTitleEditing,
+            deleteFolder: deleteFolder
+        )
     }
 
     /// The folder as one card among the open tabs' cards. A drop on it goes
@@ -255,7 +256,7 @@ struct BrowserFolderGroup: View {
     /// Whether a rename, an icon or colour choice, or a deletion is under way,
     /// which the folder's view holds until it ends.
     private var hasPendingActions: Bool {
-        sidebarInteraction.editingFolderRequest == configuration.folderRuntimeAssignment
+        sidebarInteraction.editingFolderRequest == configuration.runtimeAssignment
             || colorRequest != nil || iconRequest != nil || deletionRequest != nil
     }
 
@@ -315,12 +316,12 @@ struct BrowserFolderGroup: View {
 
     private func beginRenaming() {
         guard configuration.isCurrentAndUnlocked else { return }
-        sidebarInteraction.editingFolderRequest = configuration.folderRuntimeAssignment
+        sidebarInteraction.editingFolderRequest = configuration.runtimeAssignment
     }
 
     private func toggleExpansion() {
         guard !sidebarInteraction.sidebarReorderState.suppressesActivation,
-            sidebarInteraction.editingFolderRequest != configuration.folderRuntimeAssignment,
+            sidebarInteraction.editingFolderRequest != configuration.runtimeAssignment,
             configuration.isCurrentAndUnlocked
         else {
             return
@@ -359,31 +360,21 @@ struct BrowserFolderGroup: View {
     }
 
     private func beginTitleEditingIfNeeded() {
-        guard sidebarInteraction.editingFolderRequest == configuration.folderRuntimeAssignment,
-            isDeferredAssignmentAvailable(
-                configuration.folderRuntimeAssignment
-            )
-        else { return }
+        guard configuration.accepts(sidebarInteraction.editingFolderRequest) else { return }
         draftTitle = folder.title
     }
 
     private func commitTitle() {
-        guard let request = sidebarInteraction.editingFolderRequest,
-            request == configuration.folderRuntimeAssignment
-        else { return }
+        guard let request = sidebarInteraction.editingFolderRequest, request == configuration.runtimeAssignment else {
+            return
+        }
         sidebarInteraction.editingFolderRequest = nil
-        guard isDeferredAssignmentAvailable(request) else { return }
-        context.browser.renameFolder(
-            request.folderID,
-            matching: request.spaceAssignment,
-            title: draftTitle
-        )
+        guard configuration.accepts(request) else { return }
+        context.browser.renameFolder(request.folderID, matching: request.spaceAssignment, title: draftTitle)
     }
 
     private func cancelTitleEditing() {
-        guard sidebarInteraction.editingFolderRequest == configuration.folderRuntimeAssignment else {
-            return
-        }
+        guard sidebarInteraction.editingFolderRequest == configuration.runtimeAssignment else { return }
         draftTitle = folder.title
         sidebarInteraction.editingFolderRequest = nil
     }
@@ -391,109 +382,38 @@ struct BrowserFolderGroup: View {
     private func deleteFolder() {
         guard let request = deletionRequest else { return }
         deletionRequest = nil
-        guard isDeferredAssignmentAvailable(request) else { return }
+        guard configuration.accepts(request) else { return }
         context.browser.deleteFolderAndContents(request.folderID, matching: request.spaceAssignment)
     }
 
     private var folderColorBinding: Binding<BrandColor> {
-        Binding(
-            get: { folder.displayColor },
-            set: { color in
-                guard let request = colorRequest,
-                    isDeferredAssignmentAvailable(request)
-                else { return }
-                context.browser.setFolderColor(
-                    request.folderID,
-                    matching: request.spaceAssignment,
-                    color: color
-                )
-            }
-        )
-    }
-
-    private var colorPresentation: Binding<Bool> {
         Binding {
-            guard let request = colorRequest else { return false }
-            return isDeferredAssignmentAvailable(request)
-        } set: { isPresented in
-            if isPresented, configuration.isCurrentAndUnlocked {
-                colorRequest = configuration.folderRuntimeAssignment
-            } else if !isPresented {
-                colorRequest = nil
-            }
+            folder.displayColor
+        } set: { color in
+            guard configuration.accepts(colorRequest) else { return }
+            context.browser.setFolderColor(folder.id, matching: configuration.assignment, color: color)
         }
     }
 
     private var folderSymbolBinding: Binding<String> {
-        Binding(
-            get: { folder.displaySymbol },
-            set: { symbol in
-                guard let request = iconRequest,
-                    isDeferredAssignmentAvailable(request)
-                else { return }
-                context.browser.setFolderSymbol(
-                    request.folderID,
-                    matching: request.spaceAssignment,
-                    symbol: symbol
-                )
-            }
-        )
-    }
-
-    private var iconPresentation: Binding<Bool> {
         Binding {
-            guard let request = iconRequest else { return false }
-            return isDeferredAssignmentAvailable(request)
-        } set: { isPresented in
-            if isPresented, configuration.isCurrentAndUnlocked {
-                iconRequest = configuration.folderRuntimeAssignment
-            } else if !isPresented {
-                iconRequest = nil
-            }
+            folder.displaySymbol
+        } set: { symbol in
+            guard configuration.accepts(iconRequest) else { return }
+            context.browser.setFolderSymbol(folder.id, matching: configuration.assignment, symbol: symbol)
         }
-    }
-
-    private var deletionPresentation: Binding<Bool> {
-        Binding {
-            guard let request = deletionRequest else { return false }
-            return isDeferredAssignmentAvailable(request)
-        } set: { isPresented in
-            if isPresented, configuration.isCurrentAndUnlocked {
-                deletionRequest = configuration.folderRuntimeAssignment
-            } else if !isPresented {
-                deletionRequest = nil
-            }
-        }
-    }
-
-    private func isDeferredAssignmentAvailable(
-        _ request: BrowserFolderRuntimeAssignment
-    ) -> Bool {
-        request == configuration.folderRuntimeAssignment && configuration.isCurrentAndUnlocked
     }
 
     private func clearUnavailableDeferredActions() {
-        if let request = sidebarInteraction.editingFolderRequest,
-            request == configuration.folderRuntimeAssignment,
-            !isDeferredAssignmentAvailable(request)
+        let configuration = self.configuration
+        if sidebarInteraction.editingFolderRequest == configuration.runtimeAssignment,
+            !configuration.isCurrentAndUnlocked
         {
             sidebarInteraction.editingFolderRequest = nil
         }
-        if let request = iconRequest,
-            !isDeferredAssignmentAvailable(request)
-        {
-            iconRequest = nil
-        }
-        if let request = colorRequest,
-            !isDeferredAssignmentAvailable(request)
-        {
-            colorRequest = nil
-        }
-        if let request = deletionRequest,
-            !isDeferredAssignmentAvailable(request)
-        {
-            deletionRequest = nil
-        }
+        if iconRequest != nil, !configuration.accepts(iconRequest) { iconRequest = nil }
+        if colorRequest != nil, !configuration.accepts(colorRequest) { colorRequest = nil }
+        if deletionRequest != nil, !configuration.accepts(deletionRequest) { deletionRequest = nil }
     }
 }
 

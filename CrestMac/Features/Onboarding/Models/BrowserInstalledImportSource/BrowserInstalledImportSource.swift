@@ -22,7 +22,7 @@ struct BrowserDetectedImportPayload: Equatable, Sendable {
 
 /// A browser setup can import from: one Crest knows, or another browser built
 /// on Chromium that setup found by looking, which reads as `ImportSource.otherChromium`
-/// under its own name and icon.
+/// under its own name.
 struct BrowserInstalledImportSource: Identifiable {
     // MARK: - Variables
 
@@ -31,7 +31,6 @@ struct BrowserInstalledImportSource: Identifiable {
     /// What the core found in the browser's data folder, or nil until setup
     /// reads it: when the person scans, or chooses this browser and goes on.
     let detectedPayload: BrowserDetectedImportPayload?
-    let icon: NSImage
     /// The name the browser goes by.
     let title: String
 
@@ -55,13 +54,32 @@ struct BrowserInstalledImportSource: Identifiable {
 
     init(
         application: ImportSource, applicationURL: URL, detectedPayload: BrowserDetectedImportPayload? = nil,
-        icon: NSImage, title: String? = nil
+        title: String? = nil
     ) {
         self.application = application
         self.applicationURL = applicationURL
         self.detectedPayload = detectedPayload
-        self.icon = icon
         self.title = title ?? application.title
+    }
+
+    // MARK: - Actions - Drawing
+
+    /// The browser's own app icon as a PNG, drawn `side` pixels wide.
+    @MainActor
+    func iconPNG(side: Int) -> Data? {
+        guard
+            let bitmap = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+            let context = NSGraphicsContext(bitmapImageRep: bitmap)
+        else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = context
+        context.imageInterpolation = .high
+        NSWorkspace.shared.icon(forFile: applicationURL.path)
+            .draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        return bitmap.representation(using: .png, properties: [:])
     }
 
     // MARK: - Actions - Reading
@@ -69,7 +87,7 @@ struct BrowserInstalledImportSource: Identifiable {
     /// This browser with `payload`, what the core found in its data folder.
     func detecting(_ payload: BrowserDetectedImportPayload) -> BrowserInstalledImportSource {
         BrowserInstalledImportSource(
-            application: application, applicationURL: applicationURL, detectedPayload: payload, icon: icon,
+            application: application, applicationURL: applicationURL, detectedPayload: payload,
             title: title)
     }
 }

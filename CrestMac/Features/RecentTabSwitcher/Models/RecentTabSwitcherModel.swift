@@ -1,28 +1,17 @@
 import CoreGraphics
 import Observation
 
-/// What the recent tabs panel draws and how the pointer reaches the session:
-/// the held session, the pictures and the stores that name each tab.
+/// What the recent tabs panel draws, and how the pointer reaches the hold the
+/// core keeps: the tabs it holds, the pictures and the store that names each.
 @MainActor
 @Observable
 final class RecentTabSwitcherModel {
     // MARK: - Variables
 
-    var session: RecentTabSwitcherSession {
-        didSet {
-            guard session.isShowing,
-                oldValue.highlightedIndex != session.highlightedIndex
-                    || oldValue.highlightedItem != session.highlightedItem
-            else { return }
-            announce(spokenTitle(at: session.highlightedIndex))
-        }
-    }
+    /// The window's held recent tabs, as the core said them last.
+    var held: HeldRecentTabs
     let browser: BrowserStore
     let snapshots: BrowserTabPictures
-    /// Commits the item at an index, as a click does.
-    @ObservationIgnored var commit: @MainActor (Int) -> Void = { _ in }
-    /// Tells VoiceOver which item the highlight reached.
-    @ObservationIgnored var announce: @MainActor (String) -> Void = { _ in }
 
     /// Where each card sits in the panel's own coordinates, top left origin.
     @ObservationIgnored var cardFrames: [Int: CGRect] = [:]
@@ -37,8 +26,8 @@ final class RecentTabSwitcherModel {
 
     // MARK: - Initializers
 
-    init(session: RecentTabSwitcherSession, browser: BrowserStore, snapshots: BrowserTabPictures) {
-        self.session = session
+    init(held: HeldRecentTabs, browser: BrowserStore, snapshots: BrowserTabPictures) {
+        self.held = held
         self.browser = browser
         self.snapshots = snapshots
     }
@@ -54,7 +43,18 @@ final class RecentTabSwitcherModel {
         }
         if !hasPointerMoved { hasPointerMoved = hypot(point.x - resting.x, point.y - resting.y) > 1 }
         guard hasPointerMoved, let index = cardFrames.first(where: { $0.value.contains(point) })?.key else { return }
-        session.highlight(index: index)
+        guard index != held.highlighted else { return }
+        highlight(index, chooses: false)
+    }
+
+    /// Shows the item at `index`, as a click on its card does.
+    func choose(_ index: Int) {
+        highlight(index, chooses: true)
+    }
+
+    private func highlight(_ index: Int, chooses: Bool) {
+        _ = try? browser.core.send(
+            HighlightHeldRecentTab(windowID: browser.windowID, index: index, chooses: chooses))
     }
 
     // MARK: - Actions - Reading
@@ -73,18 +73,18 @@ final class RecentTabSwitcherModel {
     /// Whether the items come from more than one Space, as the Spaces of a
     /// Sub-Space group's do, so each card names its Space.
     var mixesSpaces: Bool {
-        Set(session.items.map(\.spaceID)).count > 1
+        Set(held.items.map(\.spaceID)).count > 1
     }
 
     /// What VoiceOver says for the item at `index`: its titles, and its
     /// Space's name when the items come from more than one.
     func spokenTitle(at index: Int) -> String {
-        guard session.items.indices.contains(index) else { return "" }
-        let item = session.items[index]
+        guard held.items.indices.contains(index) else { return "" }
+        let item = held.items[index]
         let title = tabs(of: item).map(\.shownTitle).joined(separator: ", ")
         if mixesSpaces, let space = space(of: item) {
-            return String(localized: "\(title), \(space.settings.name), \(index + 1) of \(session.items.count)")
+            return String(localized: "\(title), \(space.settings.name), \(index + 1) of \(held.items.count)")
         }
-        return String(localized: "\(title), \(index + 1) of \(session.items.count)")
+        return String(localized: "\(title), \(index + 1) of \(held.items.count)")
     }
 }

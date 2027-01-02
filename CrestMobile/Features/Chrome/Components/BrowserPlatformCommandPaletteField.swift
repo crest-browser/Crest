@@ -139,7 +139,7 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
             if !model.openedWith.isEmpty, textField.text == model.openedWith { textField.selectAll(nil) }
             if !typed.text.isEmpty { textField.insertText(typed.text) }
             editingChanged()
-            if typed.returns { model.pressReturn() }
+            if typed.returns { model.press(.enter) }
         }
 
         func textFieldDidEndEditing(_ textField: UITextField) {
@@ -153,7 +153,7 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
                 returnsAfterReplacing = true
                 return false
             }
-            model.pressReturn()
+            model.press(.enter)
             return false
         }
 
@@ -165,7 +165,7 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
             -> Bool
         {
             guard string == "\t", textField.markedTextRange == nil else { return true }
-            model.pressTab()
+            model.press(.tab)
             field?.refreshSuffix()
             return false
         }
@@ -185,7 +185,7 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
                 editingChanged()
                 if returnsAfterReplacing {
                     returnsAfterReplacing = false
-                    Task { [model] in model.pressReturn() }
+                    Task { [model] in model.press(.enter) }
                 }
             }
             guard field.isFirstResponder else {
@@ -254,7 +254,7 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         /// Delete in an empty field leaves the site search or scope. The text
         /// system asks the delegate nothing when there is no text to delete.
         override func deleteBackward() {
-            if !hasText, markedTextRange == nil, model?.leaveScope() == true {
+            if !hasText, markedTextRange == nil, model?.press(.emptyBackspace) == true {
                 refreshSuffix()
                 return
             }
@@ -293,25 +293,21 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         }
 
         @objc private func pressRightArrow() {
-            guard let model else { return }
-            _ = model.acceptURLCompletion() || model.fillSelectedRowAddress()
-            refreshSuffix()
+            if model?.press(.right) == true { refreshSuffix() }
         }
 
         @objc private func pressTab() {
-            model?.pressTab()
+            model?.press(.tab)
             refreshSuffix()
         }
 
         @objc private func pressBacktab() {
-            model?.pressBacktab()
+            model?.press(.backward)
         }
 
         @objc private func pressEscape() {
             guard let model else { return }
-            if model.leaveScope() { return }
-            if model.urlCompletion != nil {
-                model.rejectURLCompletion()
+            if model.press(.escape) {
                 refreshSuffix()
             } else {
                 model.dismiss()
@@ -320,7 +316,7 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
 
         @objc private func pressReturn(_ command: UIKeyCommand) {
             model?.updateHeldModifiers(EventModifiers(command.modifierFlags))
-            model?.pressReturn(modifiers: EventModifiers(command.modifierFlags))
+            model?.press(.enter, modifiers: EventModifiers(command.modifierFlags))
         }
 
         /// A held modifier key shows where Return opens the selected row.

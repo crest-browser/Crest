@@ -49,9 +49,8 @@ public sealed record ImportSpaceExtensions(Guid SpaceId, IReadOnlyList<ImportExt
 
 /// An extension from the Chrome Web Store: its `ExtensionId`, which is all
 /// that is needed to install it again, the `Name` it shows, or its
-/// identifier when it names none, and the path of the icon the other browser
-/// keeps for it, `IconPath`, when it keeps one.
-public sealed record ImportExtension(string ExtensionId, string Name, string? IconPath = null);
+/// identifier when it names none.
+public sealed record ImportExtension(string ExtensionId, string Name);
 
 #region Models
 

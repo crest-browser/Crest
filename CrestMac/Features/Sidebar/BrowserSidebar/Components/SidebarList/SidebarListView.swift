@@ -418,8 +418,6 @@ final class SidebarListView: NSView {
     override func layout() {
         super.layout()
         if abs(measuredWidth - bounds.width) > 0.5 {
-            measuredWidth = bounds.width
-            heights = [:]
             relayout(from: nil)
             reorder.didLayOut()
         } else if isResizeScheduled {
@@ -582,6 +580,11 @@ final class SidebarListView: NSView {
         guard let configuration else { return }
         let width = bounds.width
         guard width > 0 else { return }
+        // A snapshot can lay out the new width before AppKit's layout pass.
+        if abs(measuredWidth - width) > 0.5 {
+            measuredWidth = width
+            heights.removeAll(keepingCapacity: true)
+        }
         var frames: [CGRect] = []
         frames.reserveCapacity(entries.count)
         var gap: CGRect?

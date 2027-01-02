@@ -16,6 +16,7 @@ import {
     type InstalledExtension,
     type LayoutHistory,
     type LinkPreferences,
+    type MediaSessionState,
     type OfferedWindowAdopted,
     type PagePreferences,
     PagePreferencesStatics,
@@ -28,7 +29,6 @@ import {
     type SetupFinished,
     type SetupFlowState,
     type ShortcutsChanged,
-    type SiteContentBlocking,
     type SiteControlExtensionOrder,
     SiteControlExtensionOrderStatics,
     type SitePermissionRecordState,
@@ -83,6 +83,8 @@ export class CoreState {
     public workspaces = new Map<string, WorkspaceModel>();
     public windows = new Map<string, WindowState>();
     public pages = new Map<string, PageState>();
+    /** Visible sessions in publication order. Artwork stays in the window. */
+    public mediaSessions: ReadonlyMap<string, MediaSessionState> = new Map();
     /** The device's page preferences, as last published by the core. */
     public pagePreferences: PagePreferences = PagePreferencesStatics.default;
     /** Advances when the core changes a site's saved zoom. */
@@ -131,8 +133,6 @@ export class CoreState {
     public extensionPrompts = new Map<string, ExtensionInstallAsked>();
     /** Ad blocking's level, its filter lists, the person's own lists and filters, as the core last published them. */
     public filterLists: FilterLists | null = null;
-    /** The sites where ad blocking blocks nothing, with the Space that turned each off. */
-    public blockingSites: readonly SiteContentBlocking[] = [];
     /** The last finish and the Space it names for Getting Started. */
     public setupFinished: SetupFinished | null = null;
     /** Setup under way: its entry, step and phase, as the core last published it, or null with none open. */
@@ -173,6 +173,14 @@ export class CoreState {
     /** What the core asks this document's window to perform, which it hands over once each batch is applied. */
     public readonly platformActions = new PlatformActionDelivery();
     public version = 0;
+    /** Window readers follow this counter. Transfers have their own immutable list per batch. */
+    public windowVersion = 0;
+    public sidebarVersion = 0;
+    public passwordRevision = 0;
+    public pageVersion = 0;
+    public pageMembershipVersion = 0;
+    public pageActivityVersion = 0;
+    public downloadMembershipVersion = 0;
 
     private readonly listeners = new Set<CoreStateListener>();
     private readonly changes: CoreStateChanges;

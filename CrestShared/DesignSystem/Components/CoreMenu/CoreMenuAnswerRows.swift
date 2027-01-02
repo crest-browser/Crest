@@ -10,14 +10,12 @@ struct CoreMenuAnswerRows<Question: Query>: View where Question.Answer == MenuAn
     let core: CrestCore
     /// The menu to ask for, or nil while there is nothing to ask about.
     let question: Question?
-    /// The Space a choice leads to, whose crest its row draws.
-    var space: (MenuChoice) -> BrowserSpaceIdentity? = { _ in nil }
     let choose: (MenuChoice) -> Void
 
     // MARK: - Actions - Presentation
 
     var body: some View {
-        CoreMenuRows(rows: question.flatMap { try? core.query($0).rows } ?? [], space: space, choose: choose)
+        CoreMenuRows(rows: question.flatMap { try? core.query($0).rows } ?? [], choose: choose)
     }
 }
 

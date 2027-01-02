@@ -35,8 +35,12 @@ public sealed record AdoptSitePermissions(byte[]? Records) : SitePermissionInten
                 // Records handed to the store before this carry nothing adopted; these supersede them.
                 target.EnqueueDevice(device.Records());
             }
-            foreach (var space in device.KeptPermissions.Spaces.Union(device.PassingPermissions.Spaces).SelectMany(groups).Distinct())
-                turn.Changes.Publish(new SitePermissionsChanged(space, device.PermissionRecords(space, groups), []));
+            var saved = device.KeptPermissions.Spaces.Union(device.PassingPermissions.Spaces);
+            foreach (var primary in saved.Select(space => groups(space)[0]).Distinct()) {
+                var members = groups(primary);
+                var records = device.PermissionRecords(members);
+                foreach (var space in members) turn.Changes.Publish(new SitePermissionsChanged(space, records, []));
+            }
         }
     }
 

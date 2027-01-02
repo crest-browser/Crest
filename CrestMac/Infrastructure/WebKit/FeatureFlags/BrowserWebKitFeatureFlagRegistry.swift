@@ -3,6 +3,8 @@ import WebKit
 
 @MainActor
 final class BrowserWebKitFeatureFlagRegistry {
+    // MARK: - Types
+
     private typealias BooleanGetter =
         @convention(c) (
             AnyObject,
@@ -21,6 +23,8 @@ final class BrowserWebKitFeatureFlagRegistry {
             AnyObject
         ) -> Void
 
+    // MARK: - Static Variables
+
     private static let featuresSelector = NSSelectorFromString("_features")
     private static let setEnabledSelector = NSSelectorFromString(
         "_setEnabled:forFeature:"
@@ -29,10 +33,27 @@ final class BrowserWebKitFeatureFlagRegistry {
         "_isEnabledForFeature:"
     )
 
-    private let featureObjectsByKey: [String: NSObject]
+    private static let unavailableMessage = String(
+        localized: "This version of WebKit does not expose a compatible feature registry.")
 
-    let features: [BrowserWebKitFeatureFlag]
-    let availabilityFailure: String?
+    // MARK: - Variables
+
+    private let featureObjectsByKey: [String: NSObject]
+    private let features: [BrowserWebKitFeatureFlag]
+    var count: Int { features.count }
+    var availabilityFailure: String? { features.isEmpty ? Self.unavailableMessage : nil }
+
+    // Applying preferences needs the lookup, only the editor needs the sorted lists.
+    private(set) lazy var statuses = Set(features.map(\.status)).sorted { $0.rawValue < $1.rawValue }
+    private(set) lazy var groups = Dictionary(grouping: features, by: \.category)
+        .map { category, flags in
+            BrowserWebKitFeatureFlagGroup(
+                category: category,
+                flags: flags.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
+        }
+        .sorted { $0.category.title.localizedStandardCompare($1.category.title) == .orderedAscending }
+
+    // MARK: - Initializers
 
     init() {
         let preferencesClass: AnyObject = WKPreferences.self as AnyObject
@@ -47,7 +68,6 @@ final class BrowserWebKitFeatureFlagRegistry {
         else {
             features = []
             featureObjectsByKey = [:]
-            availabilityFailure = Self.unavailableMessage
             return
         }
 
@@ -59,15 +79,13 @@ final class BrowserWebKitFeatureFlagRegistry {
             resolvedObjects[feature.key] = featureObject
         }
 
-        features = resolvedFeatures.sorted {
-            if $0.category == $1.category {
-                return $0.name.localizedStandardCompare($1.name) == .orderedAscending
-            }
-            return $0.category.rawValue < $1.category.rawValue
-        }
+        features = resolvedFeatures
         featureObjectsByKey = resolvedObjects
-        availabilityFailure = features.isEmpty ? Self.unavailableMessage : nil
     }
+
+    // MARK: - Actions - Preferences
+
+    func contains(_ key: String) -> Bool { featureObjectsByKey[key] != nil }
 
     func apply(
         _ overrides: [String: BrowserWebKitFeatureFlagOverride],
@@ -86,6 +104,8 @@ final class BrowserWebKitFeatureFlagRegistry {
             )
         }
     }
+
+    // MARK: - Actions - Reading WebKit
 
     private static func feature(
         from object: NSObject
@@ -143,7 +163,4 @@ final class BrowserWebKitFeatureFlagRegistry {
             selector
         )
     }
-
-    private static let unavailableMessage =
-        "This version of WebKit does not expose a compatible feature registry."
 }

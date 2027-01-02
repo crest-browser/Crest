@@ -26,7 +26,7 @@ extension BrowserCommand {
     /// never stands in a layout.
     @MainActor @ViewBuilder func drawn<Drawer: BrowserLayoutCommandDrawing>(by drawer: Drawer) -> some View {
         if let button {
-            switch BrowserLayoutButtonView(button.view) {
+            switch button.view.member {
             case .plain: drawer.plain(self)
             case .historyStep: drawer.historyStep(self)
             case .reload: drawer.reload(self)

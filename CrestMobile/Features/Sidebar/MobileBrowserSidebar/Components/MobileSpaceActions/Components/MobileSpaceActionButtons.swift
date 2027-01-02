@@ -37,9 +37,8 @@ struct MobileSpaceActionButtons: View {
         MobileSpaceLibraryButton(
             browser: browser,
             isOpen: configuration.libraryIsOpen,
-            downloads: downloads,
-            newDownloads: newDownloads,
-            badgeColor: downloadBadgeColor,
+            badge: browser.shownSpace.flatMap { pages.downloadCenter.badge(for: $0.profileID) },
+            accent: selectedAccentColor,
             toggle: configuration.toggleLibrary,
             recordFrame: configuration.recordLibraryButtonFrame
         )
@@ -49,21 +48,7 @@ struct MobileSpaceActionButtons: View {
         MobileSpaceSettingsButton(action: configuration.showSettings)
     }
 
-    private var downloads: [DownloadState] {
-        guard let profileID = browser.shownSpace?.profileID else { return [] }
-        return pages.downloadCenter.items(for: profileID)
-    }
-
-    private var newDownloads: [DownloadState] {
-        guard let profileID = browser.shownSpace?.profileID else { return [] }
-        return pages.downloadCenter.unacknowledgedItems(for: profileID)
-    }
-
     private var selectedAccentColor: Color {
         browser.shownSpace?.settings.paint.primary.color ?? CrestBrandTheme.accent
-    }
-
-    private var downloadBadgeColor: Color {
-        downloads.badgeTint(otherwise: selectedAccentColor)
     }
 }

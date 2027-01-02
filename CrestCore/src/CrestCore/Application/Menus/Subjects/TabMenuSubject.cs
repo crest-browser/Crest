@@ -32,6 +32,10 @@ internal sealed class TabMenuSubject {
     /// or null while the tab's page is not loaded.
     internal Page? Page => Scope.App.Pages.PageShowing(WorkspaceId, WindowId, Tab.Id);
 
+    private ReturnToSavedAddress? savedReturn;
+    internal ReturnToSavedAddress? SavedReturn => savedReturn ??= ReturnToSavedAddress.For(
+        Scope.App, WorkspaceId, WindowId, SpaceId, Scope.Space.ProfileId, Tab.Id);
+
     internal bool IsNativeResident { get; }
 
     internal bool IsLoaded => Page is not null || SidebarTabControls.IsNativeResident(Tab, IsNativeResident);

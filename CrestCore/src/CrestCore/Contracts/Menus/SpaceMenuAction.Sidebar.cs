@@ -18,7 +18,7 @@ public sealed partial class SpaceMenuAction {
             var folderId = turn.App.Ids.Next();
             if (!turn.TryCommit(MakingSavedFolder(scope, folderId, turn.Place.Context.FolderTitles), announces: false)) return;
             turn.TryCommit(new ExpandSavedTabs(scope.WorkspaceId, scope.Space.Id, IsExpanded: true), announces: false);
-            turn.Request(new BeginFolderRename(scope.Space.Id, folderId));
+            turn.Reply(new BeginFolderRename(scope.Space.Id, folderId));
         });
 
     /// Starts picking the Space's tabs by tapping, where the surface that shows
@@ -28,12 +28,10 @@ public sealed partial class SpaceMenuAction {
         offers: scope => Shows(scope) && scope.Surface.StartsPicking);
 
     /// Sorts the Space's loose open tabs into groups by topic, where the
-    /// platform tidies on the device. Whether Tidy is ready and has enough
-    /// tabs to sort is the platform's to say, so the menu takes it from the
-    /// question, and the platform's Tidy checks again when it runs.
+    /// platform tidies on the device. Check the loose pages again on choice.
     public static readonly SpaceMenuAction TidyOpenTabs = Requesting(name: "tidyOpenTabs", MenuLabel.TidyOpenTabs,
         symbol: "wand.and.sparkles", scope => new TidyOpenTabs(scope.Space.Id),
-        offers: scope => Shows(scope) && scope.Platform.SupportsTabTidying && !scope.IsPrivate);
+        offers: scope => Shows(scope) && TidyCandidates.Offered(scope), enables: TidyCandidates.CanTidy);
 
     public static readonly SpaceMenuAction ShowPasswords = Requesting(name: "showPasswords", MenuLabel.Passwords,
         symbol: "key.fill", scope => new ShowPasswords(scope.Space.Id),
@@ -60,12 +58,9 @@ public sealed partial class SpaceMenuAction {
         offers: scope => MakesSpaces(scope),
         then: (_, turn, committed) => Opening(turn, committed.SpaceId), announces: true);
 
-    /// Makes a Sub-Space after this Space, sharing its sign-ins, which the
-    /// window shows.
-    public static readonly SpaceMenuAction NewSubSpaceHere = Committing(name: "newSubSpaceHere", MenuLabel.NewSubSpace,
-        symbol: "plus.square.on.square",
-        (scope, ids) => new AddSubSpace(scope.WorkspaceId, scope.WindowId ?? Guid.Empty, ids.Next(), scope.Space.Id),
-        offers: scope => MakesSpaces(scope) && !scope.IsPrivate, announces: true);
+    /// Starts a Sub-Space from the sidebar of the Space the window shows.
+    public static readonly SpaceMenuAction NewSubSpaceHere = MakingSubSpace(name: "newSubSpaceHere",
+        offers: scope => MakesSpaces(scope) && !scope.IsPrivate);
 
     #endregion
 
@@ -83,13 +78,6 @@ public sealed partial class SpaceMenuAction {
     /// workspace that borrows its Space can't.
     private static bool MakesSpaces(MenuSpace scope) =>
         Shows(scope) && scope.WindowId is not null && scope.Workspace.Kind.OwnsSpaces;
-
-    /// Opens the settings of the Space `spaceId` a row just made, on its
-    /// appearance page with its name ready to type.
-    private static void Opening(CommandTurn turn, Guid spaceId) {
-        turn.Request(new OpenSpaceAppearance(spaceId));
-        turn.Request(new BeginSpaceRename(spaceId));
-    }
 
     #endregion
 }

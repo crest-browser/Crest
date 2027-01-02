@@ -60,7 +60,7 @@ public sealed class DevicePreferenceTests {
 
             // A Space that uses Downloads and does not ask keeps nothing.
             Assert.Equal([adoptedDownloads[1]],
-                Downloads(app.Send(new SetSpaceDownloads(new SpaceDownloadPreferences(asking, AsksWhereToSave: false, Folder: null)))));
+                Downloads(app.Send(new SetSpaceAsksWhereToSave(asking, false))));
             Assert.True(Syncs(app.Send(new SetCloudSyncEnabled(true))));
         }
 

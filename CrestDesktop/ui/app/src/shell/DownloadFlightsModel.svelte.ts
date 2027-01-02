@@ -50,9 +50,6 @@ export class DownloadFlightsModel {
     /** The files currently flying toward the control. */
     public flights = $state.raw<readonly DownloadFlight[]>([]);
 
-    /** The records we are watching, which a progress report leaves as they are. */
-    private readonly downloadIds = $derived.by(() => this.source.downloads.map((download) => download.id).join());
-
     /** One live-region update for each batch of flights. */
     public announcement = $state(0);
 
@@ -86,9 +83,8 @@ export class DownloadFlightsModel {
     }
 
     private observeDownloads(): void {
-        void this.downloadIds;
+        const downloads = this.source.downloads;
         untrack(() => {
-            const downloads = this.source.downloads;
             const before = this.seen;
             this.seen = new Set(downloads.map((download) => download.id));
             if (!before || !this.source.shows || !document.hasFocus()) return;

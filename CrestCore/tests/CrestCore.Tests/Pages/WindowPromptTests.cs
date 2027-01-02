@@ -836,8 +836,7 @@ public sealed class WindowPromptTests {
             new PermissionQuestion(SitePermission.Location, new SiteOrigin("https", "maps.example", 443), new SiteOrigin("https", "maps.example", 443)))));
         Step(typeof(PromptSettled), () => desk.App.Send(new AnswerScriptDialog(dialog, Accepted: true, Text: null)));
         Step(typeof(DownloadDestinationAsked), () => Reported(Destination(Guid.NewGuid(), Transfer(profile, desk.Shown), "notes.txt")));
-        Step(typeof(DownloadPreferencesChanged), () => desk.App.Send(new SetSpaceDownloads(new SpaceDownloadPreferences(desk.First,
-            AsksWhereToSave: true, Folder: null))));
+        Step(typeof(DownloadPreferencesChanged), () => desk.App.Send(new SetSpaceAsksWhereToSave(desk.First, true)));
         Step(typeof(DownloadApprovalAsked), () => Reported(new EngineDownloadChanged(Transfer(profile, desk.Shown,
             EngineDownloadState.AwaitingApproval, warning: EngineDownloadWarning.DangerousFile, token: "danger"))));
         var settings = desk.App.Workspace(desk.Workspace).Current.KnownSpace(desk.First).Settings;

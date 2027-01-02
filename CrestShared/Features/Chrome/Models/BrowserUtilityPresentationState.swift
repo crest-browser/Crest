@@ -102,15 +102,6 @@ final class BrowserUtilityPresentationState {
         consumedSearchFocusRequest = searchFocusRequest
         isSwitcherExpanded = false
     }
-
-    /// Opens the Library, or closes whichever of its views is open.
-    func toggleLibrary() {
-        if surface == nil {
-            present(.library)
-        } else {
-            dismiss()
-        }
-    }
 }
 
 extension BrowserUtilityPresentationState: BrowserStoreFirstObservable {}

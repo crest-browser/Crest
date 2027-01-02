@@ -64,7 +64,8 @@ private struct BrowserLayoutButtonWatch: View {
     private var leaving: Set<UUID>? {
         guard let actions = windowCommands?.actions, context.model.chrome.layoutEditor == nil else { return nil }
         return Set(
-            hiding.filter { BrowserLayoutCommandAction.waits($0.command, in: context, for: actions) }.map(\.id))
+            hiding.lazy.filter { BrowserLayoutCommandAction.availability($0.command, in: context, for: actions).waits }
+                .map(\.id))
     }
 
     // MARK: - Actions - Presentation

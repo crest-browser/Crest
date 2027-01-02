@@ -666,7 +666,7 @@ public sealed record SendDirectResolvedUnion(DirectResolvedUnion Payload) : Inte
 [ContractUnion]
 public abstract record NestedResolvedUnion;
 
-public sealed record NestedResolvedCase(IReadOnlyList<PaletteProviderChip> Entries) : NestedResolvedUnion;
+public sealed record NestedResolvedCase(IReadOnlyList<SpaceSearchAnswer> Entries) : NestedResolvedUnion;
 
 public sealed record QueryNestedResolvedUnion(NestedResolvedUnion Payload) : Query<int> {
     #region Actions - Answering

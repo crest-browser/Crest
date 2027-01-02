@@ -5,15 +5,18 @@ struct BrowserSettingsDestinationRouter: View {
     let destination: BrowserSettingsDestination
     let browser: BrowserStore
     let spaceAccess: BrowserSpaceAccessController
-    let dataDeleter: any BrowserSpaceDataDeleting
+    #if os(macOS)
+        @Environment(\.browserSettingsOpenSpace) private var openSpace
+    #else
+        let dataDeleter: any BrowserSpaceDataDeleting
+    #endif
     let cloudSync: BrowserCloudSyncController
-    let permissionCenter: BrowserSitePermissionCenter
-    let contentBlockingErrorDescription: String?
-    /// What this shell can offer a reader who wants to set Crest up again.
-    let setupActions: [BrowserAdvancedSetupAction]
+    #if os(iOS)
+        let permissionCenter: BrowserSitePermissionCenter
+        let contentBlockingErrorDescription: String?
+    #endif
     /// How much of the passwords pane this shell puts on the page.
     let passwordLayout: BrowserPasswordSettingsLayout
-    var showsMacOSImportRequirement = false
     /// The Settings window's own search field, for a shell that has one.
     var passwordSearchText: Binding<String> = .constant("")
     /// What a shell that keeps the password manager elsewhere does when the pane
@@ -22,79 +25,53 @@ struct BrowserSettingsDestinationRouter: View {
     /// Opens the import from another browser on this device, where the shell
     /// offers one.
     var importFromAnotherBrowser: (() -> Void)? = nil
-    /// Absent where the shell has no rebindable command table.
-    var shortcuts: BrowserShortcutStore? = nil
     var requestedSpaceID: UUID? = nil
     var requestRevision = 0
     /// The Space whose engine pages the feature flags pane shows, or nil
     /// while it is locked.
     var featureFlagsSpace: SpaceModel? = nil
-    /// Opens Feature Flags from Advanced, for a shell that lists it there.
-    var openFeatureFlags: (() -> Void)? = nil
-    /// Opens a sample Peek over Settings, for a shell whose Settings is a tab
-    /// Peek can float over.
-    var testPeek: (() -> Void)? = nil
 
     @ViewBuilder
     var body: some View {
         switch destination {
-        case .general:
-            BrowserGeneralSettingsRoute(browser: browser, spaceAccess: spaceAccess)
-        case .tabs:
-            BrowserSettingsCoreDestination(destination: .tabs, browser: browser)
-        case .search:
-            BrowserSearchSettingsPane(browser: browser)
+        #if os(iOS)
+            case .adBlocking:
+                BrowserAdBlockingSettingsPane(
+                    browser: browser,
+                    contentBlockingErrorDescription: contentBlockingErrorDescription)
+            case .about:
+                BrowserAboutSettingsPane(browser: browser)
+            case .privacy:
+                BrowserPrivacySettingsPane(
+                    browser: browser, spaceAccess: spaceAccess, permissionCenter: permissionCenter)
+            case .general, .tabs, .moreCustomization:
+                BrowserSettingsCoreDestination(destination: destination, browser: browser)
+            case .search:
+                BrowserSearchSettingsPane(browser: browser)
+            case .lookAndFeel:
+                BrowserLookAndFeelSettingsPane(
+                    browser: browser, space: browser.shownSpace.map(BrowserSpaceAppearance.init(space:)))
+            case .links, .advanced:
+                BrowserSettingsCoreDestination(
+                    destination: destination, browser: browser,
+                    surfaces: BrowserSettingsSurfaceViews(spaceAccess: spaceAccess)
+                )
+        #endif
         case .engines:
             #if os(macOS)
                 BrowserEngineSettingsPane(core: browser.core)
             #endif
-        case .lookAndFeel:
-            BrowserLookAndFeelSettingsPane(
-                browser: browser, space: browser.shownSpace.map(BrowserSpaceAppearance.init(space:)))
-        case .links:
-            BrowserLinkSettingsPane(
-                browser: browser,
-                spaceAccess: spaceAccess,
-                testPeek: testPeek
-            )
-        case .shortcuts:
-            #if os(macOS)
-                shortcuts.map { shortcuts in
-                    BrowserSettingsCoreDestination(
-                        destination: .shortcuts, browser: browser,
-                        surfaces: BrowserSettingsSurfaceViews(
-                            shortcutsView: BrowserShortcutSettingsView(shortcuts: shortcuts)
-                        ),
-                        wrapsForm: false
-                    )
-                }
-            #endif
         case .spaces:
-            BrowserPlatformSpaceSettingsPane(
-                browser: browser,
-                spaceAccess: spaceAccess,
-                dataDeleter: dataDeleter,
-                requestedSpaceID: requestedSpaceID,
-                requestRevision: requestRevision
-            )
+            #if os(macOS)
+                Color.clear.onAppear {
+                    guard let id = requestedSpaceID ?? browser.shownSpace?.id else { return }
+                    openSpace?(id)
+                }
+            #else
+                MobileSpaceSettingsView(browser: browser, spaceAccess: spaceAccess, dataDeleter: dataDeleter)
+            #endif
         case .sync:
             BrowserSyncSettingsView(browser: browser, cloudSync: cloudSync)
-        case .privacy:
-            #if os(macOS)
-                // Each Space's own privacy is a page of that Space.
-                BrowserSystemPrivacySettingsPane(browser: browser, spaceAccess: spaceAccess)
-            #else
-                BrowserPrivacySettingsPane(
-                    browser: browser,
-                    spaceAccess: spaceAccess,
-                    permissionCenter: permissionCenter
-                )
-            #endif
-        case .adBlocking:
-            BrowserAdBlockingSettingsPane(
-                browser: browser,
-                contentBlockingErrorDescription: contentBlockingErrorDescription
-            )
         case .extensions:
             BrowserEngineExtensionSettingsPane(browser: browser, spaceAccess: spaceAccess)
         case .passwords:
@@ -110,16 +87,6 @@ struct BrowserSettingsDestinationRouter: View {
             )
         case .featureFlags:
             BrowserEngineRegistration.featureFlagsPane(space: featureFlagsSpace, browser: browser)
-        case .advanced:
-            BrowserAdvancedSettingsPane(
-                browser: browser,
-                spaceAccess: spaceAccess,
-                setupActions: setupActions,
-                showsMacOSImportRequirement: showsMacOSImportRequirement,
-                openFeatureFlags: openFeatureFlags
-            )
-        case .about:
-            BrowserAboutSettingsPane(browser: browser)
         case .agents:
             #if os(macOS)
                 BrowserAgentsSettingsPane(core: browser.core)

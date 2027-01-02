@@ -6,6 +6,7 @@ excludes = [
   ".config/mise/tasks/build/ios-experiment.sh",
   ".config/mise/tasks/install/local-release.sh",
   ".config/mise/tasks/build/apple-core.py",
+  ".config/mise/tasks/build/pages.sh",
   ".config/mise/tasks/desktop/compare.py",
   ".config/mise/tasks/desktop/parity.swift",
   ".config/mise/tasks/engine/fork.py",

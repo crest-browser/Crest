@@ -34,6 +34,10 @@ public sealed record DownloadRowPresentation(
 
     #region Variables
 
+    [Resolved]
+    public double? TransferProgress => Download.Phase.IsTransferring
+        ? DownloadTotals.Fraction(Download.Telemetry.BytesReceived, Download.Telemetry.TotalBytes ?? 0) : null;
+
     /// A finished file's only destination is its row's direct action.
     [Resolved]
     public DownloadDestination? DirectFinishedDestination => FinishedDestinations.Count == 1 ? FinishedDestinations[0] : null;

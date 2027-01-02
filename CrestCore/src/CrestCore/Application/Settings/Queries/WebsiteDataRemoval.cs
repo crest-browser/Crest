@@ -16,13 +16,12 @@ public sealed record WebsiteDataRemoval(Guid WorkspaceId, Guid SpaceId, Guid Req
 
     internal override SettingsConfirmedCommit Answer(CrestApp app) {
         var context = SettingsPageContext.Create(app, WorkspaceId, [], SpaceId);
-        var space = context.Space;
+        var clearing = ClearSpaceBrowsingData.For(context, RequestId, BrowsingDataRange.AllTime,
+            [.. BrowsingDataCategory.All.Where(category => category.ClearsBySite)]);
         return new SettingsConfirmedCommit(
-            new SettingsLabelNamedText(SettingsLabel.RemoveAllWebsiteDataQuestion, new SettingsLiteralText(space.Settings.Name)),
-            new SettingsLabelText(context.SharingPrimary is null ? SettingsLabel.SignedOutOfSpace : SettingsLabel.SignedOutOfGroup),
-            new SettingsLabelText(SettingsLabel.RemoveAll), IsDestructive: true,
-            new DeleteBrowsingData(RequestId, space.ProfileId, context.WorkspaceKind.IsPrivate, BrowsingDataRange.AllTime,
-                [.. BrowsingDataCategory.All.Where(category => category.ClearsBySite)]));
+            new SettingsLabelNamedText(SettingsLabel.RemoveAllWebsiteDataQuestion, new SettingsLiteralText(context.Space.Settings.Name)),
+            new SettingsLabelText(clearing.SharesProfile ? SettingsLabel.SignedOutOfGroup : SettingsLabel.SignedOutOfSpace),
+            new SettingsLabelText(SettingsLabel.RemoveAll), IsDestructive: true, clearing);
     }
 
     #endregion

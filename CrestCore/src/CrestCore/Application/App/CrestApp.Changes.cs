@@ -116,11 +116,13 @@ public sealed partial class CrestApp {
         else Wake();
     }
 
-    /// Opens the pages of the cards a cloud merge brought on screen, and
-    /// announces them.
+    /// Takes the tabs a cloud merge closed out of the recent tabs windows hold,
+    /// opens the pages of the cards it brought on screen, and announces both.
     private void OpenShownPages() {
         var changes = new ChangeFeed();
-        pages.OpenShown(new CoreTurn(this, changes));
+        var turn = new CoreTurn(this, changes);
+        recentTabHolds.Follow(turn);
+        pages.OpenShown(turn);
         foreach (var opened in changes.Published) Announce(opened);
     }
 
@@ -160,6 +162,7 @@ public sealed partial class CrestApp {
             var changes = new ChangeFeed();
             var turn = new CoreTurn(this, changes);
             commit(turn);
+            recentTabHolds.Follow(turn);
             pages.OpenShown(turn);
             pages.Histories?.Follow(turn);
             mediaSessions.Publish(changes.Publish);

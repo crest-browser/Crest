@@ -42,7 +42,7 @@ struct BrowserFolderTabCard: View {
 
     private var isRenaming: Bool {
         !isPicture && ownOpenGroup == nil
-            && interaction.editingFolderRequest.wrappedValue == configuration.folderRuntimeAssignment
+            && interaction.editingFolderRequest.wrappedValue == configuration.runtimeAssignment
     }
 
     // MARK: - Actions - Presentation

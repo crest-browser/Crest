@@ -8,53 +8,39 @@ struct BrowserWebKitFeatureFlagGroup: Identifiable, Equatable {
 }
 
 struct BrowserWebKitFeatureFlagFilter: Equatable {
+    // MARK: - Variables
+
     var searchText = ""
     var status: BrowserWebKitFeatureStatus?
     var category: BrowserWebKitFeatureCategory?
     var showsOnlyChanged = false
 
+    // MARK: - Actions - Filtering
+
     func groups(
-        from flags: [BrowserWebKitFeatureFlag],
-        overrides: [String: BrowserWebKitFeatureFlagOverride]
+        from groups: [BrowserWebKitFeatureFlagGroup],
+        isChanged: (String) -> Bool
     ) -> [BrowserWebKitFeatureFlagGroup] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let filteredFlags = flags.filter { flag in
-            matches(flag, query: query, overrides: overrides)
+        if query.isEmpty, status == nil, !showsOnlyChanged {
+            guard let category else { return groups }
+            return groups.filter { $0.category == category }
         }
-        return Dictionary(grouping: filteredFlags, by: \.category)
-            .map { category, flags in
-                BrowserWebKitFeatureFlagGroup(
-                    category: category,
-                    flags: flags.sorted(by: Self.sortFlags)
-                )
-            }
-            .sorted(by: Self.sortGroups)
+        return groups.compactMap { group in
+            guard category == nil || category == group.category else { return nil }
+            let flags = group.flags.filter { matches($0, query: query, isChanged: isChanged) }
+            return flags.isEmpty ? nil : BrowserWebKitFeatureFlagGroup(category: group.category, flags: flags)
+        }
     }
 
     private func matches(
         _ flag: BrowserWebKitFeatureFlag,
         query: String,
-        overrides: [String: BrowserWebKitFeatureFlagOverride]
+        isChanged: (String) -> Bool
     ) -> Bool {
         guard status == nil || flag.status == status else { return false }
-        guard category == nil || flag.category == category else { return false }
-        guard !showsOnlyChanged || overrides[flag.key] != nil else { return false }
+        guard !showsOnlyChanged || isChanged(flag.key) else { return false }
         return query.isEmpty
             || flag.searchText.localizedCaseInsensitiveContains(query)
-    }
-
-    private static func sortFlags(
-        _ lhs: BrowserWebKitFeatureFlag,
-        _ rhs: BrowserWebKitFeatureFlag
-    ) -> Bool {
-        lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
-    }
-
-    private static func sortGroups(
-        _ lhs: BrowserWebKitFeatureFlagGroup,
-        _ rhs: BrowserWebKitFeatureFlagGroup
-    ) -> Bool {
-        lhs.category.title.localizedStandardCompare(rhs.category.title)
-            == .orderedAscending
     }
 }

@@ -9,7 +9,6 @@ struct PinnedTabGridContent: View {
     @State private var renamingAssignment: BrowserTabRuntimeAssignment?
     @State private var iconRequest: BrowserTabRuntimeAssignment?
     @State private var draftTitle = ""
-    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     private var tabs: [TabStateModel] { grid.tabs }
     private var assignment: BrowserSpaceRuntimeAssignment { grid.assignment }
@@ -30,7 +29,8 @@ struct PinnedTabGridContent: View {
     }
 
     var body: some View {
-        BrowserPinnedTabSlotLayout(projection: projection) {
+        let layout = projection
+        BrowserPinnedTabSlotLayout(projection: layout) {
             ForEach(tabs, id: \.id) { tab in
                 PinnedTabTile(
                     tab: tab, grid: grid, reorder: reorderContext, iconRequest: $iconRequest,
@@ -43,7 +43,7 @@ struct PinnedTabGridContent: View {
                     RoundedRectangle(cornerRadius: tileCornerRadius, style: .continuous)
                         .strokeBorder(.primary.opacity(CrestOpacity.border), lineWidth: 0.5)
                 }
-                .opacity(projection.insertionIndex == nil ? 0 : 1)
+                .opacity(layout.hasGap ? 1 : 0)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             // The places the piece has room for that no pin fills, after the
@@ -51,12 +51,12 @@ struct PinnedTabGridContent: View {
             ForEach(0..<placeCount, id: \.self) { _ in
                 BrowserPinnedTabPlace(cornerRadius: tileCornerRadius, isOpen: arrangement.opensPlace)
                     // A gap opened for the carried tab stands in its place.
-                    .opacity(arrangement.opensPlace && projection.insertionIndex != nil ? 0 : 1)
+                    .opacity(arrangement.opensPlace && layout.hasGap ? 0 : 1)
             }
         }
         .animation(
             CrestMotion.dragSource.unlessReducingMotion(reduceMotion),
-            value: projection.slots
+            value: layout.slots
         )
         .environment(\.browserInteractionCapabilities, capabilities)
         .crestCollectionMotion(ids: tabs.map(\.id))
@@ -128,15 +128,10 @@ struct PinnedTabGridContent: View {
 
     private var projection: BrowserPinnedTabReorderLayout {
         let ids = tabs.map { BrowserSidebarReorderItemID.tab($0.id) }
-        var value =
-            (reorderContext?.state.pinnedLayout(ids: ids, in: assignment) ?? BrowserPinnedTabReorderLayout(ids: ids))
-            .applyingPreferences(width: BrowserChromeLayout.sidebarIdealWidth, touch: capabilities.supportsTouch)
-        value.preferredColumns = BrowserDeviceAppearanceStore.shared.pinLayout.preferredColumns
-        value.fillsLastRow = BrowserDeviceAppearanceStore.shared.pinsFillRow
-        value.tabScale = tabScale
-        value.tileHeight = BrowserSidebarDensity(tabScale).pinHeight(touch: capabilities.supportsTouch)
-        value.tileSpacing = BrowserSidebarDensity.current.pinSpacing
-        return arrangement.arranging(value)
+        let layout =
+            reorderContext?.state.pinnedLayout(ids: ids, in: assignment) ?? BrowserPinnedTabReorderLayout(ids: ids)
+        return arrangement.arranging(
+            layout.applyingPreferences(width: BrowserChromeLayout.sidebarIdealWidth, touch: capabilities.supportsTouch))
     }
 
     /// How round a tile's corners are: the line's plates', or the grid's.

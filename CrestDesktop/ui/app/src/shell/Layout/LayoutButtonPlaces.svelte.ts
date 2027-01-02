@@ -70,11 +70,11 @@ export class LayoutButtonPlaces {
         const { piece, form, pieces, run } = this.source.current;
         const facts = pieces.sized(piece, form)?.facts;
         if (!facts) return null;
-        const own = new Set(piece.actions?.cells.map(({ id }) => id));
+        const hidden = piece.actions?.cells.flatMap(({ id }) => (run?.leavesOut(id) ? id : [])) ?? [];
         return PlaceActions({
             piece,
             facts,
-            hidden: run?.hidden.filter((id) => own.has(id)) ?? [],
+            hidden,
             band: LayoutPieceKind.rowPoints,
         });
     }

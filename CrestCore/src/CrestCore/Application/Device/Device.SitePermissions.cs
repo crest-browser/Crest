@@ -117,47 +117,76 @@ internal sealed partial class Device {
     /// group as `groups` gives it, with the choices that answer for it now.
     /// The caller holds the device lock.
     internal void PublishPermissions(SitePermissionOutcome outcome, ChangeFeed changes, Func<Guid, IReadOnlyList<Guid>> groups) {
-        foreach (var touched in outcome.Changes.SelectMany(change => groups(change.Space).Select(space => (space, change.Scope)))
-            .GroupBy(change => change.space))
-            changes.Publish(new SitePermissionsChanged(touched.Key, PermissionRecords(touched.Key, groups),
-                [.. touched.Select(change => change.Scope).Distinct()]));
+        foreach (var touched in outcome.Changes.GroupBy(change => groups(change.Space)[0])) {
+            var members = groups(touched.Key);
+            var records = PermissionRecords(members);
+            SitePermissionScope[] scopes = [.. touched.Select(change => change.Scope).Distinct()];
+            foreach (var space in members) changes.Publish(new SitePermissionsChanged(space, records, scopes));
+        }
     }
 
-    /// The choices that answer for `space`, as `groups` gives its group, in
-    /// the order the settings list them. The caller holds the device lock.
-    internal IReadOnlyList<SitePermissionRecordState> PermissionRecords(Guid space, Func<Guid, IReadOnlyList<Guid>> groups) {
-        var group = groups(space);
-        return [.. keptPermissions.Records(group).Concat(passingPermissions.Records(group)).Order(SitePermissionRecordOrder.Instance)
+    /// Reset All only needs to know whether a choice exists. As when listing them,
+    /// resolve group membership before acquiring the device lock.
+    internal bool HasPermissionRecords(Guid spaceId) {
+        var group = PermissionGroups()(spaceId);
+        lock (gate) return keptPermissions.HasRecords(group) || passingPermissions.HasRecords(group);
+    }
+
+    /// The choices that answer for `group`, in the order the settings list
+    /// them. The caller holds the device lock.
+    internal IReadOnlyList<SitePermissionRecordState> PermissionRecords(IReadOnlyList<Guid> group) =>
+        [.. keptPermissions.ChoicesFor(group).Concat(passingPermissions.ChoicesFor(group)).Order(SitePermissionRecordOrder.Instance)
             .Select(record => record.State)];
+
+    /// A change of membership can change the sites a Space lists even when
+    /// neither ledger changed. Publish the new list, including an empty one,
+    /// for the groups that gained or lost members. A reorder changes nothing.
+    /// The caller holds the device lock.
+    private void RefreshPermissionGroups(SessionState previous, SpaceGroupsChanged current, List<Change> changes) {
+        var before = previous.Groups.Where(group => group.SubSpaces.Count > 0)
+            .SelectMany(group => group.Members.Select(member => (member.Id, group)))
+            .ToDictionary(entry => entry.Id, entry => entry.group);
+        foreach (var group in current.Groups) {
+            var prior = before.GetValueOrDefault(group.PrimaryId);
+            if (prior is null && group.Members.Count == 1) continue;
+            if (prior is not null && prior.SubSpaces.Count + 1 == group.Members.Count
+                && group.Members.All(member => ReferenceEquals(before.GetValueOrDefault(member.SpaceId), prior))) continue;
+            Guid[] members = [.. group.Members.Select(member => member.SpaceId)];
+            var records = PermissionRecords(members);
+            foreach (var member in members) changes.Add(new SitePermissionsChanged(member, records, []));
+        }
     }
 
-    /// `spaceId` joined the group `groupSpaceId` belongs to: where the group
+    /// `spaceId` joined a group: where the group
     /// chose for a site already, its choice stands. Called without the device
     /// lock, since it reads the sessions.
-    internal void ShareSitePermissions(Guid spaceId, ChangeFeed changes) {
+    internal void ShareSitePermissions(Guid spaceId) {
         var groups = PermissionGroups();
-        Revise(changes, groups, ledger => ledger.Joining(spaceId, groups(spaceId)));
+        Revise(groups, ledger => ledger.Joining(spaceId, groups(spaceId)));
     }
 
     /// The Space `successor` names keeps the choices `from`, a primary whose
     /// deletion began, kept for the group it took over. Called without the
     /// device lock, since it reads the sessions.
-    internal void HandOverSitePermissions(Guid from, Guid successor, ChangeFeed changes) =>
-        Revise(changes, PermissionGroups(), ledger => ledger.HandingOver(from, successor));
+    internal void HandOverSitePermissions(Guid from, Guid successor) =>
+        Revise(PermissionGroups(), ledger => ledger.HandingOver(from, successor));
 
     /// A removed Space keeps no choice of its own. Called without the device
     /// lock, since it reads the sessions.
-    internal void ForgetSitePermissions(Guid spaceId, ChangeFeed changes) =>
-        Revise(changes, PermissionGroups(), ledger => ledger.ResetSpace([spaceId]));
+    internal void ForgetSitePermissions(Guid spaceId) =>
+        Revise(PermissionGroups(), ledger => ledger.ResetSpace([spaceId]));
 
-    /// Applies `revise` to both ledgers, saving and publishing what changed.
-    private void Revise(ChangeFeed changes, Func<Guid, IReadOnlyList<Guid>> groups, Func<SitePermissionLedger, SitePermissionOutcome> revise) {
+    /// Announce a join or deletion's ledger changes alongside its session
+    /// changes so the final answers replace any pending membership refresh.
+    private void Revise(Func<Guid, IReadOnlyList<Guid>> groups, Func<SitePermissionLedger, SitePermissionOutcome> revise) {
+        var changes = new ChangeFeed();
         lock (gate) {
             var kept = revise(keptPermissions);
             var passing = revise(passingPermissions);
             if (kept.PersistenceChanged) storage?.EnqueueDevice(Records());
             PublishPermissions(new(kept.PersistenceChanged, [.. kept.Changes.Concat(passing.Changes).Distinct()]), changes, groups);
         }
+        foreach (var change in changes.Published) announce(change);
     }
 
     #endregion

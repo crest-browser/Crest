@@ -15,7 +15,7 @@ import {
 import { CoreRejection } from "@crest/core-client";
 
 import { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-import type { Session } from "../Session";
+import type { SearchSettingsSource } from "./SearchProviderList.svelte";
 import { SearchProviderRefusal } from "./SearchProviderRefusal";
 
 // #region Types
@@ -54,7 +54,7 @@ export class SearchProviderDraft {
 
     // #region Variables
 
-    private readonly session: Session;
+    private readonly session: SearchSettingsSource;
     private previewRequest = 0;
 
     /** The provider's identity: its own for one the person added, a fresh one for a new or built-in provider. */
@@ -132,7 +132,7 @@ export class SearchProviderDraft {
 
     // #region Constructors
 
-    private constructor(session: Session, fields: SearchProviderFields) {
+    private constructor(session: SearchSettingsSource, fields: SearchProviderFields) {
         this.session = session;
         this.id = fields.id;
         this.builtIn = fields.builtIn;
@@ -152,9 +152,9 @@ export class SearchProviderDraft {
     // #region Actions - Opening
 
     /** A new provider with nothing filled in. */
-    public static adding(session: Session): SearchProviderDraft {
+    public static adding(session: SearchSettingsSource): SearchProviderDraft {
         return new SearchProviderDraft(session, {
-            id: crypto.randomUUID(),
+            id: session.providerID(),
             builtIn: null,
             isNew: true,
             kind: SearchProviderKind.engine,
@@ -168,9 +168,9 @@ export class SearchProviderDraft {
     }
 
     /** `provider` as its editor opens it, with what the person typed for one they added. */
-    public static editing(session: Session, provider: SearchProvider): SearchProviderDraft {
+    public static editing(session: SearchSettingsSource, provider: SearchProvider): SearchProviderDraft {
         const joined = (shortcuts: readonly string[]): string => shortcuts.join(`${SearchProviderDraft.separator} `);
-        const custom = session.state.search?.catalog.custom.find((candidate) => candidate.id === provider.customId);
+        const custom = session.searchCatalog()?.catalog.custom.find((candidate) => candidate.id === provider.customId);
         if (custom)
             return new SearchProviderDraft(session, {
                 id: custom.id,
@@ -185,7 +185,7 @@ export class SearchProviderDraft {
                 choseColor: custom.color !== null,
             });
         return new SearchProviderDraft(session, {
-            id: crypto.randomUUID(),
+            id: session.providerID(),
             builtIn: provider.builtIn,
             isNew: false,
             kind: provider.kind,

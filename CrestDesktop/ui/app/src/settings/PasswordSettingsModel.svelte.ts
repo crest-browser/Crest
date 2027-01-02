@@ -22,7 +22,6 @@ export class PasswordSettingsModel {
     private readonly source: PasswordSettingsSource;
     private readonly access = SpaceAccess.shared;
     private pickedSpace = $state<string | null>(null);
-    private revision = $state(0);
     private selectedIds = $state.raw<ReadonlySet<string>>(new Set());
     public readonly space = $derived.by(() => this.pickedSpace ?? this.source.space);
     public list = $state.raw<ShellPasswordList | null>(null);
@@ -43,7 +42,7 @@ export class PasswordSettingsModel {
         this.list?.spaces.filter((space) => space.id !== this.space && !space.isLocked) ?? [],
     );
     private readonly accessLocked = $derived.by(() => {
-        this.session.coreVersion;
+        this.session.passwordRevision();
         const space = this.currentSpace;
         return space ? this.access.isLocked(this.session.core, space) : false;
     });
@@ -61,9 +60,10 @@ export class PasswordSettingsModel {
     public readonly unlockFailure = $derived.by(() => this.access.useAccessFailure(this.session, this.space));
     public readonly verifying = $derived.by(() => this.access.useIsVerifying(this.session, this.space));
 
-    private readonly currentSpace = $derived.by(() =>
-        this.session.core.state.space(this.session.workspaceId, this.space),
-    );
+    private readonly currentSpace = $derived.by(() => {
+        this.session.passwordRevision();
+        return this.session.core.state.space(this.session.workspaceId, this.space);
+    });
     public readonly isEnabled = $derived(this.currentSpace?.settings.credentialPreferences.isEnabled ?? false);
 
     // #endregion
@@ -73,7 +73,7 @@ export class PasswordSettingsModel {
     public constructor(session: Session, source: PasswordSettingsSource) {
         this.session = session;
         this.source = source;
-        this.files = new PasswordFilesModel(session, this, () => this.refresh());
+        this.files = new PasswordFilesModel(session, this);
         $effect(() => this.load());
     }
 
@@ -81,35 +81,34 @@ export class PasswordSettingsModel {
 
     // #region Actions - Inventory
 
-    private refresh(): void {
-        this.revision += 1;
-    }
-
     private load(): () => void {
-        const { session, space, search, sort, concern, revision, currentSpace } = this;
-        session.coreVersion;
+        const { session, space, search, sort, concern, currentSpace } = this;
+        const revision = session.passwordRevision();
         const shell = session.shell;
         const filter = { search, sort, concern };
         let current = true;
         this.failed = false;
-        if (!shell || !currentSpace) {
+        if (!shell || !currentSpace || currentSpace.isDeleting) {
             this.list = null;
             return () => undefined;
         }
+        // A locked inventory still supplies the Space picker and unlock action.
+        const locked = this.accessLocked;
+        if (locked) this.list = null;
         const timer = window.setTimeout(
             () => {
                 void shell.listPasswords(space, filter).then(
                     (answer) => {
-                        if (current && revision === this.revision) this.list = answer;
+                        if (current && revision === session.passwordRevision()) this.list = answer;
                     },
                     () => {
-                        if (!current) return;
+                        if (!current || revision !== session.passwordRevision()) return;
                         this.list = null;
                         this.failed = true;
                     },
                 );
             },
-            search ? 160 : 0,
+            search && !locked ? 160 : 0,
         );
         return () => {
             current = false;
@@ -197,7 +196,6 @@ export class PasswordSettingsModel {
             )
             .finally(() => {
                 this.managing = false;
-                this.refresh();
             });
     }
 

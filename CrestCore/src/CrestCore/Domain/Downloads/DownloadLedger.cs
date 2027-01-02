@@ -13,6 +13,24 @@ namespace CrestCore.Domain;
 /// rule throws `Rejected`. Nothing here is persisted or synced. Callers
 /// serialize access.
 public sealed class DownloadLedger {
+    #region Types
+
+    private sealed class Profile {
+        internal DownloadTotals Totals;
+        internal HashSet<Guid>? Unseen;
+        internal DownloadState[]? Library;
+        internal DownloadBadgeState? Badge;
+
+        internal bool Acknowledge(Guid id) {
+            if (Unseen?.Remove(id) != true) return false;
+            if (Unseen.Count == 0) Unseen = null;
+            Badge = null;
+            return true;
+        }
+    }
+
+    #endregion
+
     #region Static Variables
 
     public const int MaximumItems = 10_000;
@@ -22,8 +40,29 @@ public sealed class DownloadLedger {
     #region Variables
 
     private readonly List<DownloadState> items = [];
+    private readonly Dictionary<Guid, Profile> profiles = [];
+    private DownloadTotals totals;
 
     public IReadOnlyList<DownloadState> Items => items;
+    internal DownloadTotals Totals => totals;
+
+    #endregion
+
+    #region Actions - Library
+
+    // Transfer telemetry never changes list membership or the badge's stack.
+    internal IReadOnlyList<DownloadState> LibraryItems(Guid profileId) =>
+        profiles.TryGetValue(profileId, out var profile)
+            ? profile.Library ??= [.. items.Where(item => item.ProfileId == profileId)] : [];
+
+    internal DownloadBadgeState Badge(Guid profileId) {
+        if (!profiles.TryGetValue(profileId, out var profile)) return DownloadBadgeState.Empty;
+        return profile.Badge = profile.Badge?.At(profile.Totals.Progress)
+            ?? DownloadBadgeState.Of(items.Where(item => item.ProfileId == profileId), profile.Unseen, profile.Totals);
+    }
+
+    internal (int Transferring, int Unseen) Activity(Guid profileId) => profiles.TryGetValue(profileId, out var profile)
+        ? (profile.Totals.Transferring, profile.Unseen?.Count ?? 0) : default;
 
     #endregion
 
@@ -38,8 +77,13 @@ public sealed class DownloadLedger {
         if (IndexOf(id) >= 0) throw new Rejected(new DuplicateDownload());
         if (items.Count >= MaximumItems) throw new Rejected(new DownloadLimitReached(MaximumItems));
         var item = new DownloadState(id, profileId, createdAt, filename, null, 0, DownloadTelemetry.Empty,
-            DownloadPhase.Preparing, null, null, null, isAcknowledged);
+            DownloadPhase.Preparing, null, null, null);
+        if (!profiles.TryGetValue(profileId, out var profile)) profiles[profileId] = profile = new();
+        if (!isAcknowledged) (profile.Unseen ??= []).Add(id);
         items.Insert(0, item);
+        Account(profile, item, 1);
+        profile.Library = null;
+        profile.Badge = null;
         return item;
     }
 
@@ -135,8 +179,8 @@ public sealed class DownloadLedger {
 
     /// Retrying a blocked automatic download starts the same record again from
     /// nothing and counts as news for the downloads badge.
-    public DownloadState? Restart(Guid id) =>
-        Update(id, item => item.Phase.CanRetry, item => item with {
+    public DownloadState? Restart(Guid id) {
+        var restarted = Update(id, item => item.Phase.CanRetry, item => item with {
             Destination = null,
             Progress = 0,
             Telemetry = DownloadTelemetry.Empty,
@@ -144,34 +188,29 @@ public sealed class DownloadLedger {
             Failure = null,
             Message = null,
             Risk = null,
-            IsAcknowledged = false,
             CanPause = false,
             CanResume = false
         });
+        if (restarted is not null) (profiles[restarted.ProfileId].Unseen ??= []).Add(id);
+        return restarted;
+    }
 
     #endregion
 
     #region Actions - Acknowledgement
 
-    /// Opening a profile's downloads acknowledges its records without clearing
-    /// them. Returns the records that were newly acknowledged.
-    public IReadOnlyList<DownloadState> AcknowledgeProfile(Guid profileId) {
-        var acknowledged = new List<DownloadState>();
-        for (int index = 0; index < items.Count; index++) {
-            if (items[index].ProfileId != profileId || items[index].IsAcknowledged) continue;
-            items[index] = items[index] with { IsAcknowledged = true };
-            acknowledged.Add(items[index]);
-        }
-        return acknowledged;
+    internal bool AcknowledgeProfile(Guid profileId) {
+        if (!profiles.TryGetValue(profileId, out var profile) || profile.Unseen is null) return false;
+        profile.Unseen = null;
+        profile.Badge = null;
+        return true;
     }
 
-    /// Opening or dragging one download's file away acknowledges that record
-    /// alone. Answers null when it is unknown or already acknowledged.
-    public DownloadState? Acknowledge(Guid id) {
+    internal Guid? Acknowledge(Guid id) {
         int index = IndexOf(id);
-        if (index < 0 || items[index].IsAcknowledged) return null;
-        items[index] = items[index] with { IsAcknowledged = true };
-        return items[index];
+        if (index < 0) return null;
+        var profileId = items[index].ProfileId;
+        return profiles[profileId].Acknowledge(id) ? profileId : null;
     }
 
     #endregion
@@ -180,21 +219,23 @@ public sealed class DownloadLedger {
 
     /// Clearing removes only a record; files already written stay on disk. The
     /// caller refuses to clear a record whose transfer it still owns.
-    public bool Remove(Guid id) {
+    public DownloadState? Remove(Guid id) {
         int index = IndexOf(id);
-        if (index < 0) return false;
+        if (index < 0) return null;
+        var removed = items[index];
         items.RemoveAt(index);
-        return true;
+        Forget(removed);
+        return removed;
     }
 
     /// Deleting a profile's data removes every record it owns, live or not; the
     /// caller cancels the matching transfers.
-    public IReadOnlyList<Guid> RemoveProfile(Guid profileId) => RemoveWhere(item => item.ProfileId == profileId);
+    public IReadOnlyList<DownloadState> RemoveProfile(Guid profileId) => RemoveWhere(item => item.ProfileId == profileId);
 
     /// Removes records whose age strictly exceeds their profile's retention.
     /// When several Spaces share a profile the shortest retention wins; a
     /// profile with no limit keeps its records. Live transfers never expire.
-    public IReadOnlyList<Guid> RemoveExpired(IReadOnlyList<DownloadRetention> retentions, DateTimeOffset now) {
+    public IReadOnlyList<DownloadState> RemoveExpired(IReadOnlyList<DownloadRetention> retentions, DateTimeOffset now) {
         ArgumentNullException.ThrowIfNull(retentions);
         var lifetimes = new Dictionary<Guid, TimeSpan?>();
         foreach (var retention in retentions) {
@@ -210,15 +251,36 @@ public sealed class DownloadLedger {
     private static TimeSpan? Shorter(TimeSpan? existing, TimeSpan? proposed) =>
         existing is not { } current ? proposed : proposed is not { } next ? current : TimeSpan.FromTicks(Math.Min(current.Ticks, next.Ticks));
 
-    private IReadOnlyList<Guid> RemoveWhere(Predicate<DownloadState> predicate) {
-        IReadOnlyList<Guid> removed = [.. items.Where(item => predicate(item)).Select(item => item.Id)];
-        items.RemoveAll(predicate);
+    internal IReadOnlyList<DownloadState> RemoveWhere(Predicate<DownloadState> predicate) {
+        List<DownloadState> removed = [];
+        items.RemoveAll(item => {
+            if (!predicate(item)) return false;
+            Forget(item);
+            removed.Add(item);
+            return true;
+        });
         return removed;
     }
 
     #endregion
 
     #region Actions - Transitions
+
+    private void Account(Profile profile, DownloadState item, int direction) {
+        totals.Include(item, direction);
+        profile.Totals.Include(item, direction);
+    }
+
+    private void Forget(DownloadState item) {
+        var profile = profiles[item.ProfileId];
+        Account(profile, item, -1);
+        if (profile.Totals.Count == 0) profiles.Remove(item.ProfileId);
+        else {
+            profile.Acknowledge(item.Id);
+            profile.Library = null;
+            profile.Badge = null;
+        }
+    }
 
     private static DownloadState Stopped(DownloadState item, DownloadPhase phase, string? message) =>
         item with {
@@ -236,8 +298,17 @@ public sealed class DownloadLedger {
     private DownloadState? Update(Guid id, Func<DownloadState, bool> accepts, Func<DownloadState, DownloadState> transition) {
         int index = IndexOf(id);
         if (index < 0 || !accepts(items[index])) return null;
-        items[index] = transition(items[index]);
-        return items[index];
+        var previous = items[index];
+        var next = items[index] = transition(previous);
+        var profile = profiles[previous.ProfileId];
+        if (previous.Phase != next.Phase || previous.Telemetry != next.Telemetry) {
+            Account(profile, previous, -1);
+            Account(profile, next, 1);
+        }
+        if (previous.Phase != next.Phase) profile.Badge = null;
+        if (previous.Phase != next.Phase || previous.Filename != next.Filename || previous.SourceHost != next.SourceHost ||
+            previous.Failure != next.Failure || previous.Message != next.Message) profile.Library = null;
+        return next;
     }
 
     #endregion

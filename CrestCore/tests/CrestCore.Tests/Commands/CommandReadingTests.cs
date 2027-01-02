@@ -25,11 +25,13 @@ public sealed class CommandReadingTests {
 
         var zoom = Read(BrowserCommand.ZoomIn);
         Assert.Equal(new EngineLacksCapability(EngineKind.WebKit, EngineCapability.Zoom), zoom.Obstacle);
-        Assert.True(zoom.ObstacleLasts);
+        Assert.Equal(CommandAvailability.Unsupported, zoom.Availability);
         var stop = Read(BrowserCommand.StopLoading);
         Assert.Equal(new PageNotLoading(), stop.Obstacle);
-        Assert.False(stop.ObstacleLasts);
-        Assert.Null(Read(BrowserCommand.ReloadPage).Obstacle);
+        Assert.Equal(CommandAvailability.Waiting, stop.Availability);
+        var reload = Read(BrowserCommand.ReloadPage);
+        Assert.Null(reload.Obstacle);
+        Assert.Equal(CommandAvailability.Ready, reload.Availability);
 
         CommandReading Read(BrowserCommand command) => Reading(device, command,
             ContextFor(window) with { PageId = page, PageFacts = new CommandPageFacts(HasDocument: true) });
@@ -78,10 +80,17 @@ public sealed class CommandReadingTests {
         var window = device.Open(SpaceId(session["spaces"]![0]!));
 
         Assert.Null(Reading(device, BrowserCommand.ShowHistory, ContextFor(window)).IsOn);
-        var showing = ContextFor(window) with { On = [CommandSwitch.Library, CommandSwitch.History] };
+        var showing = ContextFor(window) with { On = UtilitySurface.History.Switches };
+        Assert.True(Reading(device, BrowserCommand.ToggleLibrary, showing).IsOn);
         Assert.True(Reading(device, BrowserCommand.ShowHistory, showing).IsOn);
         Assert.False(Reading(device, BrowserCommand.ShowDownloads, showing).IsOn);
         Assert.Null(Reading(device, BrowserCommand.OpenLocation, showing).IsOn);
+
+        SetLibraryView Press(BrowserCommand command) =>
+            Assert.IsType<SetLibraryView>(Assert.Single(PlatformActionsIn(device.Send(new PerformCommand(command, showing)))));
+        Assert.Equal(new SetLibraryView(UtilitySurface.History, IsOpen: false), Press(BrowserCommand.ShowHistory));
+        Assert.Equal(new SetLibraryView(UtilitySurface.Library, IsOpen: false), Press(BrowserCommand.ToggleLibrary));
+        Assert.Equal(new SetLibraryView(UtilitySurface.Archive, IsOpen: true), Press(BrowserCommand.ShowArchive));
     }
 
     private static CommandReading Reading(TestDevice device, BrowserCommand command, CommandContext context) =>

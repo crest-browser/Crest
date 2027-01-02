@@ -10,30 +10,34 @@ import { ShortcutKeys } from "../../core/ShortcutKeys";
 
 /** What becomes of the keys a recorder hears. */
 export interface RecordedKeys {
-    receive(keys: KeyCombination): void;
+    receive(keys: KeyCombination | null): void;
     /** Backspace or Delete alone, where they clear what the keys are for. */
     clear?(): void;
     end(): void;
 }
+
+/** A platform that receives keys ahead of the renderer can take the same wait. */
+export type NativeRecorder = (control: HTMLElement, recorded: RecordedKeys) => () => void;
 
 // #endregion
 
 /**
  * Takes the next combination pressed in the window, before its shortcuts and
  * the page can act on it, for as long as it is attached to the control that
- * says it waits, as the Mac's `BrowserShortcutKeyCatcher`. Escape alone ends
- * the wait, as does moving the keyboard elsewhere.
+ * says it waits. Escape alone ends the wait, as does moving focus elsewhere.
  */
 export class KeyRecorder {
     // #region Variables
 
     private readonly recorded: RecordedKeys;
+    private readonly native?: NativeRecorder;
 
     // #endregion
 
     // #region Constructors
 
-    public constructor(recorded: RecordedKeys) {
+    public constructor(recorded: RecordedKeys, native?: NativeRecorder) {
+        this.native = native;
         this.recorded = recorded;
     }
 
@@ -43,7 +47,7 @@ export class KeyRecorder {
 
     /** Waits for keys on `control`, which takes the keyboard, until the call it answers. */
     public wait(control: HTMLElement): () => void {
-        return untrack(() => this.listen(control));
+        return untrack(() => this.native?.(control, this.recorded) ?? this.listen(control));
     }
 
     private listen(control: HTMLElement): () => void {

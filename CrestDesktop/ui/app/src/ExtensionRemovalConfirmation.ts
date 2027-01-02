@@ -22,7 +22,7 @@ export class ExtensionRemovalConfirmation extends WindowQuestion implements Prom
     public override get isMoot(): boolean {
         const { session, removal } = this.request;
         const state = session.state;
-        const space = state.space(session.workspaceId, removal.spaceId);
+        const space = this.request.current;
         return (
             !space ||
             !state.installedExtensions
@@ -59,7 +59,7 @@ export class ExtensionRemovalConfirmation extends WindowQuestion implements Prom
 
     /** Runs the core's confirm action. */
     public override confirm(): void {
-        performPromptMove(this.confirmAction.move, this);
+        if (!this.isMoot) performPromptMove(this.confirmAction.move, this);
     }
 
     /** Runs the core's cancel action. */

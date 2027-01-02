@@ -137,14 +137,17 @@ public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlP
 
     private static SiteControlDownloads DownloadsFor(CrestApp app, Page page, SpaceState? space) {
         const int limit = 6;
-        var profile = app.Downloads.Ledger.Items.Where(download => download.ProfileId == page.ProfileId).ToArray();
-        int transferring = profile.Count(download => download.Phase.IsTransferring);
-        int unseen = DownloadBadgeState.Of(profile).NewCount;
+        var (transferring, unseen) = app.Downloads.Ledger.Activity(page.ProfileId);
+        List<SiteControlDownloadReading> recent = [with(capacity: limit)];
+        foreach (var item in app.Downloads.Ledger.Items) {
+            if (item.ProfileId != page.ProfileId) continue;
+            recent.Add(new(item.Id, item.Filename, item.Phase,
+                item.Phase.IsTransferring ? (int)Math.Round(100 * item.Progress) : null));
+            if (recent.Count == limit) break;
+        }
         string? summary = transferring > 0 ? Format(SiteControlLabel.DownloadsInProgress, $"{transferring}")
             : unseen > 0 ? Format(SiteControlLabel.NewDownloads, $"{unseen}") : null;
-        return new(new(SiteControlLabel.Downloads, "arrow.down.circle", summary), space?.Settings.Name ?? "",
-            [.. profile.Take(limit).Select(download => new SiteControlDownloadReading(download.Id, download.Filename,
-                download.Phase, download.Phase.IsTransferring ? (int)Math.Round(100 * download.Progress) : null))]);
+        return new(new(SiteControlLabel.Downloads, "arrow.down.circle", summary), space?.Settings.Name ?? "", recent);
     }
 
     #endregion

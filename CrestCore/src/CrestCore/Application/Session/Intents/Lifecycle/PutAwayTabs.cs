@@ -43,15 +43,14 @@ public sealed record PutAwayTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
                 && (candidate.SplitGroupId is not { } split || !splits.Contains(split)))
             .Select(candidate => candidate.Id).ToHashSet());
         var selected = shown;
-        List<SessionPagePutAway> putAways = [];
+        List<TabPagePutAway> putAways = [];
         List<SessionSavedImage> savedImages = [];
         foreach (var tab in closing) {
-            var returns = workspace.ClosePolicy(turn.Basis, tab.Placement) == SavedTabClosePolicy.ReturnToSavedUrl
-                && (tab.SavedUrl ?? tab.Url) is not null;
-            if (returns && tab.ReturnRestoresImage)
+            var away = workspace.PutAway(turn, WindowId, space.Id, tab);
+            if (!away.KeepsState && tab.ReturnRestoresImage)
                 savedImages.Add(new(tab.Id, TabSavedImageChange.Restore, tab.SavedFaviconUrl));
-            selected = edited.CloseDurable(tab.Id, selected, fallback, returns);
-            putAways.Add(new(WindowId, space.Id, tab.Id, KeepsState: !returns));
+            selected = edited.CloseDurable(tab.Id, selected, fallback, returnToSavedUrl: !away.KeepsState);
+            putAways.Add(away);
         }
         followUp.ShowTab(space.Id, selected);
         var events = SessionTabEvents.None with { PutAways = putAways, SavedImages = savedImages };

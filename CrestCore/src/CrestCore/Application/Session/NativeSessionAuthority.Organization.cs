@@ -27,15 +27,14 @@ public sealed partial class NativeSessionAuthority {
         var target = edited.Tab(targetId);
         var durableGroup = target.Placement.IsDurable ? target.SplitGroupId : null;
         var joined = edited.JoinSplit(tabId, targetId, index, ids, now, inPlace);
-        foreach (var (source, copyId) in joined.Copies) StartFromSourcePage(edited.Tab(copyId), source, windowId, pages);
+        var events = StartingCopies(edited, joined.Copies, windowId, pages);
         if (durableGroup is { } copied && joined.Copies.Any(pair => pair.Source == targetId)
             && edited.Tab(joined.SelectedTab).SplitGroupId is { } copy)
             edited.CopySplitMetadata(copied, copy, now);
         edited.PruneSplitMetadata();
         var followUp = new WindowFollowUp(IssuingWindow(windowId));
         if (followUp.Follows) followUp.ShowTab(space.Id, joined.SelectedTab).ShowSpace(space.Id);
-        return new(basis.Replacing(edited.Capture(space)), SyncStaging.Edit, followUp,
-            new([.. joined.Copies.Select(pair => new SessionTabCopy(pair.Source, pair.Copy))], null));
+        return new(basis.Replacing(edited.Capture(space)), SyncStaging.Edit, followUp, events);
     }
 
     /// `space`'s organization after `edit`, with the Space's other records kept.

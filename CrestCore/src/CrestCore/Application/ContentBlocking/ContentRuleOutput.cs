@@ -30,15 +30,24 @@ internal sealed class ContentRuleOutput(Lock gate, FilterCopies copies, FilterFo
     /// device keeps for a switch back.
     private IReadOnlySet<string> previous = new HashSet<string>();
 
-    internal ContentRuleListSet Lists {
-        get {
-            lock (Gate) return InForce ?? None;
-        }
-    }
+    internal ContentRuleListSet Lists => FirstAsync().GetAwaiter().GetResult() ?? None;
 
     #endregion
 
     #region Actions - Asking
+
+    /// A cold conversion can publish the baseline before subscriptions arrive.
+    /// Pruning then would make WebKit compile the returning set all over again.
+    internal IReadOnlyList<string> Unused(IReadOnlyList<string> installed) {
+        var chosen = Copies.Chosen;
+        lock (Gate) {
+            if (InForce is null || Copies.AwaitsDownloads || Key == KeyOf([]) && Copies.ExpectsLists(chosen)) return [];
+            return [.. installed.Where(id =>
+                (id.StartsWith(IdentifierPrefix, StringComparison.Ordinal) ||
+                    id.StartsWith("com.pauldavis.crest.content-blocking.", StringComparison.Ordinal)) &&
+                !InForce.Identifiers.Contains(id) && !previous.Contains(id))];
+        }
+    }
 
     /// Notes that an engine asked for the rules, and answers whether any are
     /// in force.
@@ -68,43 +77,36 @@ internal sealed class ContentRuleOutput(Lock gate, FilterCopies copies, FilterFo
             if (name == FilterCopies.CustomFiltersName) own = text;
         }
         var rules = ContentFilter.ContentRulesFor(texts);
-        // The lists' hiding goes through the cosmetic bridge on every
-        // engine: the generic rules as elements appear, and the sites' own
-        // from its first answer. In the lists, a site's hiding rule matches
-        // every address and is weighed on every load the page makes. The
-        // person's own hiding, which Block Element writes, stays here: few
-        // rules, which WebKit applies before a page first renders and in a
-        // sheet the page can neither reach nor outrank.
-        var ownHiding = own is null ? [] : ContentFilter.ContentRulesFor([own]).Rules.Where(Hides);
-        rules = rules with { Rules = [.. rules.Rules.Where(rule => !Hides(rule)).Concat(ownHiding)] };
-        var identifiers = new List<string>();
-        foreach (var part in Split(rules)) {
+        // The cosmetic bridge handles subscription hiding. Only personal
+        // hiding stays in WebKit, where it applies before first paint.
+        rules.Rules.RemoveAll(Hides);
+        if (own is not null) rules.Rules.AddRange(ContentFilter.ContentRulesFor([own]).Rules.Where(Hides));
+
+        // Every part needs all exceptions last. Walk the converter's buffer
+        // directly instead of copying each chunk into another large array.
+        int room = RulesPerList - rules.Exceptions.Count;
+        if (room <= 0) throw new InvalidOperationException("The lists hold more exceptions than one compiled list can.");
+        List<string> identifiers = [];
+        for (int start = 0; start < rules.Rules.Count; start += room) {
             identifiers.Add(Identifier(key, identifiers.Count));
-            Folder.KeepRuleList(identifiers[^1], file => Write(part.Concat(rules.Exceptions), file));
+            int offset = start;
+            Folder.KeepRuleList(identifiers[^1], file => Write(rules, offset, room, file));
         }
         return (key, new(identifiers));
     }
 
-    /// Whether a converted rule hides elements rather than blocking a load.
     private static bool Hides(ReadOnlyMemory<byte> rule) => rule.Span.IndexOf("\"css-display-none\""u8) >= 0;
 
-    /// The rules of each compiled list for `rules`: as many as fit beside every
-    /// exception, which follow them in each list, since an exception reaches
-    /// only the rules before it in its own list.
-    private static IEnumerable<IReadOnlyList<ReadOnlyMemory<byte>>> Split(ContentFilter.ContentRules rules) {
-        int room = RulesPerList - rules.Exceptions.Count;
-        if (room <= 0) throw new InvalidOperationException("The lists hold more exceptions than one compiled list can.");
-        return rules.Rules.Chunk(room);
-    }
-
-    /// Writes `rules` to `file` as the JSON array WebKit compiles.
-    private static void Write(IEnumerable<ReadOnlyMemory<byte>> rules, Stream file) {
+    private static void Write(ContentFilter.ContentRules rules, int start, int room, Stream file) {
         file.WriteByte((byte)'[');
-        bool isFirst = true;
-        foreach (var rule in rules) {
-            if (!isFirst) file.WriteByte((byte)',');
-            isFirst = false;
-            file.Write(rule.Span);
+        int end = Math.Min(start + room, rules.Rules.Count);
+        for (int i = start; i < end; i++) {
+            if (i > start) file.WriteByte((byte)',');
+            file.Write(rules.Rules[i].Span);
+        }
+        foreach (var exception in rules.Exceptions) {
+            file.WriteByte((byte)',');
+            file.Write(exception.Span);
         }
         file.WriteByte((byte)']');
     }

@@ -12,8 +12,6 @@ struct SpaceSidebarContent: View {
     let tabPromotionNamespace: Namespace.ID
     let chromeActions: BrowserSidebarChromeActions
     let utilitySurface: BrowserUtilitySurface?
-    @Binding var utilitySearchText: String
-    let downloadCenter: BrowserDownloadCenter
     let utilityActions: BrowserUtilityListActions
     let dismissUtilityOnBlankSpace: () -> Void
     let chooseUtilitySurface: (BrowserUtilitySurface) -> Void
@@ -131,9 +129,7 @@ struct SpaceSidebarContent: View {
             space: space,
             browser: browser,
             favicons: browser.core.state.favicons,
-            searchText: $utilitySearchText,
             commandSurfaceNamespace: commandSurfaceNamespace,
-            downloads: downloadCenter.items(for: space.profileID),
             actions: utilityActions,
             dismissOnBlankSpace: dismissUtilityOnBlankSpace,
             chooseSurface: chooseUtilitySurface,

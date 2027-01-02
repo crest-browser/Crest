@@ -437,7 +437,7 @@ struct BrowserLayoutTabChip: View {
     private func dismissFromMiddleClick() {
         guard let context else { return }
         willClose()
-        BrowserTabMiddleClickAction.perform(on: row.id, in: context)
+        context.middleClick(row.id)
     }
 
     /// Closes a tab of the strip as closing it in the sidebar does.

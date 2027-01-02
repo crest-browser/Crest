@@ -2,10 +2,9 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// Shortcuts settings, as the Mac's `BrowserShortcutSettingsView` shows them:
-/// one hand-drawn surface with search, Reset All, and grouped key recorders,
-/// offered wherever the platform supports shortcut customization.
-internal sealed class ShortcutsSettingsPage() : SettingsPageDescription(Sections) {
+/// The platform captures key combinations for the shared shortcut editor.
+internal sealed class ShortcutsSettingsPage() : SettingsPageDescription(Sections,
+    typeof(ShortcutsChanged)) {
     #region Static Variables
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [

@@ -8,8 +8,8 @@ struct BrowserUtilityListPresentation: View {
     /// The request `answer` was given for, or nil while the list loads.
     let presentationRequest: BrowserUtilityListRequest?
     let answer: BrowserUtilityListAnswer?
-    /// The downloads as their rows show them now.
-    let downloadRows: [DownloadRowPresentation]
+    /// Only a list with live rows observes download progress.
+    let state: CoreState
     let actions: BrowserUtilityListActions
     let dismissOnBlankSpace: (() -> Void)?
     var layout: LibraryLayout = .list
@@ -25,7 +25,8 @@ struct BrowserUtilityListPresentation: View {
 
     var body: some View {
         presentedBody
-            .environment(\.libraryMarksRecords, presentationRequest?.surface.mixesRecords == true)
+            .environment(\.libraryDownloadSource, presentationRequest?.isUnlocked == true ? state : nil)
+            .environment(\.libraryMarksRecords, presentationRequest?.surface.gathersLists == true)
     }
 
     @ViewBuilder
@@ -133,12 +134,13 @@ struct BrowserUtilityListPresentation: View {
         for presentationRequest: BrowserUtilityListRequest,
         answer: BrowserUtilityListAnswer
     ) -> [BrowserUtilityListSection] {
-        BrowserUtilityListReconciliation.sections(
-            answer.sections,
-            // The rows may still be another of the Space's lists for a
-            // moment, answered for that list's surface.
-            surface: presentationRequest.surface,
-            downloadRows: downloadRows
-        )
+        guard presentationRequest.isUnlocked, presentationRequest.surface.readsDownloads,
+            presentationRequest.downloadRevision
+                != (state.downloadListRevisions[presentationRequest.assignment.profileID] ?? 0)
+        else { return answer.sections }
+
+        // A new answer is pending. Remove a cleared file immediately.
+        return BrowserUtilityListReconciliation.sections(
+            answer.sections, keeping: { state.downloadRow($0) != nil })
     }
 }

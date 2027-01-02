@@ -1,8 +1,8 @@
-import { SetCustomFilters, SettingsLabel, ShortcutModifiers } from "@crest/contracts";
+import { SetCustomFilters, SetCustomFiltersStatics, SettingsLabel, ShortcutModifiers } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import { ShortcutKeys } from "../core/ShortcutKeys";
-import type { Session } from "../Session";
+import type { FilterSettingsSource } from "./FilterListsModel";
 
 /**
  * The person's own filter rules editor, with Revert and Save, as the Mac's
@@ -21,7 +21,7 @@ export class CustomFiltersModel {
 
     // #region Variables
 
-    private readonly session: Session;
+    private readonly session: FilterSettingsSource;
     private draft = $state<string | null>(null);
 
     /** Verbatim example filter rules shown while the editor is empty. */
@@ -46,16 +46,14 @@ export class CustomFiltersModel {
         return this.draft !== null;
     }
 
-    private get saved(): string {
-        return this.session.state.filterLists?.customFilters ?? "";
-    }
+    private readonly saved = $derived.by(() => this.session.filterLists()?.customFilters ?? "");
 
     // #endregion
 
     // #region Constructors
 
     /** Creates the custom filters editor model for `session`. */
-    public constructor(session: Session) {
+    public constructor(session: FilterSettingsSource) {
         this.session = session;
     }
 
@@ -85,6 +83,11 @@ export class CustomFiltersModel {
     public async save(): Promise<void> {
         if (this.draft === null) return;
         const text = this.draft;
+        const limit = SetCustomFiltersStatics.maximumTextBytes;
+        if (text.length > limit || (text.length * 3 > limit && new TextEncoder().encode(text).length > limit)) {
+            this.saveError = SettingsLabel.customFiltersTooLarge.text;
+            return;
+        }
         try {
             await this.session.core.send(SetCustomFilters({ text }));
             // Typing while the save was on its way stays a draft of its own.

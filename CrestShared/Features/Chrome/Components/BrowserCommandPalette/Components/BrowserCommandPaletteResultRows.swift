@@ -2,17 +2,17 @@ import SwiftUI
 
 struct BrowserCommandPaletteResultRows: View {
     let model: BrowserCommandPaletteModel
-    let group: BrowserCommandPaletteGroup
+    let group: PaletteRankedGroup
     /// The rows run from the bottom, the first nearest the field below.
     var listsUpward = false
 
     var body: some View {
         let selectedIndex = model.selectedResultIndex
         let selectedOpening = model.selectedOpening
-        ForEach(listsUpward ? group.items.reversed() : group.items) { item in
+        ForEach(listsUpward ? group.rows.reversed() : group.rows) { item in
             let isSelected = selectedIndex == item.index
             let opening = isSelected ? selectedOpening : .here
-            if item.ranked.isProminent {
+            if item.isProminent {
                 BrowserCommandPaletteIntentRow(
                     model: model, item: item, isSelected: isSelected, selectedOpening: opening
                 )
@@ -24,7 +24,7 @@ struct BrowserCommandPaletteResultRows: View {
                     item: item,
                     isSelected: isSelected,
                     selectedOpening: opening,
-                    namesKind: item.ranked.showsCategory
+                    namesKind: item.showsCategory
                 )
                 .equatable()
                 .id(item.id)

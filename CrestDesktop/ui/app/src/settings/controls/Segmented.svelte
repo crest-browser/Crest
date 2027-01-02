@@ -24,7 +24,7 @@
 </script>
 
 <div class="settings-segmented" role="radiogroup" aria-label={label}>
-    {#each choices as choice, index (choice.label)}
+    {#each choices as choice, index (index)}
         {@const chosen = index === chosenIndex}
         <button
             type="button"

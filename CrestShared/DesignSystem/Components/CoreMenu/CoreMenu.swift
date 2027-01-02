@@ -12,7 +12,7 @@ struct CoreMenu<Question: Query, Face: View>: View where Question.Answer == Menu
     /// What the core leaves out or dims because this surface can't do it.
     let surface: SidebarMenuSurface
     /// Does what only the view with the menu can of what a row asks for.
-    let follow: (PlatformAction) -> Void
+    let follow: (MenuReply) -> Void
     /// The menu to ask for, where the window stands as the context says.
     let question: (CommandContext) -> Question
     @ViewBuilder let face: () -> Face
@@ -41,7 +41,7 @@ struct CoreMenuContent<Question: Query>: View where Question.Answer == MenuAnswe
     /// What the core leaves out or dims because this surface can't do it.
     var surface: SidebarMenuSurface?
     /// Does what only the view with the menu can of what a row asks for.
-    var follow: (PlatformAction) -> Void = { _ in }
+    var follow: (MenuReply) -> Void = { _ in }
     let question: (CommandContext) -> Question
 
     @Environment(\.browserCommandRunner) private var commands
@@ -49,7 +49,7 @@ struct CoreMenuContent<Question: Query>: View where Question.Answer == MenuAnswe
     // MARK: - Actions - Presentation
 
     var body: some View {
-        CoreMenuRows(rows: rows, space: destination, choose: choose)
+        CoreMenuRows(rows: rows, choose: choose)
     }
 
     // MARK: - Actions - Reading
@@ -61,10 +61,6 @@ struct CoreMenuContent<Question: Query>: View where Question.Answer == MenuAnswe
         _ = browser.sessionRevision
         context.spaceID = assignment.spaceID
         return (try? browser.core.query(question(context)).rows) ?? []
-    }
-
-    private func destination(of choice: MenuChoice) -> BrowserSpaceIdentity? {
-        choice.destinationSpaceID.flatMap { browser.spaceModel($0)?.identity }
     }
 
     // MARK: - Actions - Choosing

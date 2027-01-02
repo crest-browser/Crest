@@ -30,12 +30,7 @@ struct BrowserFolderGroupConfiguration {
     /// tabs.
     let isOpenInClosedFolder: Bool
 
-    var spaceID: UUID { assignment.spaceID }
-    var profileID: UUID { assignment.profileID }
-    var browser: BrowserStore { context.browser }
     var pageAccess: BrowserSidebarPageAccess { context.pageAccess }
-    var spaceAccess: BrowserSpaceAccessController { context.spaceAccess }
-    var capabilities: BrowserInteractionCapabilities { context.capabilities }
 
     /// The list of what the folder holds, as the core publishes it.
     var inside: SidebarListModel { context.space.sidebar.inside(folder.id) }
@@ -78,26 +73,12 @@ struct BrowserFolderGroupConfiguration {
         BrowserFolderLayout.headerTrailingInset(tabRowMetrics: capabilities.tabRowMetrics)
     }
 
-    var folderRuntimeAssignment: BrowserFolderRuntimeAssignment {
+    var runtimeAssignment: BrowserFolderRuntimeAssignment {
         BrowserFolderRuntimeAssignment(
             folderID: folder.id,
             spaceID: spaceID,
             profileID: profileID
         )
-    }
-
-    /// Inactive pages retain their normal control appearance while commands
-    /// remain guarded by the live selected Space below.
-    var isAvailableForDisplay: Bool {
-        guard let spacePresentation else { return isCurrentAndUnlocked }
-        return spacePresentation.isAvailable(matching: assignment) && context.space.folders.contains(folder.id)
-    }
-
-    /// Every action the group offers is refused unless the window shows the
-    /// Space the group was drawn for, unlocked, and the Space still holds the
-    /// folder.
-    var isCurrentAndUnlocked: Bool {
-        context.isCurrent(assignment) && context.space.folders.contains(folder.id)
     }
 
     /// The drag item the folder lifts as. What it holds is captured when the
@@ -178,4 +159,11 @@ struct BrowserFolderGroupConfiguration {
         }
         return kept.intersection(folderTabIDs)
     }
+}
+
+extension BrowserFolderGroupConfiguration: BrowserSidebarRowConfiguration {
+    var isInSpace: Bool { context.space.folders.contains(folder.id) }
+
+    /// A folder mounts its pickers and deletion dialog only while it can act.
+    var canShowEditor: Bool { isCurrentAndUnlocked }
 }

@@ -2,14 +2,9 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// Ad Blocking settings, as the Mac's `BrowserAdBlockingSettingsPane` shows
-/// them: the blocking level (with its summary beneath, and, while a list was
-/// turned against the level, "Customized" beside it and its reset, which
-/// chooses the level in force again), the built-in filter lists by group,
-/// when they were last updated with Update Now, the person's own lists, their
-/// own filters, and the sites with blocking off. Every row below the level
-/// waits while blocking is off.
-internal sealed class AdBlockingSettingsPage() : SettingsPageDescription(Sections) {
+/// Resetting a customized level reapplies its built-in list choices.
+internal sealed class AdBlockingSettingsPage() : SettingsPageDescription(Sections,
+    typeof(FilterListsChanged), typeof(SiteContentBlockingChanged), typeof(SpaceSettingsChanged), typeof(SpacesChanged), typeof(WorkspaceOpened), typeof(WorkspaceChanged)) {
     #region Static Variables
 
     /// Whether blocking is on at all; every row below the level waits while off.

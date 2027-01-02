@@ -43,9 +43,10 @@ public sealed class SessionChangesTests {
                     foreach (var space in opened.Session.Spaces) sidebars[space.Id] = Keyed(space.Sidebar.Lists);
                     break;
                 case SpacesChanged spaces when spaces.WorkspaceId == workspace:
-                    var leaving = spaces.Removed.Concat(spaces.Added.Select(space => space.Id)).ToHashSet();
-                    List<SpaceState> placed = [.. State.Spaces.Where(space => !leaving.Contains(space.Id)), .. spaces.Added];
-                    State = State with { Spaces = Ordered(placed, spaces.Order, space => space.Id) };
+                    State = State with {
+                        Spaces = Rows(State.Spaces, spaces.Added, spaces.Removed, spaces.Order, space => space.Id, recordedFirst: false)
+                    };
+                    foreach (var update in spaces.Memberships) Edit(update.SpaceId, space => space with { Membership = update.Membership });
                     foreach (var id in spaces.Removed) sidebars.Remove(id);
                     foreach (var added in spaces.Added) sidebars[added.Id] = Keyed(added.Sidebar.Lists);
                     break;
@@ -205,25 +206,29 @@ public sealed class SessionChangesTests {
         }, published);
     }
 
-    /// A Space sent again whole beside a new one goes after the Spaces that
-    /// stay, before the new one, when the batch is applied again too.
+    /// A Space joining a group keeps its records even when the same batch
+    /// replaces another Space, adds one and names a new order.
     [Fact]
-    public void ASpaceSentAgainBesideANewOneKeepsItsPlaceWhenTheBatchRepeats() {
+    public void AChangeOfGroupAndOrderKeepsTheSpacesRecordsWhenTheBatchRepeats() {
         SpaceState Space(int number) => SpaceTemplate.For(privateBrowsing: false)
             .Make(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid, number, DateTimeOffset.UnixEpoch);
         var (first, second, third) = (Space(1), Space(2), Space(3));
         var session = new SessionState([first, second, third], DefaultSpaceId: null, DisposableSeedMarker: null, SpaceDeletions: [],
             AppPreferences: null);
         var workspace = Guid.NewGuid();
-        var resent = second with { Membership = new(PrimaryId: null, SharedProfileId: null, DateTimeOffset.UnixEpoch) };
-        var next = session with { Spaces = [first, third, resent, Space(4)] };
+        var resent = second with { OwnProfileId = Guid.NewGuid() };
+        var joined = third with { Membership = SpaceMembership.Joining(first, DateTimeOffset.UnixEpoch) };
+        var next = session with { Spaces = [first, joined, resent, Space(4)] };
 
         var changes = SessionChanges.Publish(workspace, session, next);
 
-        Assert.Equal([typeof(SpacesChanged), typeof(SpaceGroupsChanged)], changes.Select(published => published.GetType()));
-        var change = (SpacesChanged)changes[0];
+        var change = Assert.Single(changes.OfType<SpacesChanged>());
         Assert.Equal([second.Id], change.Removed);
-        Assert.Null(change.Order);
+        Assert.Equal([second.Id, next.Spaces[3].Id], change.Added.Select(space => space.Id));
+        Assert.Equal(next.Spaces.Select(space => space.Id), change.Order);
+        Assert.Equal(new SpaceMembershipUpdate(third.Id, joined.Membership, first.ProfileId, first.Id), Assert.Single(change.Memberships));
+        Assert.Equal(next.SpaceGroups, Assert.Single(changes.OfType<SpaceGroupsChanged>()).Groups);
+        Assert.NotNull(Assert.Single(changes.OfType<SharedPinsChanged>()).SharedPins);
         var reader = new SessionReader(workspace, session);
         reader.Apply(changes);
         Assert.Equal(next, reader.State);

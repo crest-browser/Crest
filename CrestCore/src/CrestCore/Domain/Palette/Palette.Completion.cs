@@ -90,7 +90,7 @@ public sealed partial class Palette {
 
     /// The fetched suggestions the shown rows and the typed text do not
     /// already say, each as a search with `provider`.
-    private IReadOnlyList<PaletteRow> Suggestions(string text, IReadOnlyList<string> remote, IReadOnlyList<PaletteRow> shown,
+    private IReadOnlyList<PaletteRow> Suggestions(string text, IReadOnlyList<string> remote, IEnumerable<PaletteRow> shown,
         SearchProvider provider) {
         if (remote.Count == 0) return [];
         var claimed = new HashSet<string>(StringComparer.Ordinal) { Folded(Collapsed(text)) };

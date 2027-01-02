@@ -66,9 +66,10 @@ internal sealed class CommandTurn {
     internal void Perform(CommandCall call) {
         var command = call.Command;
         if (!command.IsOffered(App.Device, App.RegisteredEngines().Offered.Contains)) return;
-        if (Place.Obstacle(command) is not { } obstacle) command.Perform(Directly());
+        var (obstacle, tells) = Place.Check(command);
+        if (obstacle is null) command.Perform(Directly());
         else if (Caller.IsAgent) throw new Rejected(obstacle);
-        else if (Place.TellsObstacle(command)) Announce(obstacle);
+        else if (tells) Announce(obstacle);
     }
 
     /// Runs `action` when this platform and its engines offer it.
@@ -134,6 +135,12 @@ internal sealed class CommandTurn {
 
     #region Actions - Platform
 
+    /// The edit selects the tab. Only hosts that load their own pages need a follow-up.
+    internal void SelectTab(SessionIntent edit, Guid spaceId, Guid tabId) {
+        if (TryCommit(edit, announces: true) && !App.Device.Platform.Tabs.ManagesTabPageResidency)
+            Request(new ShowSelectedTab(spaceId, tabId));
+    }
+
     /// Lets the pages of the open tabs `tabIds` go once the Peeks over them
     /// agree, keeping their cards selected, and then has the window do
     /// `afterUnload`. A mixed selection puts away its saved tabs in the same
@@ -158,7 +165,7 @@ internal sealed class CommandTurn {
                 || guard is not null && current.Refusal(guard) is not null) return;
             putAway?.CommitPrepared(App, answering.Changes);
             if (tabs.Count > 0 && !releases) {
-                answering.Changes.Publish(new PlatformActionRequested(windowId, new UnloadHostTabs(spaceId, [.. tabs])));
+                answering.Changes.Publish(new TabPagesUnloadRequested(scope.WorkspaceId, windowId, spaceId, [.. tabs]));
             } else if (tabs.Count > 0 && workspace.Current.ViewedSpace(spaceId) is { } space) {
                 App.Device.HoldUnloaded(scope.WorkspaceId, space, tabs, answering.Changes);
                 pages.UnloadTabs(scope.WorkspaceId, spaceId, tabs, answering);
@@ -166,6 +173,9 @@ internal sealed class CommandTurn {
             if (afterUnload is not null) answering.Changes.Publish(new PlatformActionRequested(windowId, afterUnload));
         });
     }
+
+    /// Answers the caller directly, without asking a window to perform the reply.
+    internal void Reply(MenuReply reply) => Changes.Publish(new MenuReplied(WindowId, reply));
 
     /// Asks the window that hears the turn, or the application when none does,
     /// to perform `action`.

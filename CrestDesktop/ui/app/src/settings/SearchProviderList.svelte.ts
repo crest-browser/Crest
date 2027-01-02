@@ -5,20 +5,32 @@ import {
     type BuiltInSearchProvider,
     RemoveSearchProvider,
     ResetSearchProviders,
+    type SearchCatalogChanged,
     type SearchProvider,
     SearchProviderKind,
     SearchProviderOption,
+    type SearchProviderPreview,
     SetSearchOption,
     SetSearchProviderEnabled,
     SettingsLabel,
+    TextFormat,
 } from "@crest/contracts";
 
-import type { Session } from "../Session";
-import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import type { Choice } from "./controls";
-import { RestoreSearchProvidersQuestion } from "./RestoreSearchProvidersQuestion";
 import { SearchProviderDraft } from "./SearchProviderDraft.svelte";
-import { SettingsIntent } from "./SettingsIntent";
+import type { SettingsCommits } from "./SettingsCommits";
+import type { SettingsSender } from "./SettingsIntent";
+
+// #region Types
+
+export interface SearchSettingsSource {
+    providerID(): string;
+    readonly core: SettingsSender & { query(preview: SearchProviderPreview): Promise<SearchProvider> };
+    searchCatalog(): SearchCatalogChanged | null;
+    readonly commits: SettingsCommits;
+}
+
+// #endregion
 
 /**
  * Every search provider the device offers (`SettingsSurface.searchProviders`),
@@ -42,8 +54,18 @@ export class SearchProviderList {
 
     // #region Variables
 
-    private readonly session: Session;
-    private readonly intents: SettingsIntent;
+    private readonly session: SearchSettingsSource;
+    private readonly enabled = $derived.by(
+        () => new Set(this.session.searchCatalog()?.enabled.map((provider) => provider.name)),
+    );
+    private readonly builtIns = $derived.by(
+        () => new Map(this.session.searchCatalog()?.catalog.builtIns.map((kept) => [kept.provider.name, kept])),
+    );
+
+    /** The core's options are fixed for the lifetime of this localized document. */
+    private readonly menus = new Map<SearchProviderOption, readonly Choice<string | null>[]>();
+    private regions?: Intl.DisplayNames;
+    private languages?: Intl.DisplayNames;
 
     /** The providers the person opened, by name; every one starts closed. */
     private readonly expandedNames = new SvelteSet<string>();
@@ -58,23 +80,21 @@ export class SearchProviderList {
     public readonly kindChoices = SearchProviderList.kinds;
 
     /** How the search address takes the words searched for, under the editor's fields. */
-    public readonly placeholderHint = SettingsLabel.searchWordsPlaceholder.text.replace(
-        "%@",
-        () => SearchProviderList.placeholder,
-    );
+    public readonly placeholderHint = TextFormat.shared.format(SettingsLabel.searchWordsPlaceholder.text, [
+        SearchProviderList.placeholder,
+    ]);
 
     /** Every provider as the device searches with it, the built-ins first. */
     private get providers(): readonly SearchProvider[] {
-        return this.session.state.search?.providers ?? [];
+        return this.session.searchCatalog()?.providers ?? [];
     }
 
     // #endregion
 
     // #region Constructors
 
-    public constructor(session: Session) {
+    public constructor(session: SearchSettingsSource) {
         this.session = session;
-        this.intents = new SettingsIntent(session);
     }
 
     // #endregion
@@ -93,12 +113,12 @@ export class SearchProviderList {
 
     /** Whether the palette offers `provider` to Tab, as the core keeps it. */
     public isEnabled(provider: SearchProvider): boolean {
-        return this.session.state.search?.enabled.some((enabled) => enabled.name === provider.name) ?? false;
+        return this.enabled.has(provider.name);
     }
 
     /** Whether `provider` is the default search, which stays offered. */
     public isDefault(provider: SearchProvider): boolean {
-        return this.session.state.search?.default.name === provider.name;
+        return this.session.searchCatalog()?.default.name === provider.name;
     }
 
     /** What the button that edits `provider` says. */
@@ -108,9 +128,7 @@ export class SearchProviderList {
 
     /** The value the person set for `option` of `provider`, or null for its default. */
     public valueOf(option: SearchProviderOption, provider: BuiltInSearchProvider): string | null {
-        const settings = this.session.state.search?.catalog.builtIns.find(
-            (kept) => kept.provider.name === provider.name,
-        );
+        const settings = this.builtIns.get(provider.name);
         return settings?.options.find((setting) => setting.option.name === option.name)?.value ?? null;
     }
 
@@ -119,12 +137,10 @@ export class SearchProviderList {
         return this.valueOf(option, provider) === SearchProviderOption.on;
     }
 
-    /**
-     * The values a menu option offers, as the Mac's BrowserSearchProviderOptionRow
-     * lists them: Automatic first where it names places, the option's own choices,
-     * the first of which is its default, then the places it names.
-     */
+    /** Automatic comes first for places. The first fixed choice is the default. */
     public choicesOf(option: SearchProviderOption): readonly Choice<string | null>[] {
+        const existing = this.menus.get(option);
+        if (existing) return existing;
         const automatic = option.locales.length > 0 ? [{ value: null, label: this.automaticTitle }] : [];
         const choices = option.choices.map((choice, at) => ({
             value: at === 0 ? null : choice.name,
@@ -134,15 +150,21 @@ export class SearchProviderList {
             value: code.code,
             label: this.placeTitle(option, code.locale),
         }));
-        return [...automatic, ...choices, ...places];
+        const menu = [...automatic, ...choices, ...places];
+        this.menus.set(option, menu);
+        return menu;
     }
 
-    /** A place as this device names it: its region for a country or store, else its language and region. */
+    /** A place in the interface language: its region for a country or store, else its language and region. */
     private placeTitle(option: SearchProviderOption, locale: string): string {
-        const region = new Intl.Locale(locale).region;
-        if (option.namesRegions && region)
-            return new Intl.DisplayNames(undefined, { type: "region" }).of(region) ?? locale;
-        return new Intl.DisplayNames(undefined, { type: "language" }).of(locale) ?? locale;
+        const language = document.documentElement.lang || undefined;
+        const region = option.namesRegions && new Intl.Locale(locale).region;
+        if (region) {
+            this.regions ??= new Intl.DisplayNames(language, { type: "region" });
+            return this.regions.of(region) ?? locale;
+        }
+        this.languages ??= new Intl.DisplayNames(language, { type: "language" });
+        return this.languages.of(locale) ?? locale;
     }
 
     // #endregion
@@ -157,12 +179,12 @@ export class SearchProviderList {
 
     /** Offers the built-in `provider` to Tab or stops offering it. */
     public setEnabled(provider: BuiltInSearchProvider, isEnabled: boolean): void {
-        this.intents.send(SetSearchProviderEnabled({ provider, isEnabled }));
+        this.session.commits.send(SetSearchProviderEnabled({ provider, isEnabled }));
     }
 
     /** Sets `option` of `provider` to `value`, or back to its default with null. */
     public setOption(option: SearchProviderOption, provider: BuiltInSearchProvider, value: string | null): void {
-        this.intents.send(SetSearchOption({ provider, option, value }));
+        this.session.commits.send(SetSearchOption({ provider, option, value }));
     }
 
     /** Sets a switch option on or off. */
@@ -179,7 +201,7 @@ export class SearchProviderList {
 
     /** Removes the provider the person added with identity `id`. */
     public remove(id: string): void {
-        this.intents.send(RemoveSearchProvider({ id }));
+        this.session.commits.send(RemoveSearchProvider({ id }));
     }
 
     /** Opens the editor on `provider`. */
@@ -227,12 +249,7 @@ export class SearchProviderList {
 
     /** Asks before the built-in providers go back to how they ship. */
     public askToRestore(): void {
-        WindowQuestions.of(this.session)?.ask(new RestoreSearchProvidersQuestion(this));
-    }
-
-    /** Puts the built-in providers back as they ship; providers the person added stay. */
-    public restoreDefaults(): void {
-        this.intents.send(ResetSearchProviders());
+        void this.session.commits.request(ResetSearchProviders());
     }
 
     // #endregion

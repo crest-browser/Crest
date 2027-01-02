@@ -8,7 +8,6 @@ struct MobileBrowserSettingsDestinationPage: View {
     let dataDeleter: any BrowserSpaceDataDeleting
 
     @Environment(BrowserCloudSyncController.self) private var cloudSync
-    @Environment(BrowserOnboardingCoordinator.self) private var onboardingCoordinator
 
     @State private var presentsPasswords = false
 
@@ -22,9 +21,7 @@ struct MobileBrowserSettingsDestinationPage: View {
             permissionCenter: pages.permissionCenter,
             contentBlockingErrorDescription:
                 pages.contentBlockingErrorDescription,
-            setupActions: setupActions,
             passwordLayout: .mobilePage,
-            showsMacOSImportRequirement: true,
             managePasswords: { presentsPasswords = true }
         )
         .sheet(isPresented: $presentsPasswords) {
@@ -33,21 +30,5 @@ struct MobileBrowserSettingsDestinationPage: View {
                 spaceAccess: spaceAccess
             )
         }
-    }
-
-    private var setupActions: [BrowserAdvancedSetupAction] {
-        [
-            .init(
-                id: "rerun-onboarding",
-                title: "Rerun onboarding",
-                symbol: "arrow.counterclockwise",
-                identifier: "mobile-open-setup",
-                action: rerunOnboarding
-            )
-        ]
-    }
-
-    private func rerunOnboarding() {
-        onboardingCoordinator.presentOnMobile(.rerun)
     }
 }

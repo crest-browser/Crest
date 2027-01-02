@@ -31,40 +31,6 @@ extension BrowserPlatformPage {
         BrowserPageLinkClipboard.copy(linkToCopy)
     }
 
-    // MARK: - Actions - Zoom
-
-    /// Zooms the page in a step, which its site keeps in the page's profile.
-    @discardableResult
-    func zoomIn() -> Bool {
-        guard allowsPageZoomChange else { return false }
-        return zoomSession.step(.in)
-    }
-
-    /// Zooms the page out a step, which its site keeps in the page's profile.
-    @discardableResult
-    func zoomOut() -> Bool {
-        guard allowsPageZoomChange else { return false }
-        return zoomSession.step(.out)
-    }
-
-    /// Returns the page and its site to the default zoom and undoes a pinch.
-    /// Says whether either changed.
-    @discardableResult
-    func resetZoom() -> Bool {
-        guard allowsPageZoomChange else { return false }
-        // A pinch lives in the engine's view, apart from the page's zoom, so
-        // it goes whether or not the zoom was already the default.
-        let unpinched = enginePage.resetPageScale()
-        return zoomSession.reset() || unpinched
-    }
-
-    /// The device's default zoom changed, which a site without a zoom of its
-    /// own follows.
-    @discardableResult
-    func applyDefaultPageZoom(_ zoom: CGFloat) -> Bool {
-        zoomSession.applyDefault(zoom)
-    }
-
     // MARK: - Actions - Content Blocking
 
     /// Lets the person point at an element of the page to block on its site

@@ -5,7 +5,7 @@
     import type { LayoutButtonProps } from "../LayoutButtonProps";
 
     /** A glyph that runs its command. */
-    let { command, pieces }: LayoutButtonProps = $props();
+    let { command, pieces, dialogOpen }: LayoutButtonProps & { dialogOpen?: boolean } = $props();
 </script>
 
 <ChromeButton
@@ -14,6 +14,8 @@
     {command}
     role={glyphs.toolbar}
     className="layout-button"
+    pressed={dialogOpen}
+    hasPopup={dialogOpen === undefined ? undefined : "dialog"}
     disabled={!pieces.canRun(command)}
     onClick={() => pieces.run(command)}
 />

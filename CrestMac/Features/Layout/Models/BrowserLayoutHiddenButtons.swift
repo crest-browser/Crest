@@ -27,13 +27,26 @@ final class BrowserLayoutHiddenButtons {
 
     /// Whether `piece` is out of the run now: each button it is.
     func leavesOut(_ piece: LayoutPiece) -> Bool {
-        piece.hides && piece.buttons.allSatisfy { ids.contains($0.id) }
+        guard !ids.isEmpty, let cells = piece.actions?.cells, !cells.isEmpty else { return false }
+        return cells.allSatisfy { $0.hides && ids.contains(piece.isGroup ? $0.id : piece.id) }
     }
 
     /// The buttons of `piece` that are out of the run now. One no longer set
     /// to hide is never out, even while the run still names it.
     func hidden(in piece: LayoutPiece) -> [UUID] {
-        piece.hidingButtons.map(\.id).filter(ids.contains)
+        guard !ids.isEmpty else { return [] }
+        return piece.hidingButtons.map(\.id).filter(ids.contains)
+    }
+
+    /// Placement identifies a cell by its own ID even for a standalone
+    /// button, which the window tracks by the identity of its piece.
+    func hiddenCells(in pieces: [LayoutPiece]) -> [UUID] {
+        guard !ids.isEmpty else { return [] }
+        return pieces.flatMap { piece in
+            (piece.actions?.cells ?? []).compactMap { cell in
+                cell.hides && ids.contains(piece.isGroup ? cell.id : piece.id) ? cell.id : nil
+            }
+        }
     }
 
     // MARK: - Actions - Hiding

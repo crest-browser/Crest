@@ -41,6 +41,27 @@ public sealed class LayoutGroupTests {
     #region Actions - Testing
 
     [Fact]
+    public void MoreKeepsOnlyRunnableGroupButtonsInRowOrderAndTakesNoRoomWithoutOne() {
+        using var app = new CrestApp();
+        var back = new LayoutActionCell(Button('a'), BrowserCommand.Back, Hides: true);
+        var forward = new LayoutActionCell(Button('b'), BrowserCommand.Forward, Hides: true);
+        var group = new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.Actions, Units: 2, Grows: false,
+            Actions: new(LayoutSplit.Columns, [back, new(Guid.NewGuid(), BrowserCommand.ListExtensions, false),
+                new(Guid.NewGuid(), null, false), forward]));
+        var row = new LayoutRow(Guid.NewGuid(), [group]);
+        LayoutRowPlacement Fold(params Guid[] hidden) =>
+            app.Query(new PlaceRow(row, 40, 0, Folds: true, 32, [], [new(group.Id, 80, 80, false)], KeepsInReach: false, hidden));
+
+        Assert.Equal([back, forward], Assert.Single(Fold().More).Actions!.Cells);
+        var one = Fold(back.Id);
+        Assert.NotNull(one.MoreX);
+        Assert.Equal(forward, Assert.Single(Assert.Single(one.More).Actions!.Cells));
+        var none = Fold(back.Id, forward.Id);
+        Assert.Empty(none.More);
+        Assert.Null(none.MoreX);
+    }
+
+    [Fact]
     public void EverySpotAGroupOffersLeadsToTheArrangementAndTheOrderItNames() {
         using var app = new CrestApp();
         var frame = new LayoutFrame(100, 20, 86, 92);

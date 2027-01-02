@@ -226,7 +226,7 @@ public sealed partial class NativeSessionAuthority {
         var local = session.Spaces.Single();
         if (local.ArchivedTabs.FirstOrDefault(closed => closed.Tab.Id == tabId) is { } archived) {
             var closed = lent.Home is { } home && borrowedSource is { } owner
-                && owner.ClosePolicy(owner.session, home.Tab.Placement) == SavedTabClosePolicy.ReturnToSavedUrl
+                && owner.ClosePolicy(owner.session, home.Tab.Placement)?.ReturnsToSavedUrl == true
                 ? home.PutAway(archived.Tab) : archived.Tab;
             return lent with { Archived = archived with { Tab = Unplaced(closed) } };
         }

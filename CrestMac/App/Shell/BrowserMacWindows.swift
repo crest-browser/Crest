@@ -515,7 +515,6 @@ final class BrowserMacWindows {
         openPrivateWindow()
         guard application.privateBrowser.openNewTab(url: url) != nil else { return }
         application.privatePages.select()
-        application.privatePages.load(url)
     }
 
     /// Opens Settings at `destination` for `space`, in the browser window

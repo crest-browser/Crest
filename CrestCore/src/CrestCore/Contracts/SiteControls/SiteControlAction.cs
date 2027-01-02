@@ -27,8 +27,7 @@ public sealed class SiteControlAction {
     public static readonly SiteControlAction Share = new(name: "share", SiteControlActionGroup.ShareAndExport, title: "Share…",
         shortTitle: "Share", symbol: "square.and.arrow.up", command: BrowserCommand.SharePage);
     public static readonly SiteControlAction CapturePage = new(name: "capturePage", SiteControlActionGroup.ShareAndExport,
-        title: "Capture Page", shortTitle: "Capture", symbol: "camera", command: BrowserCommand.CapturePage,
-        supportedOn: platform => platform.SupportsPageCapture);
+        title: "Capture Page", shortTitle: "Capture", symbol: "camera", command: BrowserCommand.CapturePage);
     public static readonly SiteControlAction Print = new(name: "print", SiteControlActionGroup.ShareAndExport, title: "Print…",
         shortTitle: "Print", symbol: "printer", command: BrowserCommand.PrintPage);
     public static readonly SiteControlAction ExportPDF = new(name: "exportPDF", SiteControlActionGroup.ShareAndExport,
@@ -88,18 +87,13 @@ public sealed class SiteControlAction {
     public static readonly SiteControlAction ShowDeveloperToolbar = new(name: "showDeveloperToolbar",
         SiteControlActionGroup.Developer, title: "Show Developer Toolbar", shortTitle: "Dev Toolbar",
         symbol: "macbook.and.iphone", command: BrowserCommand.ToggleDeveloperToolbar, onTitle: "Hide Developer Toolbar",
-        supportedOn: platform => platform.SupportsDeveloperToolbar, keepsSiteControlsOpen: true);
-    public static readonly SiteControlAction InspectElement = new(name: "inspectElement", SiteControlActionGroup.Developer,
-        title: "Inspect Element", shortTitle: "Inspect", symbol: "scope", requiredCapability: EngineCapability.Inspector,
-        supportedOn: platform => platform.SupportsDeveloperTools, inspectorPanel: InspectorPanel.Elements);
-    public static readonly SiteControlAction ToggleConsole = new(name: "toggleConsole", SiteControlActionGroup.Developer,
-        title: "Toggle Console", shortTitle: "Console", symbol: "terminal", requiredCapability: EngineCapability.Inspector,
-        supportedOn: platform => platform.SupportsDeveloperTools, inspectorPanel: InspectorPanel.Console);
-    public static readonly SiteControlAction ToggleNetworkPanel = new(name: "toggleNetworkPanel",
-        SiteControlActionGroup.Developer, title: "Toggle Network Panel", shortTitle: "Network", symbol: "network",
-        requiredCapability: EngineCapability.Inspector,
-        supportedOn: platform => platform.SupportsDeveloperTools && platform.Pages.OpensInspectorNetworkPanel,
-        inspectorPanel: InspectorPanel.Network);
+        keepsSiteControlsOpen: true);
+    public static readonly SiteControlAction InspectElement = Inspecting(name: "inspectElement", title: "Inspect Element",
+        shortTitle: "Inspect", symbol: "scope", InspectorPanel.Elements);
+    public static readonly SiteControlAction ToggleConsole = Inspecting(name: "toggleConsole", title: "Toggle Console",
+        shortTitle: "Console", symbol: "terminal", InspectorPanel.Console);
+    public static readonly SiteControlAction ToggleNetworkPanel = Inspecting(name: "toggleNetworkPanel", title: "Toggle Network Panel",
+        shortTitle: "Network", symbol: "network", InspectorPanel.Network, platform => platform.Pages.OpensInspectorNetworkPanel);
     // Developer Mode's reload menu offers it, so More Actions does only then.
     public static readonly SiteControlAction ClearCookiesAndReload = new(name: "clearCookiesAndReload",
         SiteControlActionGroup.Developer, title: "Clear Cookies and Reload", shortTitle: "Clear + Reload",
@@ -181,8 +175,7 @@ public sealed class SiteControlAction {
     /// does.
     public EngineCapability? RequiredCapability { get; }
 
-    /// The devices whose capabilities offer the action, computed from
-    /// `supportedOn` so existing Swift callers keep reading `platforms`.
+    /// The devices that offer both the command and this control.
     public IReadOnlyList<DevicePlatform> Platforms { get; }
 
     /// Whether Site Controls stay open once the action runs: it changes the
@@ -201,7 +194,8 @@ public sealed class SiteControlAction {
     /// Whether the action is offered only while another engine is registered
     /// to move the page to.
     private readonly bool needsAnotherEngine;
-    private readonly Func<DevicePlatform, bool> supportedOn;
+    /// A control can narrow where its command appears, as Split does on a phone.
+    private readonly Func<DevicePlatform, bool>? supportedOn;
     private readonly Action<CommandTurn> perform;
     private readonly Func<CommandPlace, bool> isAvailable;
 
@@ -227,8 +221,8 @@ public sealed class SiteControlAction {
         Command = command;
         RequiredCapability = requiredCapability;
         InspectorPanelToOpen = inspectorPanel;
-        this.supportedOn = supportedOn ?? (command is not null ? command.SupportsPlatform : _ => true);
-        Platforms = [.. DevicePlatform.All.Where(this.supportedOn)];
+        this.supportedOn = supportedOn;
+        Platforms = [.. DevicePlatform.All.Where(IsOffered)];
         KeepsSiteControlsOpen = keepsSiteControlsOpen;
         ShowsOnlyWhenAvailable = showsOnlyWhenAvailable;
         this.needsAnotherEngine = needsAnotherEngine;
@@ -240,6 +234,17 @@ public sealed class SiteControlAction {
 
     #endregion
 
+    #region Actions - Catalog
+
+    /// Every panel needs the Web Inspector. A panel can narrow that offer further.
+    private static SiteControlAction Inspecting(string name, string title, string shortTitle, string symbol, InspectorPanel panel,
+        Func<DevicePlatform, bool>? offers = null) =>
+        new(name, SiteControlActionGroup.Developer, title, shortTitle, symbol, requiredCapability: EngineCapability.Inspector,
+            supportedOn: platform => BrowserCommand.ShowWebInspector.SupportsPlatform(platform) && (offers?.Invoke(platform) ?? true),
+            inspectorPanel: panel);
+
+    #endregion
+
     #region Actions - Lookup
 
     public static SiteControlAction? Named(string? name) => All.FirstOrDefault(action => action.Name == name);
@@ -247,16 +252,13 @@ public sealed class SiteControlAction {
     /// Whether a device on `platform` offers the action, by its capabilities.
     public bool IsOffered(DevicePlatform platform) {
         ArgumentNullException.ThrowIfNull(platform);
-        return supportedOn(platform);
+        return (Command?.SupportsPlatform(platform) ?? true) && (supportedOn?.Invoke(platform) ?? true);
     }
 
     /// Whether `platform` and an engine supporting `supports` offer the action.
-    public bool IsOffered(DevicePlatform platform, Func<EngineCapability, bool> supports) {
-        ArgumentNullException.ThrowIfNull(platform);
-        return supportedOn(platform)
-            && (Command?.IsOffered(platform, supports) ?? true)
+    public bool IsOffered(DevicePlatform platform, Func<EngineCapability, bool> supports) =>
+        IsOffered(platform) && (Command?.IsOffered(supports) ?? true)
             && (RequiredCapability is not { } required || supports(required));
-    }
 
     /// Whether the device offers the action for `page` as its engines stand now.
     internal bool IsOffered(CrestApp app, Page page) => IsOffered(app.Device.Platform, page.Engine.Supports)

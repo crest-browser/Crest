@@ -42,7 +42,7 @@ struct MobileLayoutRow: View {
             HStack(spacing: spacing) {
                 BrowserLayoutRowFit(
                     row: LayoutRow(id: id, items: runs.map { .layoutPiece($0.pieces[0]) }), spacing: spacing,
-                    folds: false, keptInView: [], core: context.browser.core
+                    folds: false, keptInView: [], core: context.browser.core, onOverflow: nil
                 ) {
                     ForEach(runs) { run in
                         view(of: run)

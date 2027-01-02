@@ -64,5 +64,15 @@ internal abstract class SettingsRowDescription {
             Note?.Invoke(context), Reset?.Commit(context))
         : null;
 
+    internal SettingsCommit? Offering(SettingsPageContext context, Intent edit) {
+        if (!offered(context)) return null;
+        if (edit is SetSettingsNumber number) return enabled(context) ? Sliding(number) : null;
+        var reset = Reset?.Commit(context);
+        if (reset?.Offers(edit) == true) return reset;
+        return enabled(context) ? Control(context).Offering(context, edit) : null;
+    }
+
+    protected virtual SettingsCommit? Sliding(SetSettingsNumber edit) => null;
+
     #endregion
 }

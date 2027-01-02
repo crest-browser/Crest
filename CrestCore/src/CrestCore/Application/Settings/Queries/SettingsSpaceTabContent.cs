@@ -15,14 +15,7 @@ namespace CrestCore.Contracts;
 /// device's search providers, where downloads go and the choices the Space
 /// saved for sites each change what it shows, and the workspace closing
 /// refuses it.
-[RefreshedBy(
-    typeof(DownloadPreferencesChanged),
-    typeof(SearchCatalogChanged),
-    typeof(SitePermissionsChanged),
-    typeof(SpaceSettingsChanged),
-    typeof(SpacesChanged),
-    typeof(WorkspaceChanged),
-    typeof(WorkspaceClosed))]
+[RefreshedBy<SettingsSpaceTab>(typeof(SpaceSettingsChanged), typeof(SpacesChanged), typeof(WorkspaceChanged), typeof(WorkspaceClosed))]
 public sealed record SettingsSpaceTabContent(SettingsSpaceTab Tab, Guid WorkspaceId, Guid SpaceId,
     IReadOnlyList<OperatingSystemFeature> SystemFeatures) : Query<SettingsPageContentAnswer> {
     #region Actions - Answering

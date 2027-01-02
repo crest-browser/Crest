@@ -2,10 +2,8 @@ import SwiftUI
 
 /// The renderer each role of piece draws with, and what it draws: a placed
 /// piece, or what the component adds outside one, its row in a More menu or
-/// its mark in a preset's picture. The core's role names its own through the
-/// role's visitor, so a role the core adds fails to compile until the Mac has
-/// a renderer for it, and a new kind of component is a renderer of its own and
-/// its entry here.
+/// its mark in a preset's picture. Switching over the generated members
+/// keeps the Mac's renderers exhaustive when the core adds a role.
 struct BrowserLayoutComponentRegistry: View {
     // MARK: - Types
 
@@ -23,7 +21,7 @@ struct BrowserLayoutComponentRegistry: View {
 
     // MARK: - Variables
 
-    private let role: BrowserLayoutRole
+    private let role: LayoutPieceRole.Member
     private let aspect: Aspect
 
     // MARK: - Initializers
@@ -35,7 +33,7 @@ struct BrowserLayoutComponentRegistry: View {
 
     /// The renderer of `kind`'s role, drawing `aspect`.
     init(_ kind: LayoutPieceKind, _ aspect: Aspect) {
-        role = BrowserLayoutRole(kind.role)
+        role = kind.role.member
         self.aspect = aspect
     }
 
