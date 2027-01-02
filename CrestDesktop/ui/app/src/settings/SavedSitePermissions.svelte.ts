@@ -3,12 +3,12 @@ import {
     SettingsLabel,
     SitePermissionRecordMenu,
     type SitePermissionRecordState,
-    type SpaceState,
     TextFormat,
 } from "@crest/contracts";
 
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
+import type { SpaceSettingsCommits } from "./SpaceSettingsCommits.svelte";
 
 /**
  * The choices a Space saved for sites (`SettingsSurface.savedSitePermissions`),
@@ -30,28 +30,43 @@ export class SavedSitePermissions {
 
     // #region Variables
 
-    private readonly session: Session;
-    private readonly menus: CoreMenuPresenter;
-    private readonly spaceOf: () => SpaceState;
+    public readonly openMenu: (record: SitePermissionRecordState, button: HTMLElement) => void;
+    private readonly choices: () => readonly SitePermissionRecordState[];
 
     /** What shows where the Space saved no choice. */
     public readonly emptyNotice = SettingsLabel.noSavedPermissions.text;
 
     /** The choices the Space saved, as the core publishes them, in the core's order. */
-    public get records(): readonly SitePermissionRecordState[] {
-        return this.session.state.sitePermissions.get(this.spaceOf().id) ?? [];
-    }
+    public readonly records = $derived.by(() => this.choices());
 
     // #endregion
 
     // #region Constructors
 
-    /** The saved choices of the Space `spaceOf` answers, whose menus open on the window's `menus`. */
-    public constructor(session: Session, menus: CoreMenuPresenter, spaceOf: () => SpaceState) {
-        this.session = session;
-        this.menus = menus;
-        this.spaceOf = spaceOf;
-        this.adopt();
+    public constructor(
+        choices: () => readonly SitePermissionRecordState[],
+        openMenu: SavedSitePermissions["openMenu"],
+    ) {
+        this.choices = choices;
+        this.openMenu = openMenu;
+    }
+
+    // #endregion
+
+    // #region Actions - Presentation
+
+    /** A menu cannot outlive its Space assignment or a replacement of the displayed record. */
+    public static inWindow(owner: SpaceSettingsCommits, menus: CoreMenuPresenter): SavedSitePermissions {
+        const { session, spaceId } = owner;
+        SavedSitePermissions.adopt(session);
+        const records = (): readonly SitePermissionRecordState[] => session.sitePermissions().get(spaceId) ?? [];
+        return new SavedSitePermissions(records, (record, button) =>
+            menus.openBelow(button, SitePermissionRecordMenu({ spaceId, recordId: record.id }), 0, {
+                get isCurrent() {
+                    return owner.isCurrent && records().includes(record);
+                },
+            }),
+        );
     }
 
     // #endregion
@@ -76,16 +91,11 @@ export class SavedSitePermissions {
         ]);
     }
 
-    /** Opens the core's menu of `record` below `button`. */
-    public openMenu(record: SitePermissionRecordState, button: HTMLElement): void {
-        this.menus.openBelow(button, SitePermissionRecordMenu({ spaceId: record.spaceId, recordId: record.id }));
-    }
-
     /** Asks the core, once in this session, to publish every Space's saved choices; a refused request is asked again. */
-    private adopt(): void {
+    private static adopt(session: Session): void {
         if (SavedSitePermissions.asked) return;
         SavedSitePermissions.asked = true;
-        void this.session.core.send(AdoptSitePermissions({ records: null })).catch(() => {
+        void session.core.send(AdoptSitePermissions({ records: null })).catch(() => {
             SavedSitePermissions.asked = false;
         });
     }

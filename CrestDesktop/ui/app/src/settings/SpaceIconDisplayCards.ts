@@ -1,7 +1,7 @@
 import { ChooseSpaceIconDisplay, SpaceIconDisplay } from "@crest/contracts";
 
 import type { Session } from "../Session";
-import { type AppearanceCard, AppearanceCards } from "./AppearanceCards";
+import { type AppearanceCard, AppearanceCards } from "./AppearanceCards.svelte";
 import SpaceIconPicture from "./SpaceIconPicture.svelte";
 
 // #region Types
@@ -13,7 +13,7 @@ export interface SpaceIconCard extends AppearanceCard {
 
 // #endregion
 
-/** How the Space switcher shows Spaces, as the Mac's `BrowserSpaceIconsAppearanceGroup` draws its cards. */
+/** How the Space switcher shows Spaces, as the Mac's `BrowserSpaceIconsAppearanceCards` draws its cards. */
 export class SpaceIconDisplayCards extends AppearanceCards<SpaceIconCard> {
     // #region Static Variables
 

@@ -24,35 +24,7 @@ enum BrowserSidebarReorderItem: Equatable, Sendable {
 
     var selection: BrowserCapturedSelection? { dragged.selection }
 
-    /// How many tabs a lift of several picked rows carries, or one for a row by
-    /// itself.
-    var carriedCount: Int {
-        let rows = selectionRowIDs.count
-        guard let selection, rows > 1 else { return 1 }
-        return max(rows, selection.ids.count)
-    }
-
-    var selectionRowIDs: Set<BrowserSidebarReorderItemID> {
-        guard let selection else { return [id] }
-        let members = Dictionary(uniqueKeysWithValues: selection.members.map { ($0.id, $0) })
-        return Set(
-            selection.rootItems.map {
-                switch $0 {
-                case .folder(let id): return .folder(id)
-                case .tab(let id):
-                    if let member = members[id], let group = member.splitGroupID, member.placement.holdsSplits {
-                        return .splitGroup(group)
-                    }
-                    return .tab(id)
-                }
-            })
-    }
-
     var spaceAssignment: BrowserSpaceRuntimeAssignment { dragged.spaceAssignment }
-
-    /// The tabs and folders lifting the row alone picks: a tab, every member
-    /// of a split, or a folder with all it holds.
-    var rowPicks: (tabIDs: [UUID], folderIDs: [UUID]) { dragged.rowPicks }
 
     /// The pick that stands for the row in the window's selection: the tab,
     /// the first member of a split, or the folder.
@@ -65,22 +37,28 @@ enum BrowserSidebarReorderItem: Equatable, Sendable {
     /// this lift would land inside it.
     var showsFolderNestOutline: Bool { dragged.showsFolderNestOutline }
 
+    // MARK: - Initializers
+
+    /// Turn the core's chosen row into the payload the drag session needs.
+    init(_ item: CarriedItem, in assignment: BrowserSpaceRuntimeAssignment, selection: BrowserCapturedSelection?) {
+        let (spaceID, profileID) = (assignment.spaceID, assignment.profileID)
+        switch item {
+        case .carriedTab(let tab):
+            self = .tab(
+                BrowserTabDragItem(tabID: tab.tabID, spaceID: spaceID, profileID: profileID, selection: selection))
+        case .carriedFolder(let folder):
+            self = .folder(
+                BrowserFolderDragItem(
+                    folderID: folder.folderID, spaceID: spaceID, profileID: profileID, selection: selection))
+        case .carriedSplit(let split):
+            self = .splitGroup(
+                BrowserSplitGroupDragItem(
+                    groupID: split.groupID, spaceID: spaceID, profileID: profileID,
+                    memberTabIDs: split.memberTabIDs, selection: selection))
+        }
+    }
+
     // MARK: - Actions - Lifting
-
-    /// The item lifted with the window's selection `request`.
-    func selecting(_ request: BrowserCapturedSelection?) -> Self {
-        dragged.selecting(request)
-    }
-
-    /// The selection lifting the row alone carries, from what the core says
-    /// its picks hold, `selected`, or nil when the row no longer stands for
-    /// it. A split row lifts the run it stood for; one the Space no longer
-    /// holds as that split plans nothing. A folder lifted with the tabs it
-    /// held then drops only while it holds them still; the core refuses a
-    /// selection whose tabs changed.
-    func rowSelection(from selected: SelectedTabs) -> TabSelection? {
-        dragged.rowSelection(from: selected)
-    }
 
     /// Whether the row still stands in `space` where it was lifted from, in
     /// `section` and inside `parentItemID`'s row: the Space still lists it

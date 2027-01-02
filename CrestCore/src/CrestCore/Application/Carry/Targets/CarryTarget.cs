@@ -18,6 +18,9 @@ public abstract record CarryTarget {
     /// The folder the carry lands in, which shows it is aimed at.
     internal virtual Guid? TargetedFolderId => null;
 
+    /// The tile the carry lands on, if it lands on a Space.
+    internal virtual Guid? TargetedSpaceId => null;
+
     /// The tab row the carry lands around, which lights the part it aims at.
     internal virtual CarryOnTab? TabDrop => null;
 

@@ -8,15 +8,12 @@ import {
     FolderMenuChoice,
     type FolderState,
     type LayoutEdgePlacement,
-    PagePhase,
     type PageState,
     SetFolderColor,
     SetFolderSymbol,
     SidebarChromeLabel,
     type SpaceState,
     TabIconMode,
-    TabMenuAction,
-    TabMenuChoice,
     TabPlacement,
     type TabState,
     TextFormat,
@@ -127,13 +124,12 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
 
     /** Whether the active Space is currently locked. */
     public readonly shownLocked = $derived.by(() => {
-        this.session.coreVersion;
+        this.session.sidebarVersion();
         return SpaceAccess.shared.isLocked(this.session.core, this.source.space);
     });
 
     /** The set of tab ids currently resident (engine page, native view, or practice tab). */
     private readonly residents = $derived.by(() => {
-        this.session.coreVersion;
         return new Set([
             ...this.source.pagesByTab.keys(),
             ...residentNativeTabs,
@@ -291,10 +287,9 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
         this.utilities = source.practice ? null : (utilityPresentation ?? new UtilityPresentation(session));
 
         $effect.pre(() => {
-            const id = this.spaceId;
             const visible = this.projection;
             const selectable = !this.shownLocked && !this.libraryCoversTabs;
-            untrack(() => this.owner.present(id, visible, selectable));
+            untrack(() => this.owner.present(visible, selectable));
         });
 
         $effect.pre(() => {
@@ -334,7 +329,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
         const canClearOthers = isLive && !this.shownLocked && (cards?.canClearOthers ?? canClearAll);
         const locked = isLive
             ? this.shownLocked
-            : (this.session.coreVersion, SpaceAccess.shared.isLocked(this.session.core, pageSpace));
+            : (this.session.sidebarVersion(), SpaceAccess.shared.isLocked(this.session.core, pageSpace));
         return new SidebarPageView(
             this,
             pageSpace,
@@ -363,15 +358,12 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
 
     /** Whether `tabId` is resident without an engine page (native view or practice tab). */
     public residesWithoutPage(tabId: string): boolean {
-        this.session.coreVersion;
         return Boolean(this.source.practice) || residentNativeTabs.has(tabId);
     }
 
     /** Whether `tabId` is resident or backed by a live engine page. */
     public isTabLoaded(tabId: string): boolean {
-        if (this.residesWithoutPage(tabId)) return true;
-        const pageId = this.source.pagesByTab.get(tabId) ?? null;
-        return pageId !== null && this.session.state.pages.get(pageId)?.phase === PagePhase.live;
+        return this.residesWithoutPage(tabId) || this.session.isPageLive(this.source.pagesByTab.get(tabId) ?? null);
     }
 
     /** Whether `item` is marked selected in the active Space. */
@@ -437,7 +429,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
             this.source.practice.openExampleTab();
             return;
         }
-        WindowCommands.of(this.session)?.palette.openNewTab();
+        WindowCommands.of(this.session)?.run(BrowserCommand.newTab);
     }
 
     /** Handles pointer down on a folder row when not currently renaming it. */
@@ -519,7 +511,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
 
     /** Whether the tab's page is loading. */
     public tabLoading(pageId: string | null): boolean {
-        return pageId !== null && this.session.state.pages.get(pageId)?.live.isLoading === true;
+        return this.session.isPageLoading(pageId);
     }
 
     /** The tile's state is spoken separately from the page title. */
@@ -527,21 +519,9 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
         return TabStatusPresentation.pinnedDescription(this.session, pageId, loaded, this.source.space.id, tabId);
     }
 
-    /** Returns a tab to its saved URL and shows it, as BrowserSavedLocationRestoreAction does on the Mac. */
+    /** Shows the tab at its saved address, as the Mac's sidebar does. */
     public returnToSavedLocation(tabId: string, event: MouseEvent): boolean {
-        if (!this.input.activates(event) || this.shownLocked || !this.tabs.get(tabId)?.isAwayFromSavedAddress)
-            return false;
-        this.menus.presenter.choose(
-            TabMenuChoice({
-                workspaceId: this.session.workspaceId,
-                spaceId: this.source.space.id,
-                tabId,
-                action: TabMenuAction.returnToSavedUrl,
-                isNativeResident: residentNativeTabs.has(tabId),
-            }),
-        );
-        this.input.activate(tabId);
-        return true;
+        return !this.shownLocked && this.input.showSavedAddress(this.source.space, this.tabs.get(tabId), event, true);
     }
 
     /** Handles auxiliary click on a pinned tile. */

@@ -91,8 +91,6 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
 
     // MARK: - Actions - Page
 
-    func space(_ id: UUID) -> SpaceModel? { actions.browser.spaceModel(id) }
-
     func toggleDesktopSite() {}
 
     func openSettings(_ destination: BrowserSettingsDestination) {

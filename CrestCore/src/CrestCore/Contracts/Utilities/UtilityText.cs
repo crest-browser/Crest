@@ -57,6 +57,9 @@ public sealed record UtilitySurfaceNoResultsText(UtilitySurface Surface, Utility
 /// Why a tab was archived, `ArchiveReason.Title`.
 public sealed record UtilityArchiveReasonText(ArchiveReason Reason) : UtilityText;
 
+/// A native tab with no custom title takes its translated title from the view.
+public sealed record UtilityNativeViewTitleText(NativeView View) : UtilityText;
+
 /// Where a finished download goes, `DownloadDestination.Title`.
 public sealed record UtilityDownloadDestinationText(DownloadDestination Destination) : UtilityText;
 

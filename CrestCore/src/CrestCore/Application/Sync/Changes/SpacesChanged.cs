@@ -1,12 +1,19 @@
 namespace CrestCore.Contracts;
 
-/// A workspace's Spaces changed membership or order. <see cref="Removed"/> Spaces are
-/// gone, and each <see cref="Added"/> Space arrives whole and goes after the Spaces
-/// that stay. <see cref="Order"/> names every Space in its new order, and is present
-/// only when that order differs from the one those two steps leave. A Space that
-/// arrives again whole is named in both <see cref="Removed"/> and <see cref="Added"/>.
+#region Types
+
+/// The session a retained Space belongs to, the profile it browses with
+/// and the Space whose pinned tabs it shows in place of its own.
+public sealed record SpaceMembershipUpdate(Guid SpaceId, SpaceMembership? Membership, Guid ProfileId, Guid? PinOwnerId);
+
+#endregion
+
+/// A workspace's Spaces in their new <see cref="Order"/>. A Space that arrives
+/// again whole is named in both <see cref="Removed"/> and <see cref="Added"/>.
+/// A retained Space takes its new session from <see cref="Memberships"/> and
+/// keeps its records, which publish their own changes.
 public sealed record SpacesChanged(Guid WorkspaceId, IReadOnlyList<SpaceState> Added, IReadOnlyList<Guid> Removed,
-    IReadOnlyList<Guid>? Order) : Change {
+    IReadOnlyList<Guid> Order, IReadOnlyList<SpaceMembershipUpdate> Memberships) : Change {
     #region Actions - Sync
 
     /// A Space that is gone takes every record it held with it; one the

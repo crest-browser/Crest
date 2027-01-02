@@ -1,6 +1,6 @@
 import { Tween } from "svelte/motion";
 
-import { UtilitySurface } from "@crest/contracts";
+import { MenuCommandChoice, UtilitySurface } from "@crest/contracts";
 import { entranceScale, motion as tokens } from "@crest/design";
 
 import { PoseAnimation } from "../../animation/PoseAnimation";
@@ -121,7 +121,7 @@ export class LibraryButtonModel {
     /** Opens the file on top of the pile, or else opens the Library or closes it. */
     public activate(): void {
         if (this.corner.top) this.corner.openTop();
-        else this.presentation.toggleLibrary();
+        else this.menus.choose(MenuCommandChoice({ command: UtilitySurface.library.command }));
     }
 
     /** The pointer came onto the button or left it, which lists the newest downloads up from it once it rests. */

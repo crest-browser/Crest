@@ -7,24 +7,49 @@ extension BrowserStore {
 
     /// Runs the row `choice` on the Space `assignment` names, over the
     /// selection as it stands, and prepares the pages of the copies it made.
-    /// Answers what the core asked of the platform before this returned; a
-    /// row that closes tabs goes on later once their pages answered. A row that
+    /// Returns only replies for this menu. A row that closes tabs can go
+    /// on later through the window once its pages answer. A row that
     /// put a Space in a group says once what other devices need.
     @discardableResult
     func choose(
         _ choice: MenuChoice, matching assignment: BrowserSpaceRuntimeAssignment,
         direction: InterfaceLayoutDirection = .leftToRight, surface: SidebarMenuSurface? = nil
-    ) -> [PlatformAction] {
-        guard let space = spaceModel(matching: assignment) else { return [] }
+    ) -> [MenuReply] {
+        guard spaceModel(matching: assignment) != nil else { return [] }
         let context = CommandContext(
             windowID: windowID, pageID: nil, layoutDirection: direction, pageFacts: nil,
             selectionRevision: tabMultiSelection.interactionRevision,
             folderTitles: NewFolderTitles(folder: Self.newFolderTitle, group: Self.newGroupTitle),
             fromKeys: false)
-        let subSpaces = spaceModels.filter(isSubSpace).count
-        let requested = run(ChooseMenuEntry(choice: choice, context: context, surface: surface))
-        if spaceModels.filter(isSubSpace).count > subSpaces { BrowserSpaceGroupUpdateNotice.showIfDue() }
-        return requested
+        let changes = run(ChooseMenuEntry(choice: choice, context: context, surface: surface))
+        // A preview has no window performer to copy its prepared links.
+        if !hasActionPerformer {
+            for case .copyLinkURLs(let links) in changes.compactMap({ $0.platformActionRequested?.action }) {
+                links.copy()
+            }
+        }
+        return changes.compactMap { change in
+            guard let answer = change.menuReplied, answer.windowID == windowID else { return nil }
+            if case .beginSpaceRename(let made) = answer.reply, made.opensAppearance,
+                let space = spaceModel(made.spaceID), isSubSpace(space)
+            {
+                BrowserSpaceGroupUpdateNotice.showIfDue()
+            }
+            return answer.reply
+        }
+    }
+
+    /// Asks the core to show a saved or pinned tab at its saved address,
+    /// for the row's original Space and profile.
+    func showSavedAddress(_ tabID: UUID, in assignment: BrowserSpaceRuntimeAssignment) {
+        let choice = SavedAddressChoice(
+            workspaceID: family.workspaceID, spaceID: assignment.spaceID, profileID: assignment.profileID, tabID: tabID)
+        choose(.savedAddressChoice(choice), matching: assignment)
+    }
+
+    /// A choice that names its own source and needs no sidebar selection.
+    func chooseInWindow(_ choice: MenuChoice) {
+        choose(choice, in: CommandContext(windowID: windowID, layoutDirection: .leftToRight, fromKeys: false))
     }
 
     /// Runs the menu bar's row `choice` where `context` says: in this window,
@@ -56,6 +81,7 @@ extension BrowserStore {
     func perform(_ command: BrowserCommand, in context: CommandContext) -> [PlatformAction] {
         guard context.windowID == windowID else {
             return run(PerformCommand(command: command, context: context))
+                .compactMap { $0.platformActionRequested?.action }
         }
         let shown = window
         let origin = selectedSpaceID
@@ -63,22 +89,18 @@ extension BrowserStore {
         let actions = run(PerformCommand(command: command, context: context))
         if window != shown { showsAnew() }
         if selectedSpaceID != origin { followSpaceMove(from: origin, direction: command.spaceDirection) }
-        return actions
+        return actions.compactMap { $0.platformActionRequested?.action }
     }
 
-    /// Runs `intent`, a row or a command the person chose, and answers what the
-    /// core asked the platform to do for it.
-    private func run(_ intent: some Intent) -> [PlatformAction] {
-        family.perform(intent, from: self)?.changes.compactMap(\.platformActionRequested).map(\.action) ?? []
+    private func run(_ intent: some Intent) -> [Change] {
+        family.perform(intent, from: self)?.changes ?? []
     }
 
     /// Runs `action` of the selection's menu on `request`, as its key does.
     func perform(_ action: SelectionMenuAction, for request: BrowserCapturedSelection) {
         let choice = SelectionMenuChoice(
             workspaceID: family.workspaceID, spaceID: request.spaceID, selection: request.selection, action: action)
-        let requested = choose(.selectionMenuChoice(choice), matching: request.assignment)
-        guard !hasActionPerformer else { return }
-        for case .copyLinkURLs(let links) in requested { links.copy() }
+        choose(.selectionMenuChoice(choice), matching: request.assignment)
     }
 
     // MARK: - Actions - Following
@@ -109,7 +131,7 @@ extension BrowserStore {
             return
         }
         let picks = items.tabIDs.map(BrowserSelectionItemID.tab) + items.folderIDs.map(BrowserSelectionItemID.folder)
-        selection.selectAll(units: picks.map { [$0] })
+        selection.reselect(picks)
     }
 
     /// The window's selection, unless the person changed it since `revision`.

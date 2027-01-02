@@ -14,8 +14,8 @@ struct BrowserSpaceHeaderPickingRow: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
-        let allArePicked = picking.allArePicked()
         let picks = picking.picks()
+        let allArePicked = picks?.allOpenTabsPicked == true
         HStack(spacing: titleSpacing) {
             BrowserSpaceIdentityIcon(identity: space, size: iconSize)
                 .accessibilityHidden(true)
@@ -60,8 +60,8 @@ struct BrowserSpaceHeaderPickingRow: View {
         BrowserSpaceHeaderPickingRow(
             space: BrowserSpaceBrandingPreviewFixture.simpleSpace.identity,
             picking: BrowserSpaceHeaderPicking(
-                picks: { SelectionBarAnswer(title: "3 tabs selected", count: 3, rows: []) },
-                allArePicked: { false }, toggleAll: {}, done: {}),
+                picks: { SelectionBarAnswer(title: "3 tabs selected", count: 3, rows: [], allOpenTabsPicked: false) },
+                toggleAll: {}, done: {}),
             iconSize: 22, titleSpacing: CrestSpacing.small, titleFont: .callout.weight(.semibold)
         )
         .padding().frame(width: 320)

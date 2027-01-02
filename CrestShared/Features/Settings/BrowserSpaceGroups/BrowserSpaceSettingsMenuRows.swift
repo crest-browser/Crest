@@ -21,26 +21,16 @@ struct BrowserSpaceMenuFollower {
 
     // MARK: - Actions - Following
 
-    /// Does what the row chosen in the menu of `space` asked for. A row that
-    /// starts a Sub-Space asks for its look and its name together, which is
-    /// one page here.
-    func follow(_ actions: [PlatformAction], from space: SpaceModel) {
-        let opened = actions.lazy.compactMap { action -> UUID? in
-            if case .openSpaceAppearance(let asked) = action { asked.spaceID } else { nil }
-        }.first
-        let renamed = actions.lazy.compactMap { action -> UUID? in
-            if case .beginSpaceRename(let asked) = action { asked.spaceID } else { nil }
-        }.first
-        switch (opened, renamed) {
-        case (let added?, .some): showAddedSubSpace(added)
-        case (let opened?, nil): editAppearance(opened)
-        case (nil, let renamed?): rename(renamed)
-        case (nil, nil): for action in actions { ask(action, about: space) }
-        }
+    /// Follows each request once, including the single editor a new Sub-Space opens.
+    func follow(_ actions: [MenuReply], from space: SpaceModel) {
+        for action in actions { ask(action, about: space) }
     }
 
-    private func ask(_ action: PlatformAction, about space: SpaceModel) {
+    private func ask(_ action: MenuReply, about space: SpaceModel) {
         switch action {
+        case .openSpaceAppearance(let asked): editAppearance(asked.spaceID)
+        case .beginSpaceRename(let asked):
+            if asked.opensAppearance { showAddedSubSpace(asked.spaceID) } else { rename(asked.spaceID) }
         case .confirmJoinSpaceGroup(let asked):
             requestGroupChange(
                 BrowserSpaceGroupChange(
@@ -86,11 +76,9 @@ struct BrowserSpaceSettingsMenuRows<Question: Query>: View where Question.Answer
     // MARK: - Actions - Presentation
 
     var body: some View {
-        CoreMenuRows(
-            rows: rows, space: { $0.destinationSpaceID.flatMap { browser.spaceModel($0)?.identity } },
-            choose: { choice in
-                let assignment = BrowserSpaceRuntimeAssignment(space: space)
-                follower.follow(browser.choose(choice, matching: assignment), from: space)
-            })
+        CoreMenuRows(rows: rows) { choice in
+            let assignment = BrowserSpaceRuntimeAssignment(space: space)
+            follower.follow(browser.choose(choice, matching: assignment), from: space)
+        }
     }
 }

@@ -1,4 +1,4 @@
-import type { QuitWithDownloadsAsked } from "@crest/contracts";
+import { AnswerQuitWithDownloads, type QuitWithDownloadsAsked } from "@crest/contracts";
 
 import type { QuestionDetail } from "../questions/QuestionDetail";
 import { QuitButton } from "./QuitButton";
@@ -14,11 +14,6 @@ import type { QuitQuestions } from "./QuitQuestions.svelte";
 export class QuitWithDownloads extends QuitQuestion {
     // #region Variables
 
-    private readonly questions: QuitQuestions;
-
-    /** What the core asked. */
-    public readonly asked: QuitWithDownloadsAsked;
-
     public readonly title: string;
     public readonly warns = true;
     public readonly elementId: string;
@@ -33,9 +28,7 @@ export class QuitWithDownloads extends QuitQuestion {
     // #region Constructors
 
     public constructor(questions: QuitQuestions, asked: QuitWithDownloadsAsked) {
-        super();
-        this.questions = questions;
-        this.asked = asked;
+        super(questions, asked.promptId);
         this.title =
             asked.liveDownloads === 1
                 ? "Quit and cancel the download in progress?"
@@ -49,15 +42,7 @@ export class QuitWithDownloads extends QuitQuestion {
     // #region Actions - Answering
 
     public answer(quits: boolean): void {
-        this.questions.answerDownloads(this, quits);
-    }
-
-    // #endregion
-
-    // #region Actions - Settling
-
-    public override isSettledBy(promptId: string): boolean {
-        return promptId === this.asked.promptId;
+        void this.questions.answer(this, AnswerQuitWithDownloads({ promptId: this.promptId, quits }));
     }
 
     // #endregion

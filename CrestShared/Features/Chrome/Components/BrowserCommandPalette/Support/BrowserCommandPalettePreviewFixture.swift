@@ -90,14 +90,13 @@ enum BrowserCommandPalettePreviewFixture {
     static let tabItem = item(tabRow, at: 1)
     static let commandItem = item(commandRow, at: 2)
 
-    private static func item(_ row: PaletteRow, at index: Int) -> BrowserCommandPaletteItem {
-        BrowserCommandPaletteItem(
-            index: index,
-            ranked: PaletteRankedRow(
-                id: String(index), row: row,
-                primary: PaletteKeyChoice(modifiers: [], opening: .here, move: .paletteNextMove(PaletteNextMove())),
-                alternates: [], forget: nil, isProminent: index == 0, showsCategory: false,
-                editableAddress: row.address))
+    private static func item(_ row: PaletteRow, at index: Int) -> PaletteRankedRow {
+        PaletteRankedRow(
+            id: String(index), index: index, previous: index, next: index, previousSection: index, nextSection: index,
+            row: row,
+            primary: PaletteKeyChoice(modifiers: [], opening: .here, move: .paletteNextMove(PaletteNextMove())),
+            alternates: [], forget: nil, isProminent: index == 0, showsCategory: false,
+            editableAddress: row.address)
     }
 
     static func model(query: String) -> BrowserCommandPaletteModel {

@@ -19,10 +19,13 @@ public sealed record ClearLibrary(Guid WorkspaceId, Guid SpaceId, UtilitySurface
         if (Selection.Downloads.Count == 0 || !Surface.Includes(UtilitySurface.Downloads)) return;
 
         var records = Reviewed(Selection.Downloads);
-        var ids = app.Downloads.Ledger.Items.Where(item => item.ProfileId == space.ProfileId && !item.Phase.IsLive
-            && records.Contains((item.Id, item.CreatedAt.ToUnixTimeMilliseconds()))).Select(item => item.Id).ToArray();
+        var removed = app.Downloads.Ledger.RemoveWhere(item => item.ProfileId == space.ProfileId && !item.Phase.IsLive
+            && records.Contains((item.Id, item.CreatedAt.ToUnixTimeMilliseconds())));
+        if (removed.Count == 0) return;
         var turn = new CoreTurn(app, changes);
-        foreach (var id in ids) turn.Commit(new RemoveDownload(id));
+        foreach (var item in removed) app.EngineDownloads.Remove(item.Id, turn);
+        Downloads.Removed(removed, changes);
+        app.ClosePreparations.DownloadsChanged(turn);
     }
 
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
@@ -43,8 +46,11 @@ public sealed record ClearLibrary(Guid WorkspaceId, Guid SpaceId, UtilitySurface
         return edits.Count == 0 ? null : new(turn.Basis.Replacing([.. edits]), SyncStaging.Deletion);
     }
 
-    private static HashSet<(Guid, long)> Reviewed(IReadOnlyList<LibraryRecord> records) =>
-        records.Select(record => (record.Id, record.Date.ToUnixTimeMilliseconds())).ToHashSet();
+    private static HashSet<(Guid, long)> Reviewed(IReadOnlyList<LibraryRecord> records) {
+        HashSet<(Guid, long)> reviewed = [with(capacity: records.Count)];
+        foreach (var record in records) reviewed.Add((record.Id, record.Date.ToUnixTimeMilliseconds()));
+        return reviewed;
+    }
 
     #endregion
 }

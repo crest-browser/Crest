@@ -8,7 +8,20 @@ public sealed record CarriedSplit(Guid GroupId, IReadOnlyList<Guid> MemberTabIds
 
     internal override CarryRowId Row => new(SidebarRowKind.Split, GroupId);
 
+    internal override IReadOnlyList<CarryRowId> Picks => [.. MemberTabIds.Select(id => new CarryRowId(SidebarRowKind.Tab, id))];
+
     internal override bool MorphsIntoTarget => false;
+
+    #endregion
+
+    #region Actions - Lifting
+
+    internal override SidebarLiftSource? SourceIn(SpaceState space) {
+        foreach (var list in space.Sidebar.Lists)
+            if (list.Rows.Any(row => row.Id == GroupId && row.Kind.GroupsTabs && row.Members.SequenceEqual(MemberTabIds)))
+                return new(space.ProfileId, this, new(list.Section, list.FolderId), null);
+        return null;
+    }
 
     #endregion
 

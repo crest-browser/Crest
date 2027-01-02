@@ -38,8 +38,8 @@ public sealed record CannotBecomeGroup(Guid FolderId) : Rejection;
 
 #region Rejections - Tidy
 
-/// Tidy files only an open tab outside every folder, group and split, and each
-/// one in at most one of the topics it found.
+/// Tidy files only a loose open page with a host, and each one in at most
+/// one of the topics it found.
 public sealed record TabCannotBeTidied(Guid TabId) : Rejection;
 
 /// A topic Tidy found holds fewer than two tabs.

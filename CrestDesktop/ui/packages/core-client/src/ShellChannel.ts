@@ -14,6 +14,7 @@ import type {
 import { ShellPageMenu } from "./ShellPageMenu";
 import type { ShellRequest } from "./ShellRequest";
 import { ShellRequestNotSent } from "./ShellRequestNotSent";
+import { WireBase64 } from "./WireBase64";
 
 // #region Types
 
@@ -67,7 +68,6 @@ export class ShellChannel {
 
     private static readonly chromeProtocol = "chrome:";
     private static readonly messageName = "crestCore";
-    private static readonly base64ChunkSize = 0x8000;
     private static readonly utf8Decoder = new TextDecoder();
 
     // #endregion
@@ -105,12 +105,12 @@ export class ShellChannel {
         this.host.crestCoreReply = (id, status, bytes) => {
             const resolve = this.pending.get(id);
             this.pending.delete(id);
-            resolve?.({ status, bytes: this.decodeBytes(bytes) });
+            resolve?.({ status, bytes: WireBase64.decode(bytes) });
         };
         this.host.crestCoreChanges = (status, bytes) =>
-            receiver.deliverChanges({ status, bytes: this.decodeBytes(bytes) });
+            receiver.deliverChanges({ status, bytes: WireBase64.decode(bytes) });
         this.host.crestEnginePresentation = (bytes, bounds) =>
-            receiver.deliverPresentation(this.decodeBytes(bytes), bounds);
+            receiver.deliverPresentation(WireBase64.decode(bytes), bounds);
         this.host.crestSidePanelsChanged = () => receiver.deliverSidePanelsChanged();
         this.host.crestPageZoomChanged = (pageId, factor) => receiver.deliverPageZoom(pageId, factor);
         this.host.crestPageZoomStep = (pageId, zoomIn) => receiver.deliverPageZoomStep(pageId.toLowerCase(), zoomIn);
@@ -204,23 +204,6 @@ export class ShellChannel {
     // #endregion
 
     // #region Actions - Encoding
-
-    /** Base64-encodes binary contract bytes for WebUI transport. */
-    public encodeBytes(bytes: Uint8Array): string {
-        let text = "";
-        for (let start = 0; start < bytes.length; start += ShellChannel.base64ChunkSize) {
-            text += String.fromCharCode(...bytes.subarray(start, start + ShellChannel.base64ChunkSize));
-        }
-        return btoa(text);
-    }
-
-    /** Base64-decodes a WebUI string into raw binary contract bytes. */
-    public decodeBytes(text: string): Uint8Array {
-        const binary = atob(text);
-        const bytes = new Uint8Array(binary.length);
-        for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-        return bytes;
-    }
 
     /** Decodes UTF-8 reply bytes into a string. */
     public decodeText(bytes: Uint8Array): string {

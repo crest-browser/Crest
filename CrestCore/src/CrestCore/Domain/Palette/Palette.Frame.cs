@@ -10,21 +10,20 @@ public sealed partial class Palette {
         var answer = Answer(question, remote);
         string text = answer.Entry?.Text ?? question.Text;
         var rows = new PaletteProjection(origin, platform, context, text);
-        PaletteMove? entry = answer.Entry?.Provider is { } provider ? PaletteProjection.Enter(provider, text)
-            : answer.Entry?.Scope is { } scope ? PaletteProjection.Enter(scope, text) : null;
-        return new(rows.Groups(answer.Groups), Continuation(answer.Completion), TabChoices(answer),
-            [.. answer.MatchingProviders.Select(PaletteProjection.Chip)],
-            entry, answer.SuggestionAddress, PaletteProjection.Field(answer.Entry?.Provider ?? question.Provider,
-                answer.Entry?.Scope ?? question.Scope));
+        var search = (answer.Entry?.Provider ?? question.Provider) is { } provider ? PaletteProjection.Enter(provider)
+            : (answer.Entry?.Scope ?? question.Scope) is { } scope ? PaletteProjection.Enter(scope) : null;
+        var groups = rows.Groups(answer.Groups);
+        return new(groups, Continuation(answer.Completion), TabChoices(answer), [.. answer.MatchingProviders.Select(PaletteProjection.Chip)],
+            search, answer.Entry?.Text, answer.SuggestionAddress, rows.LocationIndex);
     }
 
     /// Builds the three Tab moves using the current provider preference and the shared ranker's offers.
     private PaletteTabChoices TabChoices(PaletteAnswer answer) {
         var next = new PaletteNextMove();
         var offered = Preferences.SearchesSitesWithTab ? answer.OfferedSearch : null;
-        var provider = offered is not null ? PaletteProjection.Enter(offered.Provider, "") : null;
+        var provider = offered is not null ? PaletteProjection.Enter(offered.Provider) : null;
         PaletteMove without = (PaletteMove?)provider
-            ?? (answer.OfferedScope is { } scope ? PaletteProjection.Enter(scope, "") : next);
+            ?? (answer.OfferedScope is { } scope ? PaletteProjection.Enter(scope) : next);
         PaletteMove with = offered?.BeatsCompletion == true ? provider! : new PaletteAcceptMove();
         return new(with, without, next);
     }

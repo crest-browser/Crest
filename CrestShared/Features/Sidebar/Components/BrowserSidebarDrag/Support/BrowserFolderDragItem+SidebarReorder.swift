@@ -5,9 +5,6 @@ extension BrowserFolderDragItem: BrowserSidebarDraggedItem {
 
     var rowID: BrowserSidebarReorderItemID { .folder(folderID) }
 
-    /// Lifting a folder's row alone picks the folder with all it holds.
-    var rowPicks: (tabIDs: [UUID], folderIDs: [UUID]) { ([], [folderID]) }
-
     var firstSelectionID: BrowserSelectionItemID? { .folder(folderID) }
 
     var carried: CarriedItem { .carriedFolder(CarriedFolder(folderID: folderID)) }
@@ -18,16 +15,6 @@ extension BrowserFolderDragItem: BrowserSidebarDraggedItem {
     var showsFolderNestOutline: Bool { true }
 
     // MARK: - Actions - Lifting
-
-    func selecting(_ request: BrowserCapturedSelection?) -> BrowserSidebarReorderItem {
-        var item = self
-        item.selection = request
-        return .folder(item)
-    }
-
-    func rowSelection(from selected: SelectedTabs) -> TabSelection? {
-        selected.selection
-    }
 
     @MainActor
     func stands(

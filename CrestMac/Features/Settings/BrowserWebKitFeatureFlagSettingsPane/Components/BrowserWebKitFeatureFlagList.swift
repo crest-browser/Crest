@@ -71,7 +71,6 @@ private struct BrowserWebKitFeatureFlagTableView: NSViewRepresentable {
         context.coordinator.attach(to: tableView)
 
         scrollView.documentView = tableView
-        context.coordinator.update(groups: groups, overrides: overrides, setOverride: setOverride)
         return scrollView
     }
 
@@ -83,7 +82,7 @@ private struct BrowserWebKitFeatureFlagTableView: NSViewRepresentable {
         coordinator.detach()
     }
 
-    enum Row: Equatable {
+    enum Row {
         case header(BrowserWebKitFeatureCategory)
         case flag(BrowserWebKitFeatureFlag, isLastInSection: Bool)
     }
@@ -95,6 +94,7 @@ private struct BrowserWebKitFeatureFlagTableView: NSViewRepresentable {
         private static let headerHeight: CGFloat = 34
 
         weak var tableView: NSTableView?
+        private var groups: [BrowserWebKitFeatureFlagGroup] = []
         private var rows: [Row] = []
         private var overrides: [String: BrowserWebKitFeatureFlagOverride] = [:]
         private var setOverride: @MainActor (BrowserWebKitFeatureFlagOverride?, BrowserWebKitFeatureFlag) -> Void
@@ -156,41 +156,31 @@ private struct BrowserWebKitFeatureFlagTableView: NSViewRepresentable {
             setOverride: @escaping @MainActor (BrowserWebKitFeatureFlagOverride?, BrowserWebKitFeatureFlag) -> Void
         ) {
             self.setOverride = setOverride
-            var nextRows: [Row] = []
-            nextRows.reserveCapacity(groups.reduce(0) { $0 + 1 + $1.flags.count })
-            for group in groups {
-                nextRows.append(.header(group.category))
-                let lastID = group.flags.last?.id
-                for flag in group.flags {
-                    nextRows.append(.flag(flag, isLastInSection: flag.id == lastID))
-                }
-            }
-            let rowsChanged = nextRows != rows
-            let overridesChanged = overrides != self.overrides
-            self.rows = nextRows
-            self.overrides = overrides
-
             guard let tableView else { return }
-            if rowsChanged {
-                tableView.reloadData()
-            } else if overridesChanged {
-                let visible = tableView.rows(in: tableView.visibleRect)
-                if visible.length > 0 {
-                    let range = visible.location..<(visible.location + visible.length)
-                    for rowIndex in range {
-                        guard rows.indices.contains(rowIndex),
-                            case .flag(let flag, let isLast) = rows[rowIndex],
-                            let cell = tableView.view(atColumn: 0, row: rowIndex, makeIfNecessary: false)
-                                as? FeatureFlagRowCell
-                        else { continue }
-                        cell.configure(
-                            flag: flag,
-                            currentOverride: overrides[flag.key],
-                            showsDivider: !isLast
-                        ) { [weak self] next in
-                            self?.setOverride(next, flag)
-                        }
+            let previous = self.overrides
+            self.overrides = overrides
+            if self.groups != groups {
+                self.groups = groups
+                rows.removeAll(keepingCapacity: true)
+                rows.reserveCapacity(groups.reduce(0) { $0 + 1 + $1.flags.count })
+                for group in groups {
+                    rows.append(.header(group.category))
+                    let lastID = group.flags.last?.id
+                    for flag in group.flags {
+                        rows.append(.flag(flag, isLastInSection: flag.id == lastID))
                     }
+                }
+                tableView.reloadData()
+            } else if previous != overrides {
+                let visible = tableView.rows(in: tableView.visibleRect)
+                guard visible.length > 0 else { return }
+                let changed = IndexSet(
+                    (visible.location..<NSMaxRange(visible)).filter { index in
+                        guard rows.indices.contains(index), case .flag(let flag, _) = rows[index] else { return false }
+                        return previous[flag.key] != overrides[flag.key]
+                    })
+                if !changed.isEmpty {
+                    tableView.reloadData(forRowIndexes: changed, columnIndexes: IndexSet(integer: 0))
                 }
             }
         }
@@ -367,7 +357,7 @@ private final class FeatureFlagRowCell: NSTableCellView {
             stateButton.setAccessibilityValue(buttonTitle)
         }
         if textChanged || titleChanged {
-            stateButton.setAccessibilityLabel("State for \(flag.name)")
+            stateButton.setAccessibilityLabel(String(localized: "State for \(flag.name)"))
             var detailsParts = [flag.status.title]
             if !flag.details.isEmpty {
                 detailsParts.append(flag.details)

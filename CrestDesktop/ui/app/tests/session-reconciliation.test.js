@@ -36,9 +36,9 @@ const list = (section, folder, ...ids) => ({
     })),
     tabCount: ids.length,
 });
-const space = (id, membership = null) => ({
+const space = (id) => ({
     id,
-    membership,
+    membership: null,
     folders: [],
     tabs: [],
     history: [],
@@ -100,19 +100,24 @@ test("a folder keeps one inside as it moves between sections, so a later edit is
     shows(emptied, emptied, [folderId]);
 });
 
-test("a Space that arrives again whole goes after the Spaces that stay, unless the core names the order", () => {
-    const holds = (expected, added, removed, order = null) =>
-        deliver(contracts.SpacesChanged({ workspaceId, added, removed, order }), (delivery) => {
-            const workspace = state.workspaces.get(workspaceId);
-            assert.deepEqual(workspace.order, expected, delivery);
-            assert.deepEqual([...workspace.spaces.keys()].toSorted(), expected.toSorted(), delivery);
-            for (const arrived of added) assert.equal(workspace.spaces.get(arrived.id), arrived, delivery);
-        });
-
-    const joined = space("B", { primaryId: "C", sharedProfileId: null, modifiedAt: new Date(0) });
-    holds(["A", "C", "B", "D"], [joined, space("D")], ["B"]);
-    holds(["B", "A", "C", "D"], [space("B")], ["B"], ["B", "A", "C", "D"]);
-    holds(["B", "C", "D"], [], ["A"]);
+test("a retained Space takes its new group and keeps its records as the core orders the Spaces", () => {
+    const held = state.space(workspaceId, "A");
+    const membership = { primaryId: "B", sharedProfileId: "profile", modifiedAt: new Date(0) };
+    const update = { spaceId: "A", membership, profileId: "profile", pinOwnerId: "B" };
+    const added = [space("B"), space("D")];
+    const order = ["D", "B", "A"];
+    const change = contracts.SpacesChanged({ workspaceId, added, removed: ["B", "C"], order, memberships: [update] });
+    deliver(change, (delivery) => {
+        const workspace = state.workspaces.get(workspaceId);
+        assert.deepEqual(workspace.order, order, delivery);
+        assert.deepEqual([...workspace.spaces.keys()].toSorted(), order.toSorted(), delivery);
+        for (const arrived of added) assert.equal(workspace.spaces.get(arrived.id), arrived, delivery);
+        const joined = workspace.spaces.get("A");
+        assert.equal(joined.membership, membership, delivery);
+        assert.equal(joined.profileId, "profile", delivery);
+        assert.equal(joined.pinOwnerId, "B", delivery);
+        assert.equal(joined.sidebar, held.sidebar, delivery);
+    });
 });
 
 test("a Space's records follow each change's own placement, and an order when the change names one", () => {
@@ -140,4 +145,42 @@ test("a Space's records follow each change's own placement, and an order when th
         recorded: [record("4", "again")],
         order: ["1", "4", "2"],
     });
+});
+
+test("a same-address reload rejects the previous document's audio and artwork", async () => {
+    const { PageMediaSessions } = await server.ssrLoadModule("/src/shell/TabStatus/PageMediaSessions.svelte.ts");
+    const media = new PageMediaSessions();
+    const sent = [];
+    const core = { state, request: async () => true, sendQuietly: async (intent) => sent.push(intent) };
+    const location = "https://player.test/";
+    const commit = (mediaDocument) => {
+        const page = { id: "page", workspaceId, live: { url: location }, mediaDocument };
+        state.pages.set(page.id, page);
+        media.follow(core, workspaceId, [page]);
+    };
+    const artwork = new Uint8Array([1]);
+    const report = {
+        pageId: "page",
+        document: "old",
+        location,
+        sequence: 1n,
+        active: true,
+        playback: contracts.MediaPlayback.Playing,
+        audible: true,
+        muted: false,
+        actions: [],
+        artwork,
+    };
+    commit("old");
+    media.mediaSessionChanged(report, core);
+    assert.equal(media.artwork("page", "old"), artwork);
+    commit("new");
+    media.mediaSessionChanged({ ...report, sequence: 2n }, core);
+    assert.equal(media.audio("page"), null);
+    assert.equal(media.artwork("page", "old"), null);
+    media.mediaSessionChanged({ ...report, document: "new" }, core);
+    assert.deepEqual(
+        sent.map((intent) => intent.document),
+        ["old", "new"],
+    );
 });

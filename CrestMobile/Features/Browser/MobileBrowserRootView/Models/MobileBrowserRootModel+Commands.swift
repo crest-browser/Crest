@@ -19,17 +19,14 @@ extension MobileBrowserRootModel {
 
     // MARK: - Actions - Opening
 
-    /// Opens `url` as a new tab in the Space `spaceID`, unlocking the Space
-    /// first, and shows it there.
-    func openPage(_ url: URL?, inSpace spaceID: UUID) {
-        guard let url, ExternalWebLink.accepts(url), let space = browser.spaceModel(spaceID) else { return }
+    /// Capture the profile before unlocking. A regrouped Space no longer receives the link.
+    func openPage(_ url: URL, in space: SpaceModel) {
+        let assignment = BrowserSpaceRuntimeAssignment(space: space)
         Task {
-            guard await spaceAccess.unlock(space) else { return }
-            guard browser.openNewTab(url: url, matching: BrowserSpaceRuntimeAssignment(space: space)) != nil else {
+            guard await spaceAccess.unlock(space), browser.openNewTab(url: url, matching: assignment) != nil else {
                 return
             }
-            pages.selectAndNavigate(to: url.absoluteString)
-            navigation.selectTab()
+            activateSelectedTab()
         }
     }
 

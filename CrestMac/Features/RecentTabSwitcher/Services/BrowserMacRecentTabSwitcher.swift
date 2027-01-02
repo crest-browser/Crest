@@ -1,20 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// The recent tabs while a Most Recent Tab shortcut is held: it begins on the
-/// shortcut's key, follows the keys and the release of its modifiers, shows
-/// the panel over the window once the hold lasts, and switches or cancels as
-/// the person ends it. It also starts each window's small pictures of its
-/// tabs once the window is in use.
+/// The recent tabs while a Most Recent Tab shortcut is held. The core keeps
+/// the hold: which tab is highlighted, when the panel shows and what each key
+/// does. This tells it the keys and releases AppKit hears, and shows the panel
+/// over the window while the core says so. It also starts each window's small
+/// pictures of its tabs once the window is in use.
 @MainActor
 final class BrowserMacRecentTabSwitcher {
-    // MARK: - Static Variables
-
-    /// How long the modifier is held before the panel shows.
-    private static let showDelay: Duration = .milliseconds(250)
-    /// How often the open panel reads the window's list again.
-    private static let refreshInterval: Duration = .milliseconds(250)
-
     // MARK: - Types
 
     /// A hold in progress.
@@ -23,9 +16,8 @@ final class BrowserMacRecentTabSwitcher {
         let window: NSWindow
         let chrome: BrowserChromeState
         let actions: BrowserCommandActions
-        let space: BrowserSpaceRuntimeAssignment
-        var isPresented = false
-        var tasks: [Task<Void, Never>] = []
+        /// What the window showed when the core last said something of the hold.
+        var shown: WindowState
     }
 
     // MARK: - Variables
@@ -43,7 +35,7 @@ final class BrowserMacRecentTabSwitcher {
         self.shell = shell
         monitors = [
             NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
-                self?.modifiersChanged(ShortcutModifiers(event.modifierFlags))
+                self?.modifiersChanged(to: ShortcutModifiers(event.modifierFlags))
                 return event
             } as Any,
             NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
@@ -57,19 +49,15 @@ final class BrowserMacRecentTabSwitcher {
                 [weak self] note in
                 let window = (note.object as AnyObject?).map(ObjectIdentifier.init)
                 MainActor.assumeIsolated {
-                    guard let self, window == self.hold.map({ ObjectIdentifier($0.window) }) else { return }
-                    // The close's confirmation sheet takes the key window while
-                    // its answer is pending, without ending the held switcher.
-                    if let hold = self.hold, hold.model.session.pendingCloseItem != nil,
-                        hold.window.attachedSheet != nil
-                    {
-                        return
-                    }
-                    self.end(.cancel)
+                    guard let self, let hold = self.hold, window == ObjectIdentifier(hold.window) else { return }
+                    // The question of a page asked to close takes the key
+                    // window until it is answered, and the hold stays.
+                    guard !hold.model.held.isClosing || hold.window.attachedSheet == nil else { return }
+                    self.release()
                 }
             },
             center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) {
-                [weak self] _ in MainActor.assumeIsolated { self?.end(.cancel) }
+                [weak self] _ in MainActor.assumeIsolated { self?.release() }
             },
             center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) {
                 [weak self] _ in
@@ -78,200 +66,119 @@ final class BrowserMacRecentTabSwitcher {
                     if let hold = self.hold, let keyWindow = NSApp.keyWindow,
                         keyWindow !== hold.window, keyWindow.sheetParent !== hold.window
                     {
-                        self.end(.cancel)
+                        self.release()
                     }
                     self.followKeyWindow()
                 }
             },
-            center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) {
-                [weak self] note in
-                let window = (note.object as AnyObject?).map(ObjectIdentifier.init)
-                MainActor.assumeIsolated {
-                    guard let self, window == self.hold.map({ ObjectIdentifier($0.window) }) else { return }
-                    self.end(.cancel)
-                }
-            },
         ]
+        shell.application?.browser.core.follow(HeldRecentTabsChanged.self, owner: self) { [weak self] change in
+            guard let self, change.windowID == self.hold?.model.browser.windowID else { return }
+            self.follow(change.held)
+        }
         followKeyWindow()
     }
 
     // MARK: - Actions - Holding
 
-    /// Begins a hold for `direction`'s command, and answers whether it did.
-    /// Nothing begins while the preference is off, in a window without a
-    /// list, or when the shortcut has no modifier to hold; the command then
-    /// jumps at once.
-    func begin(direction: RecentTabSwitchDirection) -> Bool {
-        guard hold == nil, BrowserAppPreferenceStore.shared.showsRecentTabs, let shell, let windows = shell.windows,
-            let context = windows.activeContext,
-            let window = NSApp.keyWindow, let shortcuts = shell.application?.shortcuts
+    /// Begins a hold for `command`'s keys in the key window, and answers
+    /// whether the core holds its tabs now. The command jumps at once
+    /// otherwise.
+    func begin(_ command: BrowserCommand) -> Bool {
+        guard hold == nil, let windows = shell?.windows, let context = windows.activeContext,
+            let window = NSApp.keyWindow
         else { return false }
-        let forward = shortcuts.shortcut(for: .mostRecentTab)
-        let backward = shortcuts.shortcut(for: .mostRecentTabBackward)
-        let isForward = direction == .forward
-        guard let binding = isForward ? forward : backward else { return false }
-        let other = isForward ? backward : forward
-        guard let space = context.browser.shownSpace else { return false }
-        let items = context.browser.recentTabItems()
-        guard !items.isEmpty,
-            let session = RecentTabSwitcherSession(
-                direction: direction, binding: binding, otherBinding: other, items: items,
-                rightToLeft: window.contentView?.userInterfaceLayoutDirection == .rightToLeft)
-        else { return false }
-        let model = RecentTabSwitcherModel(
-            session: session, browser: context.browser, snapshots: pictures(for: context))
-        model.commit = { [weak self] index in self?.commit(index: index) }
-        model.announce = { [weak self] text in self?.announce(text) }
+        let browser = context.browser
+        let isRightToLeft = window.contentView?.userInterfaceLayoutDirection == .rightToLeft
+        let changes = try? browser.core.send(
+            HoldRecentTabs(
+                windowID: browser.windowID, command: command,
+                layoutDirection: isRightToLeft ? .rightToLeft : .leftToRight))
+        guard let held = changes?.compactMap(\.heldRecentTabsChanged).last?.held else { return false }
         hold = Hold(
-            model: model, window: window, chrome: context.chrome, actions: windows.keyActions,
-            space: BrowserSpaceRuntimeAssignment(space: space))
-        hold?.tasks = [
-            Task { [weak self] in
-                try? await Task.sleep(for: Self.showDelay)
-                guard !Task.isCancelled else { return }
-                self?.showDelayElapsed()
-            },
-            Task { [weak self] in
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: Self.refreshInterval)
-                    guard !Task.isCancelled else { return }
-                    self?.refresh()
-                }
-            },
-        ]
+            model: RecentTabSwitcherModel(held: held, browser: browser, snapshots: pictures(for: context)),
+            window: window, chrome: context.chrome, actions: windows.keyActions, shown: browser.window)
         return true
     }
 
     /// Takes a key down while a hold is on, and answers whether the switcher
-    /// took it from the page.
+    /// took it from the page: every key while the panel is up, and before it
+    /// only one that did something.
     func handleKeyDown(_ event: NSEvent) -> Bool {
         guard let hold, NSApp.modalWindow == nil, hold.window.attachedSheet == nil else { return false }
-        guard let shortcut = BrowserShortcut(event: event) else { return hold.model.session.isShowing }
-        let response = hold.model.session.keyDown(shortcut, isRepeat: event.isARepeat)
-        if let item = response.itemToClose {
-            close(item, in: hold)
-        } else if let outcome = response.outcome {
-            end(outcome)
-        } else {
-            updatePresentation()
-        }
-        return response.isConsumed
+        let before = hold.model.held
+        guard let keys = BrowserShortcut(event: event)?.keys else { return before.isShown }
+        send(PressHeldRecentTabsKey(windowID: hold.model.browser.windowID, keys: keys, isRepeat: event.isARepeat))
+        guard keys.modifiers.isSuperset(of: before.modifiers) else { return false }
+        return before.isShown || self.hold?.model.held != before
     }
 
-    // MARK: - Actions - Closing
-
-    private func close(_ item: RecentTabItem, in current: Hold) {
-        let request = CloseRecentTab(
-            requestID: UUID(), windowID: current.model.browser.windowID, heldSpaceID: current.space.spaceID,
-            spaceID: item.spaceID, tabID: item.focusedTabID, isLastHeld: current.model.session.items.count == 1)
-        current.model.browser.core.prepareToClose(request) { [weak self] closed in
-            if closed { current.actions.pages.select() }
-            guard let self, self.hold?.model === current.model else { return }
-            if let outcome = current.model.session.closeCompleted(
-                item, succeeded: closed, currentItems: current.model.browser.recentTabItems())
-            {
-                self.end(outcome)
-            } else {
-                self.updatePresentation()
-            }
-        }
-    }
-
-    // MARK: - Actions - Events
-
-    private func modifiersChanged(_ modifiers: ShortcutModifiers) {
+    private func modifiersChanged(to down: ShortcutModifiers) {
         guard let hold else { return }
-        if let outcome = hold.model.session.modifiersChanged(to: modifiers) {
-            end(outcome)
-        } else {
-            updatePresentation()
-        }
-    }
-
-    private func showDelayElapsed() {
-        guard let hold else { return }
-        let modifiers = ShortcutModifiers(NSEvent.modifierFlags)
-        if let outcome = hold.model.session.showDelayElapsed(modifiers: modifiers) {
-            end(outcome)
-        } else {
-            updatePresentation()
-        }
+        send(ChangeHeldRecentTabsModifiers(windowID: hold.model.browser.windowID, down: down))
     }
 
     /// Clicks outside the open panel close it and go no further.
     private func mouseDown(_ event: NSEvent) -> Bool {
         guard let hold, NSApp.modalWindow == nil, hold.window.attachedSheet == nil else { return false }
-        if hold.isPresented, event.window === hold.window, let content = hold.window.contentView {
+        let isShown = hold.model.held.isShown
+        if isShown, event.window === hold.window, let content = hold.window.contentView {
             var point = content.convert(event.locationInWindow, from: nil)
             if !content.isFlipped { point.y = content.bounds.height - point.y }
             if hold.model.panelFrame.contains(point) { return false }
         }
-        let consumed = hold.isPresented
-        end(.cancel)
-        return consumed
+        release()
+        return isShown
     }
 
-    private func commit(index: Int) {
-        guard let hold, hold.model.session.pendingCloseItem == nil, hold.model.session.items.indices.contains(index)
-        else { return }
-        hold.model.session.highlight(index: index)
-        end(hold.model.session.finish())
-    }
-
-    /// Reads the window's list again, so a closed tab leaves the panel.
-    private func refresh() {
+    /// Lets go of the held tabs without switching.
+    private func release() {
         guard let hold else { return }
-        guard
-            hold.model.browser.selectedUnlockedSpace(
-                matching: hold.space, accessController: hold.actions.spaceAccess) != nil
-        else {
-            end(.cancel)
-            return
-        }
-        if let outcome = hold.model.session.refresh(items: hold.model.browser.recentTabItems()) {
-            end(outcome)
-        } else {
-            updatePresentation()
-        }
+        send(ReleaseHeldRecentTabs(windowID: hold.model.browser.windowID))
     }
 
-    // MARK: - Actions - Ending
-
-    private func end(_ outcome: RecentTabSwitcherSession.Outcome) {
-        guard let ended = hold else { return }
-        hold = nil
-        for task in ended.tasks { task.cancel() }
-        if ended.isPresented { ended.chrome.recentTabs = nil }
-        guard case .commit(let item) = outcome else { return }
-        ended.actions.selectRecentTab(item)
+    private func send(_ intent: some Intent) {
+        _ = try? hold?.model.browser.core.send(intent)
     }
 
-    // MARK: - Actions - Panel
+    // MARK: - Actions - Following
 
-    private func updatePresentation() {
+    /// Shows what the core says of the hold, or that it is over when `held` is
+    /// nil, and the tab the window shows by then.
+    private func follow(_ held: HeldRecentTabs?) {
         guard var current = hold else { return }
-        guard current.model.session.presentsPanel else {
-            if current.isPresented {
-                current.chrome.recentTabs = nil
-                current.isPresented = false
-                hold = current
+        let browser = current.model.browser
+        let before = current.model.held
+        let moved = browser.window != current.shown
+        let origin = current.shown.shownSpaceID
+        current.shown = browser.window
+        if let held { current.model.held = held }
+        hold = held == nil ? nil : current
+        current.chrome.recentTabs = held?.isShown == true ? current.model : nil
+        if moved {
+            browser.showsAnew()
+            // An item can stand in another Space of the shown one's group.
+            if browser.selectedSpaceID != origin {
+                browser.willLeaveSpace?()
+                browser.followSpaceMove(from: origin, direction: nil)
             }
-            return
+            current.actions.pages.select()
         }
-        guard !current.isPresented else { return }
-        if let item = current.model.session.items.first {
-            current.model.snapshots.capture(item.tabIDs, refreshing: true)
+        guard let held, held.isShown else { return }
+        if !before.isShown {
+            if let item = held.items.first { current.model.snapshots.capture(item.tabIDs, refreshing: true) }
+            // A release Crest never heard ends the hold as the panel appears.
+            let down = ShortcutModifiers(NSEvent.modifierFlags)
+            guard down.isSuperset(of: held.modifiers) else { return modifiersChanged(to: down) }
         }
-        current.isPresented = true
-        hold = current
-        current.chrome.recentTabs = current.model
-        announce(current.model.spokenTitle(at: current.model.session.highlightedIndex))
+        guard !before.isShown || before.highlighted != held.highlighted || before.items != held.items else { return }
+        announce(current.model.spokenTitle(at: held.highlighted), in: current.window)
     }
 
-    private func announce(_ text: String) {
-        guard let hold, hold.isPresented, !text.isEmpty else { return }
+    private func announce(_ text: String, in window: NSWindow) {
+        guard !text.isEmpty else { return }
         NSAccessibility.post(
-            element: hold.window, notification: .announcementRequested,
+            element: window, notification: .announcementRequested,
             userInfo: [
                 .announcement: text,
                 .priority: NSAccessibilityPriorityLevel.high.rawValue,

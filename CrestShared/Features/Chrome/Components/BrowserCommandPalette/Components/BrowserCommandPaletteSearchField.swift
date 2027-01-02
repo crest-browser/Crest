@@ -84,20 +84,20 @@ struct BrowserCommandPaletteSearchField: View {
     /// accept the completion, or enter the provider or scope the text names.
     @ViewBuilder
     private var offer: some View {
-        if let offer = model.providerOffer {
+        if let offer = model.searchOffer, let provider = offer.provider {
             Button {
-                model.takeOffer(.paletteProviderMove(offer))
+                model.takeOffer(.paletteNarrowMove(offer))
             } label: {
                 HStack(spacing: CrestSpacing.small) {
                     BrowserSearchProviderPill(
-                        provider: offer.provider, isInteractive: true, profileID: model.space?.profileID)
+                        provider: provider, isInteractive: true, profileID: model.space?.profileID)
                     tabHint
                         .foregroundStyle(.secondary)
                 }
             }
             .buttonStyle(.browserPaletteChip)
-            .help("Press Tab to \(offer.provider.actionTitle)")
-            .accessibilityLabel(Text(verbatim: offer.provider.actionTitle))
+            .help("Press Tab to \(provider.actionTitle)")
+            .accessibilityLabel(Text(verbatim: provider.actionTitle))
             .accessibilityHint("Press Tab, enter your query, then press Return.")
             .accessibilityIdentifier("command-palette-provider-offer")
         } else if let completion = model.urlCompletion {
@@ -113,18 +113,18 @@ struct BrowserCommandPaletteSearchField: View {
             .accessibilityValue(completion.accepted)
             .accessibilityHint("Fills the address without opening it. Press Tab or Right Arrow to accept.")
             .accessibilityIdentifier("command-palette-accept-completion")
-        } else if let offer = model.scopeOffer {
+        } else if let offer = model.searchOffer, let scope = offer.scope {
             Button {
-                model.takeOffer(.paletteScopeMove(offer))
+                model.takeOffer(.paletteNarrowMove(offer))
             } label: {
                 HStack(spacing: CrestSpacing.small) {
-                    BrowserPaletteScopeChip(scope: offer.scope, isInteractive: true)
+                    BrowserPaletteScopeChip(scope: scope, isInteractive: true)
                     tabHint
                         .foregroundStyle(.secondary)
                 }
             }
             .buttonStyle(.browserPaletteChip)
-            .accessibilityLabel(Text("Search \(Text(offer.scope.title))"))
+            .accessibilityLabel(Text("Search \(Text(scope.title))"))
             .accessibilityIdentifier("command-palette-scope-offer")
         }
     }

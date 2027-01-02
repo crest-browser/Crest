@@ -5,10 +5,7 @@ import WebKit
 
 @Observable
 @MainActor
-final class MobileBrowserPageStore:
-    BrowserPageOwner,
-    BrowserDefaultPageZoomObserving
-{
+final class MobileBrowserPageStore: BrowserPageOwner {
     // MARK: - Variables
 
     /// The focused card: the one page the toolbar, find bar, navigation
@@ -64,7 +61,6 @@ final class MobileBrowserPageStore:
     @ObservationIgnored private let windowAnchor: MobileWindowAnchor?
     @ObservationIgnored private let workspaceKind: WorkspaceKind
     @ObservationIgnored let usesEphemeralWebsiteDataStores: Bool
-    @ObservationIgnored private let pageZoomPreferences: BrowserDefaultPageZoomStore
     @ObservationIgnored private let loadHTTPAuthenticationCredential: HTTPAuthenticationCredentialLoader
     @ObservationIgnored private let saveHTTPAuthenticationCredential: HTTPAuthenticationCredentialSaver
     @ObservationIgnored let contentBlocking: BrowserContentBlockingController
@@ -79,7 +75,6 @@ final class MobileBrowserPageStore:
         workspaceKind: WorkspaceKind = .persistent,
         usesEphemeralWebsiteDataStores: Bool =
             BrowserLaunchEnvironment.current.requiresIsolation,
-        pageZoomPreferences: BrowserDefaultPageZoomStore = .shared,
         permissionCenter: BrowserSitePermissionCenter = BrowserSitePermissionCenter(),
         mediaSessionStore: BrowserMediaSessionStore? = nil,
         downloads: MobileBrowserDownloads? = nil,
@@ -96,7 +91,6 @@ final class MobileBrowserPageStore:
         self.workspaceKind = workspaceKind
         self.usesEphemeralWebsiteDataStores =
             usesEphemeralWebsiteDataStores || workspaceKind.isPrivate
-        self.pageZoomPreferences = pageZoomPreferences
         host = BrowserPageHost()
         self.tabPictureArchive = workspaceKind.isPrivate ? nil : tabPictureArchive
         host.showsTab = { [weak browser] spaceID, tabID in browser?.spaceModel(spaceID)?.shownTab(tabID) != nil }
@@ -120,7 +114,6 @@ final class MobileBrowserPageStore:
         downloadCenter = downloads.center
         downloadPrompts = downloads.prompts
         contentBlocking = BrowserContentBlockingController(rules: browser.core.engines.webKit?.contentRules)
-        pageZoomPreferences.register(self)
         host.dropPresentation = { [weak self] in self?.dropPresentation(of: $0) }
         browser.core.follow(Engines.PageRecords.self, owner: self) { [weak self] in
             self?.restyleVisitedLinks(after: $0)
@@ -228,23 +221,6 @@ final class MobileBrowserPageStore:
         return activePage?.corePage.navigate(to: input) ?? false
     }
 
-    /// Starts the original request in its newly registered tab, independently
-    /// of whether the shared focus policy selects it, on the engine of page
-    /// `opener`, which followed the link.
-    func loadOpenedLink(
-        _ registration: BrowserModifiedLinkRegistration, request: URLRequest, selecting: Bool, opener: UUID
-    ) {
-        let space = registration.space
-        guard registration.tab.nativeContent == nil,
-            let page = makeResidentPage(
-                for: BrowserPageTab(registration.tab, images: browser.core.state.favicons), in: space,
-                loadsInitialURL: false, opener: opener)
-        else { return }
-        host.retain(page, for: registration.tab.id)
-        page.load(request)
-        if selecting { select() }
-    }
-
     private func prepareSelectedPage(at time: Date, loadsInitialURL: Bool = true) -> Bool {
         guard let space = browser.shownSpace,
             let tab = browser.shownTab
@@ -255,38 +231,18 @@ final class MobileBrowserPageStore:
         // one card at a time and asks `prepareResidentPage(for:)` for the
         // cards either side, which is what keeps a four-member group to
         // focused ±1 live web views on a phone.
-        let presented = presentedMemberIDs(for: tab, in: space)
+        let presented = presentedMembers(for: tab, in: space).map(\.id)
         if tab.nativeContent != nil {
             nativeTabs.load(tab: tab, space: space, at: time)
             deactivatePagePresentation()
             presentedTabIDs = presented
             return true
         }
-        let pageTab = BrowserPageTab(tab, images: browser.core.state.favicons)
-        if let existing = host.page(
-            matching: BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: space.id, profileID: space.profileID))
-        {
-            existing.setCredentialAccessEnabled(space.settings.credentialPreferences.isEnabled)
-            existing.updateNavigationContext(tab: pageTab)
-            activate(existing, presenting: presented)
-            return true
-        }
-        host.releaseMismatchedPage(of: tab.id)
-
-        // The core refuses a page in a locked Space or one being deleted.
-        guard let page = makeResidentPage(for: pageTab, in: space, loadsInitialURL: loadsInitialURL) else {
-            return false
-        }
-        host.retain(page, for: tab.id)
-        activate(page, presenting: presented)
+        let card = BrowserPageTab(tab, images: browser.core.state.favicons)
+        guard let opening = page(for: card, in: space) else { return false }
+        if loadsInitialURL { opening.start() }
+        activate(opening.page, presenting: presented)
         return true
-    }
-
-    /// The cards `tab` brings on screen: the ones the core shows beside it in
-    /// this scene, or the tab alone when the scene shows it in none.
-    private func presentedMemberIDs(for tab: TabStateModel, in space: SpaceModel) -> [UUID] {
-        let members = browser.cards(in: space).map(\.id)
-        return members.contains(tab.id) ? members : [tab.id]
     }
 
     /// Builds a resident page for a presented card that is not the focused one.
@@ -305,19 +261,7 @@ final class MobileBrowserPageStore:
             nativeTabs.load(tab: tab, space: space, at: time)
             return nil
         }
-        let pageTab = BrowserPageTab(tab, images: browser.core.state.favicons)
-        if let existing = host.page(
-            matching: BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID))
-        {
-            existing.setCredentialAccessEnabled(space.settings.credentialPreferences.isEnabled)
-            existing.updateNavigationContext(tab: pageTab)
-            return existing
-        }
-        host.releaseMismatchedPage(of: tabID)
-
-        guard let page = makeResidentPage(for: pageTab, in: space) else { return nil }
-        host.retain(page, for: tabID)
-        return page
+        return loadedPage(for: tab, in: space)
     }
 
     /// The resident page of a presented card, once its Space and profile are
@@ -472,7 +416,6 @@ final class MobileBrowserPageStore:
             mediaSessionStore: mediaSessions,
             allowsCredentialAccess: !workspaceKind.isPrivate,
             isCredentialAccessEnabled: space.settings.credentialPreferences.isEnabled,
-            defaultPageZoom: pageZoomPreferences.defaultZoom,
             loadHTTPAuthenticationCredential: { [loadHTTPAuthenticationCredential] protectionSpace in
                 try await loadHTTPAuthenticationCredential(protectionSpace, space.id)
             },
@@ -518,29 +461,11 @@ final class MobileBrowserPageStore:
         dialogPresenter.openDownloadedFile(at: destinationURL, in: destination)
     }
 
-    /// Opens a page for `tab` in `space` through the core and hosts what WebKit
-    /// built, on `opener`'s engine when another page opened the tab; nil when
-    /// the core refuses the tab a page.
-    private func makeResidentPage(
-        for tab: BrowserPageTab,
-        in space: SpaceModel,
-        loadsInitialURL: Bool = true,
-        opener: UUID? = nil
-    ) -> MobileBrowserPage? {
-        guard let opening = browser.openPage(in: space.id, for: tab.id, opener: opener) else { return nil }
-        // A page the core brings back shows itself heading to what it kept,
-        // and restores that in place of its first load.
-        let loadsInitialURL = loadsInitialURL && opening.page.live.pendingURL == nil
-        let page = makePage(hosting: opening, for: tab, in: space, mediaSessions: mediaSessionStore)
-        if loadsInitialURL, let url = tab.url { page.corePage.load(url) }
-        return page
-    }
-
-    func loadPage(for tab: TabStateModel, in space: SpaceModel) {
-        guard let page = makeResidentPage(for: BrowserPageTab(tab, images: browser.core.state.favicons), in: space)
-        else { return }
+    func installPage(_ opened: Engines.OpenedPage, for tab: BrowserPageTab, in space: SpaceModel) -> MobileBrowserPage?
+    {
+        let page = makePage(hosting: opened, for: tab, in: space, mediaSessions: mediaSessionStore)
         host.retain(page, for: tab.id)
-        reconcileCredentialAccess()
+        return page
     }
 
     /// Hosts `opened`, a page an engine opened by itself that the core

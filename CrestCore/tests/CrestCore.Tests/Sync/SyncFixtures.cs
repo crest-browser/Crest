@@ -77,10 +77,10 @@ internal static class SyncFixtures {
     /// and without its seed marker unless it `keepsSeed`, opened as a launch
     /// opens it once its launch stage settled.
     internal static StoredSync StoredSyncing(StorageDirectory directory, JsonObject document, bool keepsSeed = false,
-        JsonObject? journal = null, IClock? clock = null, IIdSource? ids = null) {
+        JsonObject? journal = null, IClock? clock = null, IIdSource? ids = null, DevicePlatform? platform = null) {
         var session = document["session"]!.AsObject();
         if (!keepsSeed) session.Remove("disposableSeedMarker");
-        var configuration = new AppConfiguration(directory.Path, DevicePlatform.Desktop);
+        var configuration = new AppConfiguration(directory.Path, platform ?? DevicePlatform.Desktop);
         var app = clock is null && ids is null ? new CrestApp(configuration)
             : new CrestApp(configuration, clock ?? new SystemClock(), ids ?? new TestIds());
         var answered = app.Send(Adoption(session, journal));

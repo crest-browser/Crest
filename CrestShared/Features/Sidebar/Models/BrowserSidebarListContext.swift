@@ -198,8 +198,11 @@ struct BrowserSidebarListContext {
         browser.closeTab(tabID, matching: assignment)
     }
 
-    @MainActor func unload(_ tabID: UUID) {
-        unload([tabID])
+    @MainActor func middleClick(_ tabID: UUID) {
+        guard let tab = space.tabs.model(tabID) else { return }
+        BrowserSidebarTabRowConfiguration(
+            tab: tab, context: self, isSelected: shows(tabID), isLoaded: isLoaded(tabID)
+        ).middleClick()
     }
 
     /// Puts the pages of saved or pinned tabs away together, so they are asked

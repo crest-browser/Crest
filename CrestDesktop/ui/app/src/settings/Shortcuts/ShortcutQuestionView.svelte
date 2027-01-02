@@ -1,11 +1,10 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { PromptLabel } from "@crest/contracts";
+    import { PromptLabel, type ShortcutQuestion } from "@crest/contracts";
 
     import KeyCaps from "../../keys/KeyCaps.svelte";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
-    import type { ShortcutQuestion } from "./ShortcutQuestion";
     import { ShortcutQuestionFocus } from "./ShortcutQuestionFocus";
     import type { ShortcutsModel } from "./ShortcutsModel.svelte";
 
@@ -37,7 +36,7 @@
         onclick={() => model.answerQuestion()}
         {@attach ChromeButtonPress.surface}
     >
-        {question.answerTitle.text}
+        {question.answerTitle}
     </button>
 </div>
 
@@ -75,6 +74,22 @@
 
     .message {
         color: var(--settings-warning);
+    }
+
+    @container (max-width: 460px) {
+        .asked {
+            flex-wrap: wrap;
+            padding-block: var(--crest-space-small);
+        }
+
+        .text {
+            flex-basis: 100%;
+        }
+
+        .message {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
     }
 
     .settings-button {

@@ -2,6 +2,7 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
 using static CrestCore.Tests.SettingsFixtures;
 
 namespace CrestCore.Tests;
@@ -10,6 +11,29 @@ namespace CrestCore.Tests;
 /// what committing a number does, how a slider's row resets to its standard,
 /// and the sample Peek's request.
 public sealed class LinksPageTests {
+    #region Actions - Routing
+
+    [Fact]
+    public void RoutesAndEditsStayHiddenUntilEveryDestinationIsUnlocked() {
+        using var device = new TestDevice(GuardedSession(withOpenSecondSpace: true));
+        var guarded = device.Authority.Current.Spaces[0].Id;
+        var route = Guid.NewGuid();
+        device.Send(new AddLinkRoute(route, guarded));
+        var edit = new SettingsPageEdit(SettingsDestination.Links, device.Workspace, Guid.Empty, new RemoveLinkRoute(route));
+        SettingsLinkRoutes? Routes() => SettingsPage(device, SettingsDestination.Links).Routing;
+
+        Assert.Null(Routes());
+        Assert.Null(device.Query(edit).Change);
+        Unlock(device.Send, device.Workspace, guarded);
+        Assert.Equal(route, Assert.Single(Routes()!.Routes).Id);
+        Assert.IsType<SettingsImmediateCommit>(device.Query(edit).Change);
+        device.Send(new LockSpace(guarded));
+        Assert.Null(Routes());
+        Assert.Null(device.Query(edit).Change);
+    }
+
+    #endregion
+
     #region Actions - Quick Windows
 
     [Theory]

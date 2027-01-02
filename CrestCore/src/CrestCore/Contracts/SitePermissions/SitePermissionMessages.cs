@@ -37,7 +37,18 @@ public sealed record SecureOriginVerdict(bool Allowed);
 /// keeps now, in the order the settings list them; `Touched` names what the
 /// change covered, so a page can withdraw what it was already given.
 public sealed record SitePermissionsChanged(Guid SpaceId, IReadOnlyList<SitePermissionRecordState> Records,
-    IReadOnlyList<SitePermissionScope> Touched) : Change;
+    IReadOnlyList<SitePermissionScope> Touched) : Change {
+    #region Actions - Queueing
+
+    /// A new list supersedes a pending membership refresh, never a change
+    /// that told a page to withdraw an earlier answer.
+    internal override void Join(List<Change> pending) {
+        pending.RemoveAll(waiting => waiting is SitePermissionsChanged { Touched.Count: 0 } older && older.SpaceId == SpaceId);
+        base.Join(pending);
+    }
+
+    #endregion
+}
 
 /// Which choices in a Space one change covered. A null member covers every
 /// value, so a Space reset names none. `RevokesAuthorization` tells live pages

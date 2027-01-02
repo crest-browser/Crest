@@ -2,28 +2,16 @@ import Foundation
 
 struct BrowserContentBlockingUpdate {
     let state: BrowserContentBlockingSessionState
-    private let changedSpaceIDs: Set<UUID>
-
-    init(
-        state: BrowserContentBlockingSessionState,
-        previousState: BrowserContentBlockingSessionState?
-    ) {
-        self.state = state
-        changedSpaceIDs = Set(
-            state.policiesBySpaceID.compactMap { spaceID, policy in
-                guard let previous = previousState?.policiesBySpaceID[spaceID], previous != policy else {
-                    return nil
-                }
-                return spaceID
-            }
-        )
-    }
+    let previousState: BrowserContentBlockingSessionState?
 
     func policy(for spaceID: UUID) -> ContentBlockingPolicy {
-        state.policiesBySpaceID[spaceID] ?? .off
+        state.spaceIDs.contains(spaceID) ? state.policy : .off
     }
 
     func activation(for spaceID: UUID, isPresented: Bool) -> BrowserContentRuleListActivation {
-        isPresented && changedSpaceIDs.contains(spaceID) ? .immediately : .onNextNavigation
+        guard isPresented, let previousState, previousState.policy != state.policy,
+            previousState.spaceIDs.contains(spaceID), state.spaceIDs.contains(spaceID)
+        else { return .onNextNavigation }
+        return .immediately
     }
 }

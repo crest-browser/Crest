@@ -13,9 +13,7 @@ struct SpaceSidebarUtilityContent: View {
     let space: SpaceModel
     let browser: BrowserStore
     let favicons: FaviconAssets
-    @Binding var searchText: String
     let commandSurfaceNamespace: Namespace.ID
-    let downloads: [DownloadState]
     let actions: BrowserUtilityListActions
     let dismissOnBlankSpace: () -> Void
     /// Shows another of the Library's views in its place.
@@ -39,7 +37,7 @@ struct SpaceSidebarUtilityContent: View {
             if showsSearch {
                 BrowserUtilitySearchToolbar(
                     surface: surface,
-                    searchText: $searchText,
+                    searchText: browser.library.search(for: surface, in: space),
                     morphNamespace: commandSurfaceNamespace,
                     morph: .utilitySearch(spaceID: space.id),
                     space: space.identity,
@@ -63,9 +61,6 @@ struct SpaceSidebarUtilityContent: View {
                 surface: surface,
                 space: space,
                 browser: browser,
-                downloads: downloads,
-                searchText: searchText,
-                filter: .everything,
                 actions: actions,
                 dismissOnBlankSpace: dismissOnBlankSpace,
                 favicons: favicons,

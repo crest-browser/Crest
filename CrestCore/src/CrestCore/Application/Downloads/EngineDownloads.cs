@@ -256,6 +256,13 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
             && prompt.Download is { Owner: { } owner } download && download.ChooserFrameId == windowId
             && PromptContext.AccessibleSpace(device, owner.WorkspaceId, owner.SpaceId) is not null;
 
+    /// A download its engine no longer runs, or one the site blocked, leaves the engine's list.
+    internal void Remove(Guid id, CoreTurn turn) {
+        if (Tracking(id) is not { } download || download.IsLive && !download.IsBlocked) return;
+        turn.Issue(download.Engine, new RemoveEngineDownload(download.ProfileId, download.EngineId));
+        End(download, turn.Changes);
+    }
+
     /// The engine download the ledger records as `downloadId`, or null.
     internal Tracked? Tracking(Guid downloadId) => byDownload.GetValueOrDefault(downloadId);
 
@@ -268,7 +275,7 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     internal void SetControls(Tracked download, EngineDownload report, ChangeFeed changes) =>
         downloads.Updated(downloads.Ledger.SetControls(download.DownloadId,
             report.CanPause && !report.Paused && report.Warning is null,
-            report.CanResume && report.Warning is null), changes);
+            report.CanResume && report.Warning is null), changes, refreshesLibrary: false);
 
     internal void Resume(Tracked download, ChangeFeed changes) {
         downloads.Updated(downloads.Ledger.Resume(download.DownloadId), changes);

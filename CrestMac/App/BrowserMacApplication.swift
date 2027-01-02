@@ -137,7 +137,6 @@ final class BrowserMacApplication {
         // The page and download preferences come next, since every page reads
         // them.
         _ = try? core.send(legacyDevice.preferences)
-        BrowserDefaultPageZoomStore.configure(core: core)
         BrowserWebKitFeatureFlagStore.configureForLaunch(usesIsolatedLaunch: usesIsolatedLaunch, core: core)
         BrowserPlatformDownloadPreferences.configure(core: core)
         let browser = try BrowserStore.production(core: core, launchEnvironment: launchEnvironment)
@@ -147,7 +146,7 @@ final class BrowserMacApplication {
         BrowserAppPreferenceStore.shared.bind(
             to: browser, legacy: LegacyAppPreferences.read(for: launchEnvironment))
         BrowserLegacyNowPlayingChoice.move(for: launchEnvironment, into: browser)
-        BrowserAppPreferenceStore.shared.reconcileWebKitSpellChecking()
+        BrowserMacWebTextAssistancePreference.followSpelling(in: browser)
         TabTidying.shared.follow(BrowserAppPreferenceStore.shared)
         let privateBrowser = BrowserStore.privateBrowsing(core: core)
         let passkeyAccess = BrowserPasskeyAccessController(core: core)
@@ -325,10 +324,21 @@ final class BrowserMacApplication {
         BrowserSettingsTabContent { [self] runtime in
             BrowserSettingsView(
                 browser: browser.profileSettingsBrowser, window: browser, pages: pages, cloudSync: cloudSync,
-                spaceAccess: spaceAccess, dataDeleter: pagePoolRegistry, shortcuts: shortcuts,
+                spaceAccess: spaceAccess, dataDeleter: pagePoolRegistry,
                 spaceSettingsPresentation: presentation,
                 usesLiveSidebar: !browser.isTemporaryWorkspace,
-                tabState: runtime.model(BrowserSettingsTabState.self) { BrowserSettingsTabState() },
+                tabState: runtime.model(BrowserSettingsTabState.self) {
+                    let state = BrowserSettingsTabState()
+                    let profile = browser.profileSettingsBrowser
+                    if let catalog = profile.core.state.settingsCatalog {
+                        state.takeRequest(
+                            presentation, in: profile, tabAssignment: runtime.assignment, catalog: catalog)
+                    }
+                    if case .destination(let page) = state.navigation.selection, page.usesDesktopFormOnMac {
+                        state.preparation.start()
+                    }
+                    return state
+                },
                 tabAssignment: runtime.assignment
             )
         }

@@ -143,10 +143,14 @@ public sealed class ClosePreparationTests {
         app.Report(engine, new PageCreated(page));
         app.Drain();
 
-        Assert.DoesNotContain(new PageRemoved(page), app.Send(new PutAwayTabs(workspace, first, fixture.Space, [tab])));
+        var kept = app.Send(new PutAwayTabs(workspace, first, fixture.Space, [tab]));
+        Assert.False(Assert.Single(kept.OfType<TabPagePutAway>()).ReleasesPage);
+        Assert.DoesNotContain(new PageRemoved(page), kept);
         Assert.NotNull(app.Pages.Hosted(page));
 
-        Assert.Contains(new PageRemoved(page), app.Send(new PutAwayTabs(workspace, second, fixture.Space, [tab])));
+        var released = app.Send(new PutAwayTabs(workspace, second, fixture.Space, [tab]));
+        Assert.True(Assert.Single(released.OfType<TabPagePutAway>()).ReleasesPage);
+        Assert.Contains(new PageRemoved(page), released);
         Assert.Equal(page, Assert.IsType<ClosePage>(binding.Commands[^1]).PageId);
     }
 
@@ -193,6 +197,30 @@ public sealed class ClosePreparationTests {
         app.Send(new PrepareToQuit(window));
         app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
         Assert.Equal([new CloseReady(window, Allowed: true)], app.Drain());
+    }
+
+    [Fact]
+    public void OnlyTheWindowThatAskedMayConfirmQuitWhileItsQuestionWaits() {
+        using var host = new ClosingHost();
+        var app = host.App;
+        var other = host.OpenWindow();
+        app.Send(new SetAppPreferenceSwitch(host.Workspace, AppPreferenceSwitch.ConfirmsQuit, IsOn: true));
+        var quit = new ConfirmQuit(host.Window, host.Workspace);
+        var asked = Assert.Single(app.Send(quit).OfType<QuitConfirmationAsked>());
+        var answer = new AnswerQuitConfirmation(asked.PromptId, Quits: true, StopsAsking: true);
+
+        var simultaneous = app.Send(new ConfirmQuit(other, host.Workspace));
+        Assert.Contains(new WindowBroughtForward(host.Window), simultaneous);
+        Assert.Contains(new CloseReady(other, Allowed: false), simultaneous);
+        Assert.Equal(new PromptNotInWindow(asked.PromptId, other), Refusal(app, new AnswerWindowPrompt(other, answer)));
+
+        var interrupted = app.Send(new CancelQuitPreparation(host.Window));
+        Assert.Contains(new PromptSettled(asked.PromptId), interrupted);
+        Assert.Contains(new CloseReady(host.Window, Allowed: false), interrupted);
+        var next = Assert.Single(app.Send(quit).OfType<QuitConfirmationAsked>());
+        Assert.Equal(new UnknownPrompt(asked.PromptId), Refusal(app, new AnswerWindowPrompt(host.Window, answer)));
+        Assert.Contains(new PromptSettled(next.PromptId), app.Send(new CloseWindow(host.Window)));
+        Assert.Single(app.Send(new ConfirmQuit(other, host.Workspace)).OfType<QuitConfirmationAsked>());
     }
 
     /// Where questions are answered only through windows, as on Windows,
@@ -497,33 +525,44 @@ public sealed class ClosePreparationTests {
         Assert.Contains(other, host.TabIds);
     }
 
-    /// The recent tabs a window holds learn whether the highlighted tab
-    /// closed: not when its page stays, another close asks, or the window left
-    /// the Space they are held for before the page answered.
+    /// The recent tabs a window holds close the highlighted tab once its page
+    /// agreed, and keep it when the page stays, another close asks, or the
+    /// window left the Space they are held in before the page answered.
     [Fact]
-    public void ClosingARecentTabAnswersWhetherItClosed() {
+    public void ClosingAHeldRecentTabWaitsForItsPage() {
         using var host = new ClosingHost(DevicePlatform.Desktop);
-        var (first, second) = (host.OpenTab(), host.OpenTab());
-        var (firstPage, secondPage) = (host.OpenPage(first), host.OpenPage(second));
-        CloseRecentTab Closing(Guid tab, Guid? held = null) =>
-            new(Guid.NewGuid(), host.Window, held ?? host.Space, host.Space, tab, IsLastHeld: false);
-        static bool Closed(IReadOnlyList<Change> changes) => Assert.Single(changes.OfType<CloseReady>()).Allowed;
+        var (first, second, third) = (host.OpenTab(), host.OpenTab(), host.OpenTab());
+        var (firstPage, secondPage, _) = (host.OpenPage(first), host.OpenPage(second), host.OpenPage(third));
+        HeldRecentTabs? held = null;
+        void Follow(IReadOnlyList<Change> changes) {
+            foreach (var change in changes.OfType<HeldRecentTabsChanged>()) held = change.Held;
+        }
+        void Hold() => Follow(host.App.Send(new HoldRecentTabs(host.Window, BrowserCommand.MostRecentTab, InterfaceLayoutDirection.LeftToRight)));
+        void Press(string key, bool isSpecial = false) =>
+            Follow(host.App.Send(new PressHeldRecentTabsKey(host.Window, new(key, isSpecial, ShortcutModifiers.Control), IsRepeat: false)));
 
-        Assert.False(Closed(host.App.Send(Closing(second, held: Guid.NewGuid()))));
-        Assert.Empty(host.App.Send(Closing(second)));
-        Assert.False(Closed(host.App.Send(Closing(first))));
-        Assert.False(Closed(host.Answer(secondPage, leaves: false)));
+        Hold();
+        Press("2");
+        Press("w");
+        Assert.Equal([secondPage], host.Asked);
+        // Nothing moves while the page answers, and one that stays keeps its tab and its place.
+        Press("3");
+        Follow(host.Answer(secondPage, leaves: false));
         Assert.Contains(second, host.TabIds);
+        Assert.Equal((second, 1), (held!.Items[held.Highlighted].FocusedTabId, held.Highlighted));
 
-        host.App.Send(Closing(second));
-        Assert.True(Closed(host.Answer(secondPage, leaves: true)));
+        Press("w");
+        Follow(host.Answer(secondPage, leaves: true));
         Assert.DoesNotContain(second, host.TabIds);
+        Assert.Equal([third, first], held!.Items.Take(2).Select(item => item.FocusedTabId));
+        Assert.Equal(1, held.Highlighted);
 
-        host.App.Send(Closing(first));
+        Press("w");
         var elsewhere = Guid.NewGuid();
-        host.App.Send(new CreateSpace(host.Workspace, host.Window, elsewhere));
-        host.App.Send(new ShowSpace(host.Window, elsewhere));
-        Assert.False(Closed(host.Answer(firstPage, leaves: true)));
+        Follow(host.App.Send(new CreateSpace(host.Workspace, host.Window, elsewhere)));
+        Follow(host.App.Send(new ShowSpace(host.Window, elsewhere)));
+        Assert.Null(held);
+        host.Answer(firstPage, leaves: true);
         Assert.Contains(first, host.TabIds);
     }
 

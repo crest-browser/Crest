@@ -1,27 +1,13 @@
-import { SweepExpiredRecords } from "@crest/contracts";
+import { CurrentTabCleanup, SweepExpiredRecords } from "@crest/contracts";
 
 import type { Session } from "./Session";
 
 /**
  * Applies every Space's tab cleanup and data retention to the running session
- * while this window is in use, as the Mac's `Store+Composition` and
- * `BrowserStore.sweepExpiredBrowsingDataWhileSceneIsActive` do: at launch, as
- * the window becomes active, and every 15 minutes while it stays active.
- * Windows share one session and the core sweeps it at most once a minute, so
- * every active window may ask without duplicating work.
+ * while this window is in use. Startup and activation ask for an immediate
+ * sweep. The core spaces requests from windows sharing a workspace.
  */
 export class RetentionSweep {
-    // #region Static Variables
-
-    /**
-     * How long an active window waits between sweeps of each Space's tab
-     * cleanup and stored-data retention, matching `BrowserStore.expiredDataSweepInterval`.
-     * The policies are hour-granular, so a quarter-hour tick keeps up with them.
-     */
-    private static readonly interval = 15 * 60 * 1000;
-
-    // #endregion
-
     // #region Variables
 
     private readonly session: Session;
@@ -78,7 +64,7 @@ export class RetentionSweep {
         this.timer = 0;
         if (!active) return;
         this.sweep();
-        this.timer = window.setInterval(() => this.sweep(), RetentionSweep.interval);
+        this.timer = window.setInterval(() => this.sweep(), CurrentTabCleanup.sweepIntervalMilliseconds);
     }
 
     private sweep(): void {

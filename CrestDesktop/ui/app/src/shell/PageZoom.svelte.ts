@@ -4,11 +4,12 @@ import {
     BrowserCommand,
     type CommandContext,
     type PagePhase,
+    PagePreferencesStatics,
     PerformCommand,
     SavedSiteZoom,
     ZoomPage,
 } from "@crest/contracts";
-import type { CoreState, ShellTransport } from "@crest/core-client";
+import type { ShellTransport } from "@crest/core-client";
 
 import type { Session } from "../Session";
 import { WindowNotices } from "../WindowNotices";
@@ -132,7 +133,7 @@ export class PageZoom {
 
     // #region Actions - Following Preferences
 
-    private follow(shell: ShellTransport, state: CoreState, visible: ReadonlySet<string>): void {
+    private follow(shell: ShellTransport, state: Session["state"], visible: ReadonlySet<string>): void {
         const defaultFactor = state.pagePreferences.defaultZoom;
         const siteRevision = state.siteZoomRevision;
         const { role, windowId } = this.session;
@@ -181,9 +182,14 @@ export class PageZoom {
         if (this.preferences.get(pageId) !== preference) return;
         if (live !== null) this.report(pageId, live);
         if (!ownsPage) return;
-        const transient = saved?.host ? undefined : this.transient.get(pageId);
-        const factor = previewsViewport ? 1 : (saved?.factor ?? transient ?? defaultFactor);
-        if (transient === defaultFactor) this.transient.delete(pageId);
+        const transient = this.transient.get(pageId);
+        if (
+            saved?.host ||
+            (transient !== undefined && Math.abs(transient - defaultFactor) <= PagePreferencesStatics.zoomTolerance)
+        ) {
+            this.transient.delete(pageId);
+        }
+        const factor = previewsViewport ? 1 : (saved?.factor ?? this.transient.get(pageId) ?? defaultFactor);
         if (live === null || Math.abs(live - factor) > Number.EPSILON * factor) {
             await core.request(ZoomPage({ pageId, factor }));
         }

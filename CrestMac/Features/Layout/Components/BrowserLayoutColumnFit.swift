@@ -56,11 +56,11 @@ struct BrowserLayoutColumnFit: Layout {
         let width =
             proposal.width
             ?? subviews.map { $0.sizeThatFits(ProposedViewSize(width: nil, height: nil)).width }.max() ?? 0
+        // The side fills the height it is given. Measure the blocks only
+        // when asked for their own height or when placing them.
+        if let height = proposal.height, height.isFinite { return CGSize(width: width, height: height) }
         let blocks = blocks(of: subviews, width: width, cache: &cache)
-        // The side fills the height it is given, its foot at its bottom.
-        let height =
-            proposal.height.flatMap { $0.isFinite ? $0 : nil } ?? CGFloat(blocks.map(\.height).reduce(0, +))
-        return CGSize(width: width, height: height)
+        return CGSize(width: width, height: CGFloat(blocks.reduce(0) { $0 + $1.height }))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {

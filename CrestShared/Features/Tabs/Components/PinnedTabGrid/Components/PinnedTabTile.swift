@@ -108,8 +108,8 @@ struct PinnedTabTile: View {
         )
         .modifier(
             BrowserPlatformRowAuxiliaryClickModifier {
-                guard context?.isLoaded(tab.id) == true, isCurrentAndUnlocked else { return }
-                context?.unload(tab.id)
+                guard tab.placement == .pinned, isCurrentAndUnlocked else { return }
+                context?.middleClick(tab.id)
             }
         )
         .browserTabDraggable(

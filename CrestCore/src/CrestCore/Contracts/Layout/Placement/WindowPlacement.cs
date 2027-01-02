@@ -119,9 +119,10 @@ public sealed record LayoutRowSpot(Guid ComponentId, double X, double Width, boo
 public sealed record LayoutHold(double LeastWidth, double MostWidth, double LeastSidebar, double MostSidebar);
 
 /// Where a row's pieces stand along it, and where its More menu stands, from
-/// the row's start, while anything is folded into it. `Hold` is the widths
+/// the row's start. `More` has just the pieces and buttons that can act
+/// from there, in row order. `Hold` is the widths
 /// of the row between which the same pieces fold, whatever the sidebar's.
-public sealed record LayoutRowPlacement(IReadOnlyList<LayoutRowSpot> Spots, double? MoreX, LayoutHold Hold);
+public sealed record LayoutRowPlacement(IReadOnlyList<LayoutRowSpot> Spots, double? MoreX, LayoutHold Hold, IReadOnlyList<LayoutPiece> More);
 
 /// How tall a block down a side stands as the platform measures it: while
 /// its side has room, the least it shrinks to where its side runs short,
@@ -190,13 +191,12 @@ public sealed record LayoutMeasures(double PageFloor, IReadOnlyList<LayoutSideMe
 
 /// What a layout says of its own pieces whatever window draws it: the side
 /// that is the window's sidebar, or none where no side is open, the pieces
-/// no row folds away, the pieces a row's More menu has a row for once the
-/// row folds them away, the bars that always show, whatever their regions
+/// no row folds away, the bars that always show, whatever their regions
 /// say of hiding, whether the open tabs stand under the shown Space's title,
 /// which folds its saved tabs away, and `InWindow`, the layout as a window
 /// draws it where that is not all of it, as a group that holds no button shows
 /// only in the editor.
-public sealed record LayoutDescription(LayoutEdge? Sidebar, IReadOnlyList<Guid> KeptInView, IReadOnlyList<Guid> OfferedInMore,
+public sealed record LayoutDescription(LayoutEdge? Sidebar, IReadOnlyList<Guid> KeptInView,
     IReadOnlyList<LayoutEdge> KeptShown, bool ShowsSpaceTitle, DeviceLayout? InWindow);
 
 /// A run of columns or cells: how many there are, the room between two, and

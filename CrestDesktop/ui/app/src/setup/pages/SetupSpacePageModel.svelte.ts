@@ -1,15 +1,14 @@
 import { SetupLabel, type SpaceCustomization, SpaceIconStyle } from "@crest/contracts";
 
-import type { Session } from "../../Session";
 import type { EditedFill } from "../../settings/SpaceAppearance/EditedFill";
 import { SetupLookEditor } from "../../settings/SpaceAppearance/SetupLookEditor.svelte";
-import { SetupSpaceDraft } from "../SetupSpaceDraft.svelte";
+import { type DraftSession, SetupSpaceDraft } from "../SetupSpaceDraft.svelte";
 
 // #region Types
 
 /** What a Space's page is given: the session, the Space it edits, and the heading it shows in place of the name. */
 export interface SetupSpacePageProps {
-    readonly session: Session;
+    readonly session: DraftSession;
     readonly spaceId: string | null;
     readonly title: string | null;
 }

@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct BrowserWebKitFeatureFlagSettingsPane: View {
+    // MARK: - Variables
+
     let store: BrowserWebKitFeatureFlagStore
     let browser: BrowserStore
 
@@ -14,9 +16,11 @@ struct BrowserWebKitFeatureFlagSettingsPane: View {
     }
     @State private var showsResetConfirmation = false
 
+    // MARK: - Actions - Drawing
+
     var body: some View {
         Group {
-            if let availabilityFailure = store.availabilityFailure {
+            if let availabilityFailure = store.registry.availabilityFailure {
                 ContentUnavailableView(
                     "Feature Flags Unavailable",
                     systemImage: "flag.slash",
@@ -36,13 +40,16 @@ struct BrowserWebKitFeatureFlagSettingsPane: View {
             }
         } message: {
             Text(
-                "Crest will restore its performance defaults and stop overriding every other WebKit feature."
+                "Crest will remove your WebKit feature overrides. Your performance settings will stay the same."
             )
         }
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: CrestSpacing.medium) {
+        let registry = store.registry
+        let groups = filter.groups(from: registry.groups, isChanged: store.isChanged)
+        let visibleCount = groups.reduce(0) { $0 + $1.flags.count }
+        return VStack(alignment: .leading, spacing: CrestSpacing.medium) {
             BrowserWebKitPerformanceSettings(store: store, browser: browser)
 
             if store.requiresRestart {
@@ -57,8 +64,8 @@ struct BrowserWebKitFeatureFlagSettingsPane: View {
 
             BrowserWebKitFeatureFlagControls(
                 filter: Binding(get: { filter }, set: { filter = $0 }),
-                statuses: store.availableStatuses,
-                categories: store.availableCategories,
+                statuses: registry.statuses,
+                categories: registry.groups.map(\.category),
                 canReset: store.hasOverrides,
                 requestReset: { showsResetConfirmation = true }
             )
@@ -69,7 +76,7 @@ struct BrowserWebKitFeatureFlagSettingsPane: View {
                 store: store
             )
 
-            Text(resultSummary)
+            Text("Showing \(visibleCount) of \(registry.count) flags · \(store.activeOverrideCount) changed")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -77,16 +84,6 @@ struct BrowserWebKitFeatureFlagSettingsPane: View {
         .padding(.vertical, 20)
         .padding(.horizontal, BrowserSettingsLayout.formMinimumInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    private var groups: [BrowserWebKitFeatureFlagGroup] {
-        filter.groups(from: store.features, overrides: store.overrides)
-    }
-
-    private var resultSummary: String {
-        let visibleCount = groups.reduce(0) { $0 + $1.flags.count }
-        let overrideCount = store.activeOverrideCount
-        return "Showing \(visibleCount) of \(store.features.count) flags · \(overrideCount) changed"
     }
 }
 
@@ -106,7 +103,7 @@ private struct BrowserWebKitPerformanceSettings: View {
                 question: SettingsPageContent(
                     destination: .featureFlags, workspaceID: browser.family.workspaceID,
                     systemFeatures: store.canConfigureAllow120FPS ? [.highFrameRateFeatureFlag] : [],
-                    windowID: browser.windowID
+                    windowID: browser.windowID, coversWindow: false
                 )
             ))
     }
@@ -120,14 +117,14 @@ private struct BrowserWebKitPerformanceSettings: View {
                     ForEach(performance.rows, id: \.item) { row in
                         if let subtitle = row.subtitle {
                             VStack(alignment: .leading, spacing: CrestSpacing.extraSmall) {
-                                control(row)
+                                BrowserSettingsControlView(row: row, presenter: presenter)
                                 Text(subtitle)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         } else {
-                            control(row)
+                            BrowserSettingsControlView(row: row, presenter: presenter)
                         }
                     }
                 }
@@ -140,13 +137,5 @@ private struct BrowserWebKitPerformanceSettings: View {
             .onChange(of: store.backgroundActivity) { store.performancePreferencesChanged() }
             .onChange(of: store.allows120FPS) { store.performancePreferencesChanged() }
         }
-    }
-
-    private func control(_ row: SettingsRow) -> some View {
-        BrowserSettingsControlView(
-            row: row, presenter: presenter,
-            surfaces: BrowserSettingsSurfaceViews(previewSpace: nil),
-            openDestination: { _ in }, openSpace: nil
-        )
     }
 }

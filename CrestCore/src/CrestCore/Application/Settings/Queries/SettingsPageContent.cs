@@ -10,31 +10,18 @@ namespace CrestCore.Contracts;
 /// for a workspace this device does not hold. Search's rows read the
 /// device's search catalog, and Links names the Space the window `WindowId`
 /// shows while none is chosen, so their changes refresh the page too.
-[RefreshedBy(
-    typeof(AppPreferencesChanged),
-    typeof(DeviceAppearanceChanged),
-    typeof(DeviceLayoutChanged),
-    typeof(EnginesChanged),
-    typeof(FilterListsChanged),
-    typeof(LinkPreferencesChanged),
-    typeof(PagePreferencesChanged),
-    typeof(SearchCatalogChanged),
-    typeof(ShortcutsChanged),
-    typeof(SiteContentBlockingChanged),
-    typeof(SpaceSettingsChanged),
-    typeof(SpacesChanged),
-    typeof(WindowChanged),
-    typeof(WindowClosed),
-    typeof(WorkspaceChanged),
-    typeof(WorkspaceClosed),
-    typeof(WorkspaceOpened))]
+/// `CoversWindow` says the page lies over the window its choices change, which
+/// places Appearance's groups so the ones that preview that window stand
+/// together.
+[RefreshedBy<SettingsDestination>(typeof(EnginesChanged), typeof(WorkspaceClosed))]
 public sealed record SettingsPageContent(SettingsDestination Destination, Guid WorkspaceId,
-    IReadOnlyList<OperatingSystemFeature> SystemFeatures, Guid? WindowId = null) : Query<SettingsPageContentAnswer> {
+    IReadOnlyList<OperatingSystemFeature> SystemFeatures, Guid? WindowId = null, bool CoversWindow = false) : Query<SettingsPageContentAnswer> {
     #region Actions - Answering
 
     internal override SettingsPageContentAnswer Answer(CrestApp app) {
         ArgumentNullException.ThrowIfNull(Destination);
-        return Destination.Content(SettingsPageContext.Create(app, WorkspaceId, SystemFeatures, windowId: WindowId));
+        var context = SettingsPageContext.Create(app, WorkspaceId, SystemFeatures, windowId: WindowId, coversWindow: CoversWindow);
+        return Destination.Content(context);
     }
 
     #endregion

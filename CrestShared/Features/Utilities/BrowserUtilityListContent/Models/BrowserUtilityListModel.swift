@@ -5,11 +5,11 @@ import Foundation
 /// A request the core answered, and its answer.
 struct BrowserUtilityLoadedList {
     let request: BrowserUtilityListRequest
-    let answer: BrowserUtilityListAnswer
+    var answer: BrowserUtilityListAnswer
 }
 
 /// What a window's Library lists show: it asks the core for each list, warms
-/// the views beside the one shown, and keeps the latest answers, so switching
+/// the views beside the one shown, and keeps only plain previews, so switching
 /// views and reopening the Library show their rows at once. A request carries
 /// the revisions of what it lists, so changed data never meets an old answer.
 ///
@@ -33,7 +33,7 @@ final class BrowserUtilityListModel {
 
     private let core: CrestCore
     private let workspaceID: UUID
-    /// The answers kept, the latest used last.
+    /// Read-only previews, the latest used last.
     private var lists: [BrowserUtilityLoadedList] = []
     /// The requests being warmed, each asked for once.
     private var warming: [BrowserUtilityListRequest] = []
@@ -55,7 +55,7 @@ final class BrowserUtilityListModel {
     /// it, then asks again each time the answer says time alone changes it.
     /// `shown` is the request whose rows show until then.
     func load(
-        _ request: BrowserUtilityListRequest, in space: SpaceModel, downloads: [DownloadState],
+        _ request: BrowserUtilityListRequest, in space: SpaceModel,
         isVisibleSpace: Bool, replacing shown: BrowserUtilityListRequest?,
         show: @MainActor (BrowserUtilityLoadedList) -> Void
     ) async {
@@ -63,33 +63,23 @@ final class BrowserUtilityListModel {
             try? await Task.sleep(for: Self.offscreenDeferral)
             guard !Task.isCancelled else { return }
         }
-        if let kept = list(for: request) {
+        if request.draft == nil, let kept = list(for: request) {
             if shown != request { show(kept) }
-            if isVisibleSpace { warmOtherViews(than: request, in: space, downloads: downloads) }
             guard await Self.waitForRefresh(of: kept) else { return }
-        } else if let shown, shown.searchText != request.searchText {
+        } else if let shown, !request.searchText.isEmpty, shown.searchText != request.searchText {
             try? await Task.sleep(for: Self.searchDebounce)
         }
         while !Task.isCancelled {
-            guard let loaded = await ask(request, priority: isVisibleSpace ? .userInitiated : .utility) else { return }
+            guard let loaded = await ask(request) else { return }
             show(loaded)
-            if isVisibleSpace { warmOtherViews(than: request, in: space, downloads: downloads) }
+            if isVisibleSpace { warmOtherViews(than: request, in: space) }
             guard await Self.waitForRefresh(of: loaded) else { return }
         }
     }
 
-    /// Asks the core for `request`'s list and keeps the answer; nil when the
-    /// task was cancelled meanwhile.
-    private func ask(_ request: BrowserUtilityListRequest, priority: TaskPriority) async -> BrowserUtilityLoadedList? {
+    private func ask(_ request: BrowserUtilityListRequest) async -> BrowserUtilityLoadedList? {
         let clearsBefore = clears
-        let loading = Task.detached(priority: priority) { [core, workspaceID] in
-            BrowserUtilityListAnswer.load(request, workspaceID: workspaceID, from: core)
-        }
-        let answer = await withTaskCancellationHandler {
-            await loading.value
-        } onCancel: {
-            loading.cancel()
-        }
+        let answer = await BrowserUtilityListAnswer.load(request, workspaceID: workspaceID, from: core)
         guard !Task.isCancelled else { return nil }
         let loaded = BrowserUtilityLoadedList(request: request, answer: answer)
         if clears == clearsBefore { keep(loaded) }
@@ -108,21 +98,18 @@ final class BrowserUtilityListModel {
     /// priority, so clicking between `All`, `History`, `Archive` and
     /// `Downloads` shows their rows at once.
     private func warmOtherViews(
-        than request: BrowserUtilityListRequest, in space: SpaceModel, downloads: [DownloadState]
+        than request: BrowserUtilityListRequest, in space: SpaceModel
     ) {
-        guard request.isUnlocked, request.searchText.isEmpty, request.chips.isEmpty, request.filter == .everything
-        else { return }
-        let surfaces: [BrowserUtilitySurface] = [.history, .library, .archive, .downloads]
-        let pending = surfaces.filter { $0 != request.surface }.map {
-            BrowserUtilityListRequest(
-                surface: $0, space: space, downloads: downloads, searchText: "", filter: .everything)
+        guard request.draft != nil, request.preview != nil else { return }
+        let pending = BrowserUtilitySurface.libraryViews.filter { $0 != request.surface }.map {
+            BrowserUtilityListRequest(surface: $0, space: space, state: core.state)
         }.filter { !warming.contains($0) && list(for: $0) == nil }
         guard !pending.isEmpty else { return }
         warming += pending
         Task(priority: .utility) {
             // A clear takes its Space's requests out of `warming`.
             for request in pending where warming.contains(request) {
-                _ = await ask(request, priority: .utility)
+                _ = await ask(request)
                 warming.removeAll { $0 == request }
             }
         }
@@ -140,8 +127,14 @@ final class BrowserUtilityListModel {
     }
 
     private func keep(_ list: BrowserUtilityLoadedList) {
-        lists.removeAll { $0.request == list.request }
-        lists.append(list)
+        // Never keep a search, a filter, or the action that deletes the
+        // records in an old visit. A new visit must get its own review.
+        guard list.answer.fitsPreview, let request = list.request.preview else { return }
+        var preview = list.answer
+        preview.review = nil
+        preview.next = nil
+        lists.removeAll { $0.request.assignment == request.assignment && $0.request.surface == request.surface }
+        lists.append(BrowserUtilityLoadedList(request: request, answer: preview))
         if lists.count > Self.capacity { lists.removeFirst(lists.count - Self.capacity) }
     }
 

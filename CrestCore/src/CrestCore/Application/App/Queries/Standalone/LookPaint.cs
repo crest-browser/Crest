@@ -6,6 +6,7 @@ namespace CrestCore.Contracts;
 /// such as a house's or a palette's tile or a preview, as a Space's paint
 /// gives it for its own look. It reads no state, so a host may ask it without
 /// an app.
+[LookEditorQuery]
 public sealed record LookPaint(SpaceBranding Look) : StandaloneQuery<SpacePaint> {
     #region Actions - Answering
 

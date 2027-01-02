@@ -64,8 +64,6 @@ struct MobileBrowserSidebarPresentationConfiguration {
     let showsPasswords: Binding<Bool>
     let presentedSpaceSheet: Binding<MobileBrowserSidebarSpaceSheet?>
     let selectedSpaceAssignment: BrowserSpaceRuntimeAssignment?
-    let selectTab: (UUID) -> Void
-    let openURL: (URL) -> Void
     let openSettings: () -> Void
 }
 

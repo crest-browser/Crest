@@ -2,7 +2,7 @@ import SwiftUI
 
 struct BrowserCommandPaletteResultGroupView: View {
     let model: BrowserCommandPaletteModel
-    let group: BrowserCommandPaletteGroup
+    let group: PaletteRankedGroup
     var listsUpward = false
 
     @ViewBuilder

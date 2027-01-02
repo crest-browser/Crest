@@ -3,7 +3,7 @@ import Foundation
 /// What the menus, buttons and keys of an Apple app read from a command.
 extension CommandReading {
     /// Whether the command runs now.
-    var canPerform: Bool { obstacle == nil }
+    var canPerform: Bool { availability.canRun }
 
     /// Whether its keys do anything: it runs, or the refusal says why not.
     var answersKeys: Bool { canPerform || tellsObstacle }

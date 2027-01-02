@@ -42,6 +42,7 @@ public sealed class DevicePlatform {
         supportsCollapsibleToolbar: false,
         supportsSpaceManager: true,
         supportsLayoutEditor: true,
+        hostsAppearancePreview: true,
         drawsWindowLayout: true,
         arrangesByTouch: false,
         windowButtons: WindowButtonsRule.Leading,
@@ -80,6 +81,7 @@ public sealed class DevicePlatform {
             asksAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
             asksWhereToSave: true,
+            acceptsFolderFromSettings: false,
             announcesInWindowsOnItsSpace: false),
         extensionReviews: new ExtensionReviewRules(
             keepsEnded: false,
@@ -106,8 +108,10 @@ public sealed class DevicePlatform {
             showsSplitsInOneRow: true),
         tabs: new TabRules(
             supportsFaviconReturnToSavedUrl: true,
+            showsReturnedTab: true,
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
+            recentTabSwitcherDelay: TimeSpan.FromMilliseconds(250),
             managesTabPageResidency: false,
             opensSpacesWithoutLoading: false,
             closesWindowWithLastTab: true,
@@ -120,9 +124,11 @@ public sealed class DevicePlatform {
             supportsSizing: true,
             supportsSample: true),
         palette: new PaletteRules(
+            dismissesOnNewTab: place => place.InFront.Contains(CommandFront.Palette),
             supportsPasteAndGo: true,
             offersQuickWindowOpening: true,
-            offersSplitOpening: true),
+            offersSplitOpening: true,
+            handsOffSelections: true),
         pages: new PageRules(
             supportsTranslation: true,
             supportsSpellChecking: true,
@@ -173,6 +179,7 @@ public sealed class DevicePlatform {
         supportsCollapsibleToolbar: true,
         supportsSpaceManager: false,
         supportsLayoutEditor: false,
+        hostsAppearancePreview: true,
         drawsWindowLayout: false,
         arrangesByTouch: true,
         windowButtons: WindowButtonsRule.System,
@@ -211,6 +218,7 @@ public sealed class DevicePlatform {
             asksAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
             asksWhereToSave: false,
+            acceptsFolderFromSettings: false,
             announcesInWindowsOnItsSpace: false),
         extensionReviews: new ExtensionReviewRules(
             keepsEnded: false,
@@ -237,8 +245,10 @@ public sealed class DevicePlatform {
             showsSplitsInOneRow: true),
         tabs: new TabRules(
             supportsFaviconReturnToSavedUrl: false,
+            showsReturnedTab: true,
             supportsSplitFocusFollowingPointer: false,
             supportsRecentTabSwitcher: false,
+            recentTabSwitcherDelay: TimeSpan.Zero,
             managesTabPageResidency: false,
             opensSpacesWithoutLoading: true,
             closesWindowWithLastTab: false,
@@ -251,6 +261,7 @@ public sealed class DevicePlatform {
             supportsSizing: false,
             supportsSample: false),
         palette: new PaletteRules(
+            dismissesOnNewTab: _ => false,
             supportsPasteAndGo: false,
             offersQuickWindowOpening: false,
             offersSplitOpening: false),
@@ -300,6 +311,7 @@ public sealed class DevicePlatform {
         supportsCollapsibleToolbar: false,
         supportsSpaceManager: true,
         supportsLayoutEditor: true,
+        hostsAppearancePreview: false,
         drawsWindowLayout: true,
         arrangesByTouch: false,
         windowButtons: WindowButtonsRule.Caption,
@@ -338,6 +350,7 @@ public sealed class DevicePlatform {
             asksAcrossSpaces: true,
             requiresOwningWindowToCancelWhenPrompted: true,
             asksWhereToSave: true,
+            acceptsFolderFromSettings: true,
             announcesInWindowsOnItsSpace: true),
         extensionReviews: new ExtensionReviewRules(
             keepsEnded: true,
@@ -364,8 +377,10 @@ public sealed class DevicePlatform {
             showsSplitsInOneRow: false),
         tabs: new TabRules(
             supportsFaviconReturnToSavedUrl: true,
+            showsReturnedTab: false,
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
+            recentTabSwitcherDelay: TimeSpan.FromMilliseconds(100),
             managesTabPageResidency: true,
             opensSpacesWithoutLoading: false,
             closesWindowWithLastTab: true,
@@ -378,6 +393,7 @@ public sealed class DevicePlatform {
             supportsSizing: true,
             supportsSample: true),
         palette: new PaletteRules(
+            dismissesOnNewTab: place => place.IsOn(CommandSwitch.NewTabPalette) == true,
             supportsPasteAndGo: true,
             offersQuickWindowOpening: true,
             offersSplitOpening: true,
@@ -504,6 +520,9 @@ public sealed class DevicePlatform {
     /// Whether the platform draws a window's chrome as the device layout
     /// describes it, so what only a layout stands somewhere can show there.
     internal bool DrawsWindowLayout { get; }
+
+    /// The window supplies a live preview outside the core's form.
+    internal bool HostsAppearancePreview { get; }
 
     /// Whether a person arranges this platform's bar and window by touch.
     internal bool ArrangesByTouch { get; }
@@ -651,6 +670,7 @@ public sealed class DevicePlatform {
         bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar,
         bool supportsSpaceManager,
         bool supportsLayoutEditor,
+        bool hostsAppearancePreview,
         bool drawsWindowLayout,
         bool arrangesByTouch,
         WindowButtonsRule windowButtons,
@@ -706,6 +726,7 @@ public sealed class DevicePlatform {
         SupportsCollapsibleToolbar = supportsCollapsibleToolbar;
         SupportsSpaceManager = supportsSpaceManager;
         SupportsLayoutEditor = supportsLayoutEditor;
+        HostsAppearancePreview = hostsAppearancePreview;
         DrawsWindowLayout = drawsWindowLayout;
         ArrangesByTouch = arrangesByTouch;
         WindowButtons = windowButtons;

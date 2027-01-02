@@ -17,7 +17,7 @@ import {
 import { CoreRejection, type CrestCore } from "@crest/core-client";
 
 import { FrameAnswer } from "../core/FrameAnswer.svelte";
-import type { CoreConnection } from "../Session";
+import type { QueryConnection } from "../Session";
 import { ColorWheelPoint } from "../spaces/ColorWheelPoint";
 import { metrics } from "./color-popover";
 import type { EditedFill } from "./SpaceAppearance/EditedFill";
@@ -48,7 +48,7 @@ export class ColorFillDraft {
 
     // #region Variables
 
-    private readonly core: CrestCore;
+    private readonly core: Pick<CrestCore, "query">;
     private readonly well: EditedFill;
     /** The core's answers for the color that moves, each worked out from the copy as it began to. */
     private readonly moved: FrameAnswer<EditedFillDraft>;
@@ -149,7 +149,7 @@ export class ColorFillDraft {
      * hand over what is pending. The well must already hold a fill the core
      * drew.
      */
-    public constructor(connection: CoreConnection, well: EditedFill, flush: { current: (() => void) | null }) {
+    public constructor(connection: QueryConnection, well: EditedFill, flush: { current: (() => void) | null }) {
         this.core = connection.core;
         this.well = well;
         const drawn = untrack(() => well.drawn);

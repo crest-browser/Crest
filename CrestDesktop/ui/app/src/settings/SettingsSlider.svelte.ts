@@ -1,8 +1,14 @@
 import type { SettingsNumberControl, SettingsNumberTarget, SettingsPageContentAnswer } from "@crest/contracts";
 
-import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+import type { SettingsCommits } from "./SettingsCommits";
 
 // #region Types
+
+/** A form waits for its next answer. A direct device control observes the committed value immediately. */
+interface SliderSource {
+    readonly commits: Pick<SettingsCommits, "setNumber">;
+    readonly content?: SettingsPageContentAnswer | null;
+}
 
 /** A number the person picked and what it sets, waiting to be sent. */
 interface PickedNumber {
@@ -12,19 +18,11 @@ interface PickedNumber {
 
 // #endregion
 
-/**
- * One row's slider (`SettingsNumberControl`), as the Mac's
- * `CrestSettingSlider`: the value the person holds while they drag, and until
- * the core answers the value they let go of, else the core's; its readout,
- * which is the core's for the listed value nearest it, so it follows the thumb
- * in the same frame without asking the core or writing text; and the picked
- * numbers, sent at most once a frame with never more than one in flight, the
- * latest one winning. A number the core refuses puts the core's value back.
- */
+/** Shows a drag immediately, sending only the latest number each frame with one edit in flight. */
 export class SettingsSlider {
     // #region Variables
 
-    private readonly page: SettingsPageModel;
+    private readonly page: SliderSource;
     private held = $state<number | null>(null);
     private holding = $state(false);
     private committing = $state(false);
@@ -37,7 +35,7 @@ export class SettingsSlider {
 
     // #region Constructors
 
-    public constructor(page: SettingsPageModel) {
+    public constructor(page: SliderSource) {
         this.page = page;
     }
 
@@ -49,22 +47,22 @@ export class SettingsSlider {
      * The value the slider shows: the one the person holds, or let go of
      * while the page still shows the answer from before it, else the core's.
      */
-    public value(control: SettingsNumberControl): number {
+    public value(current: number): number {
         const held = this.held;
         const showsHeld = this.holding || this.committing || this.page.content === this.settledOn;
-        return held !== null && showsHeld ? held : control.value;
+        return held !== null && showsHeld ? held : current;
     }
 
     /** The readout of the value shown: the core's for the listed value nearest it, half an interval rounding up. */
     public readout(control: SettingsNumberControl): string {
-        const value = Math.min(Math.max(this.value(control), control.minimum), control.maximum);
+        const value = Math.min(Math.max(this.value(control.value), control.minimum), control.maximum);
         const index = Math.round((value - control.minimum) / control.readoutInterval);
         return control.readouts[index] ?? control.readout;
     }
 
     /** How far along its track the value shown lies, which the track fills up to. */
-    public filled(control: SettingsNumberControl): string {
-        return `${(100 * (this.value(control) - control.minimum)) / (control.maximum - control.minimum)}%`;
+    public filled(range: Pick<SettingsNumberControl, "minimum" | "maximum">, value: number): string {
+        return `${(100 * (value - range.minimum)) / (range.maximum - range.minimum)}%`;
     }
 
     // #endregion
@@ -77,10 +75,10 @@ export class SettingsSlider {
     }
 
     /** The person moved the slider to `value`, which shows at once and is sent with the next frame. */
-    public pick(control: SettingsNumberControl, value: number): void {
+    public pick(target: SettingsNumberTarget, value: number): void {
         this.held = value;
         this.committing = true;
-        this.waiting = { target: control.target, value };
+        this.waiting = { target, value };
         this.frame ??= requestAnimationFrame(() => this.flush());
     }
 
@@ -105,8 +103,8 @@ export class SettingsSlider {
             return;
         }
         this.committing = false;
-        this.settledOn = accepted ? this.page.content : null;
-        if (!accepted) this.held = null;
+        this.settledOn = accepted ? (this.page.content ?? null) : null;
+        if (!this.settledOn) this.held = null;
     }
 
     // #endregion

@@ -12,7 +12,7 @@ namespace CrestCore.Contracts;
 /// entered the page's cards.
 ///
 /// The rest is what views read, which the core works out again on every step:
-/// the folder it aims into, the tab row it aims at, the split slot, the slots
+/// the list gap it opens, the folder, Space or tab it aims at, the split slot, the slots
 /// each Space's tiles open, how the rows and marks of holders whose rows step
 /// aside move, and for a carry the core cannot lay out, how rows move aside,
 /// where the insertion line stands, and the room a list reserves for a row
@@ -22,7 +22,7 @@ namespace CrestCore.Contracts;
 public sealed record CarryState(CarryPoint Pointer, int Direction, LayoutFrame Lifted, CarryPoint Grab,
     IReadOnlyList<CarryRow> Carried, Guid? AimedSpaceId, CarryTarget? Target, CarryTarget? GapTarget,
     CarryLayout? Layout, CarryShape? Shape, CarryShape? LastShape, Rejection? Refusal, bool EnteredPage,
-    Guid? TargetedFolderId, CarryOnTab? TabDrop, CarryIntoSplit? SplitInsertion, IReadOnlyList<CarryPinSlots> Pins,
+    SidebarListGap? Gap, Guid? TargetedFolderId, Guid? TargetedSpaceId, CarryOnTab? TabDrop, CarryIntoSplit? SplitInsertion, IReadOnlyList<CarryPinSlots> Pins,
     IReadOnlyList<CarryRowShift> Shifts, IReadOnlyList<CarryMarkShift> MarkShifts, CarryAnchor? Marker,
     double Reservation, LayoutFrame? Landing, SidebarLandingPlace? Place) {
     #region Actions - Reflecting

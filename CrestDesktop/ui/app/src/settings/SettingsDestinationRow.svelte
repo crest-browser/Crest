@@ -2,7 +2,7 @@
     import type { SettingsDestinationControl, SettingsRow } from "@crest/contracts";
 
     import SymbolIcon from "../SymbolIcon.svelte";
-    import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import type { SettingsPageModel } from "./SettingsPageModel";
 
     /**
      * A row that opens another Settings page (`SettingsDestinationControl`), as

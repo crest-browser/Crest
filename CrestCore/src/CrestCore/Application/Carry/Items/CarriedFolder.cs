@@ -15,6 +15,14 @@ public sealed record CarriedFolder(Guid FolderId) : CarriedItem {
 
     #endregion
 
+    #region Actions - Lifting
+
+    internal override SidebarLiftSource? SourceIn(SpaceState space) =>
+        space.Folders.FirstOrDefault(folder => folder.Id == FolderId) is { } folder
+            ? new(space.ProfileId, this, new(folder.Location, folder.ParentId), null) : null;
+
+    #endregion
+
     #region Actions - Landing
 
     internal override bool AcceptedAloneBy(CarrySection section) => section.Tabs?.HoldsFolders ?? true;

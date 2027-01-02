@@ -21,7 +21,7 @@ struct BrowserSidebarLibraryButton: View {
 
     let browser: BrowserStore
     let isOpen: Bool
-    let newDownloads: [DownloadState]
+    let newCount: Int
     /// The finished files nobody has looked at, newest first.
     let stacked: [DownloadRowPresentation]
     /// Whether the button has downloads to list when the pointer rests on it.
@@ -51,22 +51,6 @@ struct BrowserSidebarLibraryButton: View {
 
     // MARK: - Initializers
 
-    init(
-        browser: BrowserStore, isOpen: Bool, newDownloads: [DownloadState], stacked: [DownloadRowPresentation],
-        listsDownloads: Bool, toggle: @escaping () -> Void, topHand: BrowserDownloadFilePickUp.Hand,
-        recordFrame: @escaping (CGRect) -> Void, flyout: BrowserSidebarLibraryFlyoutPresentation
-    ) {
-        self.browser = browser
-        self.isOpen = isOpen
-        self.newDownloads = newDownloads
-        self.stacked = stacked
-        self.listsDownloads = listsDownloads
-        self.toggle = toggle
-        self.topHand = topHand
-        self.recordFrame = recordFrame
-        self.flyout = flyout
-    }
-
     /// The Library button of the window `context` stands for, for its shown
     /// Space, or its Downloads button where `surface` is the downloads. A
     /// locked Space's files stay hidden behind the plain icon, and a button
@@ -75,28 +59,20 @@ struct BrowserSidebarLibraryButton: View {
     init(
         context: BrowserSidebarContext, flyout: BrowserSidebarLibraryFlyoutPresentation,
         surface: BrowserUtilitySurface = .library, carriesDownloads: Bool = true,
-        form: BrowserLayoutPieceForm = .row, action: BrowserLayoutCommandAction? = nil
+        form: BrowserLayoutPieceForm = .row, action: BrowserLayoutCommandAction
     ) {
-        let space = context.browser.shownSpace
-        let downloadCenter = context.pageAccess.downloadCenter
-        let corner = BrowserSidebarLibraryCorner(context: context)
-        let utility = context.utilityPresentation
-        let stacked = carriesDownloads ? corner.stacked : []
-        self.init(
-            browser: context.browser,
-            isOpen: surface == .library ? utility.surface != nil : utility.surface == surface,
-            newDownloads: carriesDownloads
-                ? space.map { downloadCenter.unacknowledgedItems(for: $0.profileID) } ?? [] : [],
-            stacked: stacked,
-            listsDownloads: carriesDownloads && !corner.listed.isEmpty,
-            toggle: surface == .library
-                ? utility.toggleLibrary
-                : { utility.surface == surface ? utility.dismiss(surface) : utility.present(surface) },
-            topHand: stacked.first.map { corner.hand(for: $0.download, presentation: flyout) }
-                ?? BrowserDownloadFilePickUp.Hand(),
-            recordFrame: carriesDownloads ? utility.recordTriggerFrame : { _ in },
-            flyout: flyout
-        )
+        let corner = carriesDownloads ? BrowserSidebarLibraryCorner(context: context) : nil
+        browser = context.browser
+        isOpen = action.isOn
+        newCount = corner?.badge?.newCount ?? 0
+        stacked = corner?.stacked ?? []
+        listsDownloads = corner?.listed.isEmpty == false
+        toggle = action.perform
+        topHand =
+            stacked.first.flatMap { corner?.hand(for: $0.download, presentation: flyout) }
+            ?? BrowserDownloadFilePickUp.Hand()
+        recordFrame = carriesDownloads ? context.utilityPresentation.recordTriggerFrame : { _ in }
+        self.flyout = flyout
         self.surface = surface
         self.carriesDownloads = carriesDownloads
         self.form = form
@@ -172,7 +148,7 @@ struct BrowserSidebarLibraryButton: View {
 
     private var accessibilityValue: String {
         let state = isOpen ? String(localized: "Open") : String(localized: "Closed")
-        guard !newDownloads.isEmpty else { return state }
-        return String(localized: "\(state), \(newDownloads.count) new downloads")
+        guard newCount > 0 else { return state }
+        return String(localized: "\(state), \(newCount) new downloads")
     }
 }

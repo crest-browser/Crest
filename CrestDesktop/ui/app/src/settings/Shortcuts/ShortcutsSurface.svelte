@@ -3,21 +3,19 @@
 
     import { SettingsLabel, type SettingsRow, ShortcutFilter } from "@crest/contracts";
 
-    import type { Session } from "../../Session";
-    import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import Segmented from "../controls/Segmented.svelte";
     import type { SettingsCommits } from "../SettingsCommits";
     import ShortcutRow from "./ShortcutRow.svelte";
     import ShortcutSearch from "./ShortcutSearch.svelte";
-    import { ShortcutsModel } from "./ShortcutsModel.svelte";
+    import { type ShortcutMenus, type ShortcutSession, ShortcutsModel } from "./ShortcutsModel.svelte";
 
-    /** The shortcut settings (`SettingsSurface.shortcuts`), as the Mac's BrowserShortcutSettingsView. */
+    /** Search, recording and conflict questions for the core's shortcut rows. */
     let {
         session,
         menus,
         commits,
-    }: { row: SettingsRow; session: Session; menus: CoreMenuPresenter; commits: SettingsCommits } = $props();
+    }: { row: SettingsRow; session: ShortcutSession; menus: ShortcutMenus; commits: SettingsCommits } = $props();
 
     const model = new ShortcutsModel(
         untrack(() => session),
@@ -56,11 +54,10 @@
 
 <style>
     .shortcuts {
-        /* One column for every row's keys, wide enough for Ctrl, Alt, Shift and a named key as Windows spells them. */
-        --shortcut-keys-width: 184px;
-
+        container-type: inline-size;
         position: relative;
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--crest-space-medium);
     }
 
@@ -72,6 +69,10 @@
 
     .shortcuts > :global(.settings-segmented button) {
         flex: 1;
+        min-width: 0;
+        min-height: 24px;
+        height: auto;
+        overflow-wrap: anywhere;
     }
 
     .settings-group {

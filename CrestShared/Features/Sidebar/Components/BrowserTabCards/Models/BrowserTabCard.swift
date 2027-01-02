@@ -47,6 +47,8 @@ struct BrowserTabCard: Equatable, Sendable {
     var cornerRadius = BrowserTabCard.cornerRadius
 
     var pictureSize: CGSize { CGSize(width: width, height: faceHeight - headHeight) }
+    /// How round the ring around the shown tab's card is on its outside.
+    var ringCornerRadius: CGFloat { cornerRadius + Self.ringWidth }
     /// Whether the next card of a pile covers part of this one.
     var isCovered: Bool { shownHeight < faceHeight }
 

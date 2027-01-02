@@ -87,20 +87,17 @@ struct BrowserSidebarLibraryCornerLayer: View {
     @ViewBuilder
     private func badge(for offered: BrowserSidebarLibraryCorner) -> some View {
         let space = context.browser.shownSpace
-        let downloadCenter = context.pageAccess.downloadCenter
-        let state = space.flatMap { downloadCenter.badge(for: $0.profileID) }
-        let newCount = state.map(offered.unpiledCount) ?? 0
-        let downloads = space.map { downloadCenter.items(for: $0.profileID) } ?? []
-        let isTransferring = downloads.contains { $0.phase.isTransferring }
+        let newCount = offered.unpiledCount
+        let isTransferring = offered.badge?.isTransferring == true
         if newCount > 0 || isTransferring {
             Color.clear
                 .frame(width: region.control.width, height: region.control.height)
                 .overlay(alignment: .topTrailing) {
                     BrowserUtilityNotificationBadge(
                         count: newCount,
-                        tint: downloads.badgeTint(
-                            otherwise: space?.settings.paint.primary.color ?? CrestBrandTheme.accent),
-                        progress: downloads.notificationProgress, isTransferring: isTransferring
+                        tint: offered.badge?.usesDangerTint == true
+                            ? CrestColor.danger : space?.settings.paint.primary.color ?? CrestBrandTheme.accent,
+                        progress: offered.badge?.progress, isTransferring: isTransferring
                     )
                     .animation(CrestMotion.contentState, value: isTransferring)
                     .offset(

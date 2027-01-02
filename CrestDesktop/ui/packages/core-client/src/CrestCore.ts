@@ -157,11 +157,24 @@ export class CrestCore {
      * cannot be read is reported here, as an UnreadableReply naming the query.
      */
     public async query<Q extends Query>(question: Q, signal?: AbortSignal): Promise<AnswerOfQuery<Q>> {
+        return this.prepareQuery(question).ask(signal);
+    }
+
+    /** Reactive readers compare the same bytes the transport will receive. */
+    public prepareQuery<Q extends Query>(
+        question: Q,
+    ): { readonly bytes: Uint8Array; ask(signal?: AbortSignal): Promise<AnswerOfQuery<Q>> } {
         const writer = new WireWriter();
         writeQuery(writer, question);
-        const reply = await this.transport.query(writer.toBytes(), signal);
-        ReplyStatus.from(reply.status).verify(reply, question.$kind);
-        return UnreadableReply.read(question.$kind, reply.bytes, (reader) => readQueryAnswer(question, reader));
+        const bytes = writer.toBytes();
+        return {
+            bytes,
+            ask: async (signal) => {
+                const reply = await this.transport.query(bytes, signal);
+                ReplyStatus.from(reply.status).verify(reply, question.$kind);
+                return UnreadableReply.read(question.$kind, reply.bytes, (reader) => readQueryAnswer(question, reader));
+            },
+        };
     }
 
     /**

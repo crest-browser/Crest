@@ -23,7 +23,7 @@
     } = $props();
 
     const view = new SearchFieldModel(untrack(() => props));
-    const offers = new PaletteOfferViews({ provider: providerOffer, scope: scopeOffer, completion: completionOffer });
+    const offers = new PaletteOfferViews({ search: searchOffer, completion: completionOffer });
     const model = $derived(props.model);
     const field = $derived(view.field);
     const offer = $derived(props.edit && !props.edit.revealed ? null : offers.present(model.tab));
@@ -40,8 +40,8 @@
         type="button"
         class="palette-chip-close"
         onclick={() => model.leaveScope()}
-        aria-label={model.fieldText.leaveSearchLabel ?? undefined}
-        {@attach CommandTooltip.of(() => ({ title: model.fieldText.leaveSearchTitle ?? undefined }))}
+        aria-label={model.search?.leaveSearchLabel}
+        {@attach CommandTooltip.of(() => ({ title: model.search?.leaveSearchTitle }))}
     >
         <SymbolIcon name="xmark" size={glyphs.badge.size} />
     </button>
@@ -63,19 +63,16 @@
     </span>
 {/snippet}
 
-{#snippet providerOffer(view: PaletteOffer)}
-    {#if view.provider}
-        <span class="palette-offer" {@attach CommandTooltip.of(() => ({ title: view.provider?.tabHint }))}>
-            {@render providerPill(view.provider.provider, false)}
+{#snippet searchOffer(view: PaletteOffer)}
+    {#if view.search?.provider}
+        <span class="palette-offer" {@attach CommandTooltip.of(() => ({ title: view.search?.hint }))}>
+            {@render providerPill(view.search.provider, false)}
             {@render tabHint()}
         </span>
     {/if}
-{/snippet}
-
-{#snippet scopeOffer(view: PaletteOffer)}
-    {#if view.scope}
-        <span class="palette-offer" aria-label={view.scope.accessibleTitle}>
-            {@render scopeChip(view.scope.scope, false)}
+    {#if view.search?.scope}
+        <span class="palette-offer" aria-label={view.search.hint}>
+            {@render scopeChip(view.search.scope, false)}
             {@render tabHint()}
         </span>
     {/if}
@@ -96,8 +93,8 @@
 
 <div class="palette-field">
     {#if !props.inline}<SymbolIcon name="magnifyingglass" size={glyphs.paletteSearch.size} class="palette-glyph" />{/if}
-    {#if model.provider}{@render providerPill(model.provider, true)}{/if}
-    {#if model.scope}{@render scopeChip(model.scope, true)}{/if}
+    {#if model.search?.provider}{@render providerPill(model.search.provider, true)}{/if}
+    {#if model.search?.scope}{@render scopeChip(model.search.scope, true)}{/if}
     <div class="palette-input">
         <input
             bind:this={view.native}
@@ -107,7 +104,7 @@
             aria-expanded={view.expanded}
             aria-controls={view.expanded ? props.list.id : undefined}
             aria-activedescendant={view.expanded ? props.list.activeOption : undefined}
-            placeholder={model.fieldText.placeholder}
+            placeholder={model.search?.placeholder ?? PaletteLabel.placeholder.text}
             spellcheck={false}
             autocomplete="off"
             oninput={() => field.input()}

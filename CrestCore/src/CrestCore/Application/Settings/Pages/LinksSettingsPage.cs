@@ -2,10 +2,9 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// Links settings, as the Mac's `BrowserLinkSettingsPane` shows them: where a
-/// link from another app opens, how long a Quick Window lives, how Peek opens
-/// and looks, and the routes that send links to a Space.
-internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections) {
+/// How external links, Quick Windows, Peek and Space routes open.
+internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections,
+    typeof(DeviceAppearanceChanged), typeof(LinkPreferencesChanged), typeof(SpaceLockChanged), typeof(SpaceSettingsChanged), typeof(SpacesChanged), typeof(WindowChanged), typeof(WindowClosed), typeof(WorkspaceChanged)) {
     #region Static Variables
 
     /// The Space a link from another app opens in, as the Space row shows it:
@@ -59,8 +58,19 @@ internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections) {
                 symbol: "rectangle.on.rectangle", offered: context => context.Platform.Peek.SupportsSample)
         ], footnotes: [SettingsFootnote.PeekClicksAndDrags, SettingsFootnote.PeekClicks, SettingsFootnote.PeekClicksWithCtrl]),
         new(SettingsSection.Routing, [new SurfaceRowDescription(SettingsItem.LinkRoutes, SettingsSurface.LinkRoutes)],
-            footnotes: [SettingsFootnote.LinkRoutes])
+            footnotes: [SettingsFootnote.LinkRoutes], offered: context => context.Platform.ArrangesByTouch || context.CanShowRoutes)
     ];
+
+    #endregion
+
+    #region Actions - Routing
+
+    protected override SettingsLinkRoutes? Routing(SettingsPageContext context) {
+        var spaces = context.Spaces;
+        if (spaces.Count == 0 || !context.CanShowRoutes) return null;
+        var selected = spaces.FirstOrDefault(space => space.Id == context.SelectedSpaceId) ?? spaces[0];
+        return new(context.Links.Routes, [.. spaces.Select(space => new SettingsRouteSpace(space.Id, space.Settings.Name))], selected.Id);
+    }
 
     #endregion
 }

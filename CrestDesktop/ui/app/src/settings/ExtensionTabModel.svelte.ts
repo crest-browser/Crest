@@ -1,4 +1,4 @@
-import { untrack } from "svelte";
+import { getAbortSignal, untrack } from "svelte";
 
 import { ExtensionSettingsLabel, type InstalledExtension, type SpaceState, TextFormat } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
@@ -8,6 +8,7 @@ import { ExtensionPages } from "../ExtensionPages";
 import { ExtensionStore } from "../ExtensionStore";
 import type { Session } from "../Session";
 import { ExtensionRegistry } from "./ExtensionRegistry";
+import type { SpaceSettingsCommits } from "./SpaceSettingsCommits.svelte";
 
 /** The installed extensions and add actions of the Mac's BrowserExtensionsView. */
 export class ExtensionTabModel {
@@ -16,12 +17,14 @@ export class ExtensionTabModel {
     private readonly registry: ExtensionRegistry;
     private readonly readRevision: FollowedStore<number>;
     private icons: ReadonlyMap<string, Uint8Array>;
+    private readonly listed = $derived.by(() => this.session.state.installedExtensions.get(this.space.profileId));
     private lastList: readonly InstalledExtension[] | undefined;
     private readonly order: Intl.Collator;
     private readonly text: TextFormat;
 
     /** The window the Space's Settings tab is in. */
     public readonly session: Session;
+    public readonly owner: SpaceSettingsCommits;
 
     /** The Space that owns the listed profile. */
     public readonly space: SpaceState;
@@ -33,10 +36,9 @@ export class ExtensionTabModel {
     public copying: InstalledExtension | null;
 
     /** The live list, sorted by the same localized name order used by the Mac. */
-    public get installed(): readonly InstalledExtension[] {
-        const listed = this.session.state.installedExtensions.get(this.space.profileId) ?? [];
-        return [...listed].sort((left, right) => this.order.compare(left.name, right.name));
-    }
+    public readonly installed = $derived(
+        this.listed?.toSorted((left, right) => this.order.compare(left.name, right.name)) ?? [],
+    );
 
     /** The Spaces this window holds, in the workspace's order. */
     public get spaces(): readonly SpaceState[] {
@@ -59,7 +61,9 @@ export class ExtensionTabModel {
     // #region Constructors
 
     /** Draws the prepared registry, then follows the live reports for its profile. */
-    public constructor(session: Session, space: SpaceState) {
+    public constructor(owner: SpaceSettingsCommits, space: SpaceState) {
+        this.owner = owner;
+        const { session } = owner;
         this.session = session;
         this.space = space;
         this.registry = ExtensionRegistry.of(session);
@@ -92,17 +96,13 @@ export class ExtensionTabModel {
         });
     }
 
-    private followArtwork(): (() => void) | undefined {
-        const listed = this.session.state.installedExtensions.get(this.space.profileId);
-        if (listed === this.lastList) return;
-        this.lastList = listed;
-        let current = true;
+    private followArtwork(): void {
+        if (this.listed === this.lastList) return;
+        this.lastList = this.listed;
+        const signal = getAbortSignal();
         void this.registry.readIcons(this.space).then((icons) => {
-            if (current) this.icons = icons;
+            if (!signal.aborted) this.icons = icons;
         });
-        return () => {
-            current = false;
-        };
     }
 
     /** The engine's artwork for this installed extension, when it has any. */
@@ -131,7 +131,7 @@ export class ExtensionTabModel {
 
     /** Opens the requested extension page in this Space. */
     public open(address: string): void {
-        ExtensionStore.shared.openPage(this.session, this.space, address);
+        if (this.owner.isCurrent) ExtensionStore.shared.openPage(this.session, this.space, address);
     }
 
     /** Starts choosing other Spaces for this extension. */
@@ -146,7 +146,7 @@ export class ExtensionTabModel {
 
     /** Asks before removing the extension from the Space. */
     public remove(extensionId: string): void {
-        ExtensionStore.shared.askRemoval(this.session, this.space.id, extensionId);
+        ExtensionStore.shared.askRemoval(this.session, this.space.id, extensionId, { owner: this.owner });
     }
 
     // #endregion

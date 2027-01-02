@@ -44,9 +44,11 @@ static void app_boundary(void) {
     const uint8_t garbage[] = { 0xff, 0x7f, 0x01, 0x02 };
     assert(crest_app_dispatch(app, garbage, sizeof(garbage), &buffer) == CREST_INVALID_MESSAGE);
     assert(buffer.bytes == NULL && buffer.length == 0);
-    /* AcknowledgeDownloads: its tag, then the profile's 16 RFC 4122 bytes. */
-    uint8_t acknowledge[17] = { CREST_INTENT_ACKNOWLEDGE_DOWNLOADS };
-    for (int index = 1; index < 17; index++) acknowledge[index] = (uint8_t)index;
+    /* AcknowledgeDownloads: its tag, then a LibraryVisit: the window's and the
+     * view's 16 RFC 4122 bytes each, then the 32-bit revision 0. No window
+     * shows it. */
+    uint8_t acknowledge[37] = { CREST_INTENT_ACKNOWLEDGE_DOWNLOADS };
+    for (int index = 1; index < 33; index++) acknowledge[index] = (uint8_t)index;
     assert(crest_app_dispatch(app, acknowledge, sizeof(acknowledge), &buffer) == CREST_OK);
     /* Nothing to acknowledge: a change list with a count of zero. */
     assert(buffer.bytes != NULL && buffer.length == 1 && buffer.bytes[0] == 0);

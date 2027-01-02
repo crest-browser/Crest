@@ -14,9 +14,7 @@ enum BrowserInstalledImportSourceDetector {
                     withBundleIdentifier: application.bundleIdentifier
                 )
             else { return nil }
-            let icon = workspace.icon(forFile: url.path)
-            icon.size = NSSize(width: 64, height: 64)
-            return BrowserInstalledImportSource(application: application, applicationURL: url, icon: icon)
+            return BrowserInstalledImportSource(application: application, applicationURL: url)
         }
     }
 
@@ -29,9 +27,9 @@ enum BrowserInstalledImportSourceDetector {
     }
 
     /// The browsers installed here that Crest does not list, each paired by
-    /// the core with the Chromium data it keeps, under the browser's own name
-    /// and icon. Every app that opens web links is a candidate; Crest itself
-    /// and the browsers it lists are not.
+    /// the core with the Chromium data it keeps, under the browser's own name.
+    /// Candidates are apps that open web links, excluding Crest and the
+    /// browsers it lists.
     static func unlistedSources(
         workspace: NSWorkspace = .shared
     ) -> [BrowserInstalledImportSource] {
@@ -54,13 +52,10 @@ enum BrowserInstalledImportSourceDetector {
         else { return [] }
         return found.compactMap { browser in
             guard let url = urls[browser.bundleIdentifier] else { return nil }
-            let icon = workspace.icon(forFile: url.path)
-            icon.size = NSSize(width: 64, height: 64)
             return BrowserInstalledImportSource(
                 application: .otherChromium,
                 applicationURL: url,
                 detectedPayload: BrowserDetectedImportPayload(application: .otherChromium, data: browser.data),
-                icon: icon,
                 title: browser.name
             )
         }

@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import SwiftUI
 
 /// The platform's side of the manual setup the core holds for this device:
 /// the setup as the core last published it, and the intents the person's
@@ -58,47 +57,10 @@ final class BrowserManualSetupModel {
         spaces.first { $0.spaceID == spaceID }
     }
 
-    // MARK: - Actions - Bindings
-
-    func nameBinding(for spaceID: UUID) -> Binding<String> {
-        Binding(
-            get: { self.space(spaceID)?.customization.name ?? "" },
-            set: { name in
-                self.customize(spaceID) {
-                    SpaceCustomization(name: name, symbol: $0.symbol, accent: $0.accent, branding: $0.branding)
-                }
-            }
-        )
-    }
-
-    func symbolBinding(for spaceID: UUID) -> Binding<String> {
-        Binding(
-            get: { self.space(spaceID)?.customization.symbol ?? "" },
-            set: { symbol in
-                self.customize(spaceID) {
-                    SpaceCustomization(name: $0.name, symbol: symbol, accent: $0.accent, branding: $0.branding)
-                }
-            }
-        )
-    }
-
-    func brandingBinding(for spaceID: UUID) -> Binding<SpaceBranding> {
-        Binding(
-            get: {
-                self.space(spaceID).map(\.customization.branding)
-                    ?? SpaceAccent.indigo.house
-            },
-            set: { branding in
-                self.customize(spaceID) {
-                    SpaceCustomization(name: $0.name, symbol: $0.symbol, accent: $0.accent, branding: branding)
-                }
-            }
-        )
-    }
-
-    private func customize(_ spaceID: UUID, _ edit: (SpaceCustomization) -> SpaceCustomization) {
-        guard let space = space(spaceID) else { return }
-        send(CustomizeSetupSpace(spaceID: spaceID, customization: edit(space.customization)))
+    /// A lingering editor cannot put back a Space the draft no longer holds.
+    func customize(_ spaceID: UUID, as customization: SpaceCustomization) {
+        guard space(spaceID) != nil else { return }
+        send(CustomizeSetupSpace(spaceID: spaceID, customization: customization))
     }
 
     // MARK: - Actions - Sending

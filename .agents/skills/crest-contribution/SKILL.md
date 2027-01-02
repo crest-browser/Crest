@@ -83,9 +83,19 @@ type you touch. The rules that matter most:
   it. Add the command there and run it with `PerformCommand`; an app answers
   only the `PlatformAction` the core asks for. Each command says whether an
   agent may run it (`AgentAccess`), and there is no default to fall back on.
-  Commands that still run an app's own code are listed in
-  `Config/ArchitectureGuardrails.json` under `commandsOutsideCore`. Never add
-  one to that list; remove one when it moves.
+  Keep shared delivery on `ApplePlatformActionPerformer` and specialize
+  only the native step that differs. Declare that step on the protocol so
+  shared code calls the platform's implementation. A method defined only
+  in a protocol extension cannot do that. See `focusUtilitySearch()`.
+  An action used by one host still needs an explicit answer on the others.
+  If an observer handles it, name that receiver at the empty method and
+  check that the action reaches it once. Keep new actions exhaustive.
+- **A menu can answer its caller.** When a menu choice needs its own row
+  or list to act immediately, return a typed `MenuReply` with `turn.Reply`.
+  Only the presenter that sent `ChooseMenuEntry` follows it. Check the
+  originating window, Space and profile before applying a list edit.
+  Replaying a batch must never reopen an editor. Use `turn.Request` for
+  work a window must handle independently or after a page answers.
 - **Engines stay behind adapters.** Shared code never calls WebKit or Chromium
   APIs; it talks to the engine abstraction. A page opened by another page runs
   in the opener's engine. Per-site and default engine rules apply only to

@@ -8,13 +8,13 @@ public sealed record CommandCall(BrowserCommand Command);
 /// What one call would do now, which everything that shows a command draws.
 /// `IsOn` says whether what the command turns on or off is on, or null for
 /// one that turns nothing. `Obstacle` is why it would do nothing, or null
-/// while it can run, and `ObstacleLasts` when nothing a person does in the
-/// window changes that, as when the page's engine can't do it. `TellsObstacle`
+/// while it can run, and `Availability` distinguishes a temporary obstacle
+/// from a capability the engine lacks. `TellsObstacle`
 /// says that asking for it anyway tells the person why, so its keys still
 /// answer. `Title` and `Icon` are there only while the command's own are not
 /// right, and `Runs` names the command it runs now where it stands for
 /// several, whose keys are the ones that do the same.
-public sealed record CommandReading(CommandCall Call, bool? IsOn, Rejection? Obstacle, bool ObstacleLasts,
+public sealed record CommandReading(CommandCall Call, bool? IsOn, Rejection? Obstacle, CommandAvailability Availability,
     bool TellsObstacle = false, MenuTitle? Title = null, MenuIcon? Icon = null, BrowserCommand? Runs = null);
 
 /// Every command this device offers as it stands in the place `Context` names,
@@ -31,11 +31,16 @@ public sealed record CommandReadings(CommandContext Context, BrowserCommand? Onl
 
     /// Reads each offered command against the place as it stands.
     internal override IReadOnlyList<CommandReading> Answer(CrestApp app) {
+        Func<EngineCapability, bool> supports = app.RegisteredEngines().Offered.Contains;
+        if (Only is not null) {
+            if (!Only.IsOffered(app.Device, supports)) return [];
+            return [new CommandPlace(app, Context).Reading(Only.Call)];
+        }
         var place = new CommandPlace(app, Context);
-        var offered = app.RegisteredEngines().Offered;
-        return [.. BrowserCommand.All
-            .Where(command => (Only is null || command == Only) && command.IsOffered(app.Device, offered.Contains))
-            .Select(command => place.Reading(new CommandCall(command)))];
+        var readings = new List<CommandReading>(BrowserCommand.All.Count);
+        foreach (var command in BrowserCommand.All)
+            if (command.IsOffered(app.Device, supports)) readings.Add(place.Reading(command.Call));
+        return readings;
     }
 
     #endregion

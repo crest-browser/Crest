@@ -28,8 +28,9 @@ public sealed partial class Palette {
         }
         if (resolution is null || !Uri.TryCreate(resolution.Url, UriKind.Absolute, out var url)) return [];
         if (resolution.SearchQuery is { } searched) return [Searching(searched, resolution.Url)];
-        if (AddressResolution.IsViewSource(resolution.Url))
-            return [PaletteRow.Of(PaletteRowKind.OpenAddress, $"Open {WebAddress.HostTitleOf(url)}", resolution.Url, address: resolution.Url)];
+        if (AddressResolution.IsViewSource(resolution.Url) || AddressResolution.CarriesPassword(url))
+            return [PaletteRow.Of(PaletteRowKind.OpenAddress, $"Open {WebAddress.HostTitleOf(url)}", resolution.Url, address: resolution.Url,
+                httpFallback: resolution.HttpFallback)];
         bool typedScheme = Uri.TryCreate(query.Text, UriKind.Absolute, out var typed) && WebScheme.Named(typed.Scheme) is not null;
         bool typedWww = url.Host.StartsWith(WebAddress.WorldWideWeb, StringComparison.OrdinalIgnoreCase);
         string? known = Known(resolution.Url, typedScheme ? url.Scheme : null, typedWww ? url.Host : null);
@@ -38,9 +39,9 @@ public sealed partial class Palette {
             if (!typedWww) address = WithFragment(known, address);
             else if (!typedScheme) address = known[..known.IndexOf(':')] + address[url.Scheme.Length..];
         }
-        return [PaletteRow.Of(PaletteRowKind.OpenAddress, $"Open {WebAddress.HostTitleOf(url)}", address, address: address,
-                httpFallback: known is null ? resolution.HttpFallback : null),
-            Searching(query.Text, context.Search.Search(query.Text))];
+        var open = PaletteRow.Of(PaletteRowKind.OpenAddress, $"Open {WebAddress.HostTitleOf(url)}", address, address: address,
+            httpFallback: known is null ? resolution.HttpFallback : null);
+        return AddressResolution.HasPassword(query.Text) ? [open] : [open, Searching(query.Text, context.Search.Search(query.Text))];
     }
 
     private PaletteRow Searching(string text, string address) =>
@@ -90,7 +91,7 @@ public sealed partial class Palette {
 
     /// The fetched suggestions the shown rows and the typed text do not
     /// already say, each as a search with `provider`.
-    private IReadOnlyList<PaletteRow> Suggestions(string text, IReadOnlyList<string> remote, IReadOnlyList<PaletteRow> shown,
+    private IReadOnlyList<PaletteRow> Suggestions(string text, IReadOnlyList<string> remote, IEnumerable<PaletteRow> shown,
         SearchProvider provider) {
         if (remote.Count == 0) return [];
         var claimed = new HashSet<string>(StringComparer.Ordinal) { Folded(Collapsed(text)) };
@@ -111,7 +112,7 @@ public sealed partial class Palette {
     private string? SuggestionAddress(string text) {
         string trimmed = text.Trim();
         if (trimmed.Length == 0 || trimmed.Length > MaximumSuggestionLength || context.IsPrivate || context.Space is null || !context.Suggests
-            || !Preferences.Offers(PaletteSource.Suggestions) || AddressResolution.CanHandOff(trimmed))
+            || !Preferences.Offers(PaletteSource.Suggestions))
             return null;
         return context.Search.Suggest(text);
     }

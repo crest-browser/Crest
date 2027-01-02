@@ -4,9 +4,12 @@ namespace CrestCore.Generator;
 
 internal sealed record CatalogPlurals(IReadOnlyDictionary<string, string> Forms, int Argument);
 
-/// Reads English plural variations from an Apple String Catalog (`.xcstrings`)
-/// so TypeScript text decoders share the catalog's exact singular and plural
-/// wording without duplicating English forms in C#.
+internal sealed record CatalogLanguage {
+    public SortedDictionary<string, string> Strings { get; } = new(StringComparer.Ordinal);
+    public SortedDictionary<string, IReadOnlyDictionary<string, string>> Plurals { get; } = new(StringComparer.Ordinal);
+}
+
+/// Reads the same translated labels and plural forms as the Apple apps.
 internal sealed class StringCatalog {
     #region Static Variables
 
@@ -14,27 +17,20 @@ internal sealed class StringCatalog {
     public static readonly IReadOnlyList<string> PluralCategories = ["zero", "one", "two", "few", "many", "other"];
 
     /// A catalog containing no plural variations.
-    public static StringCatalog Empty { get; } = new(new Dictionary<string, CatalogPlurals>(StringComparer.Ordinal));
+    public static StringCatalog Empty { get; } = new();
 
     #endregion
 
     #region Variables
 
-    private readonly IReadOnlyDictionary<string, CatalogPlurals> englishPlurals;
-
-    #endregion
-
-    #region Constructors
-
-    private StringCatalog(IReadOnlyDictionary<string, CatalogPlurals> englishPlurals) {
-        this.englishPlurals = englishPlurals;
-    }
+    private readonly Dictionary<string, CatalogPlurals> englishPlurals = new(StringComparer.Ordinal);
+    internal SortedDictionary<string, CatalogLanguage> Languages { get; } = new(StringComparer.Ordinal);
 
     #endregion
 
     #region Actions - Loading
 
-    /// Loads English plural variations from the `.xcstrings` file at `path`.
+    /// Loads translations and plural forms from the `.xcstrings` file at `path`.
     public static StringCatalog Load(string path) {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         if (!File.Exists(path)) {
@@ -47,45 +43,47 @@ internal sealed class StringCatalog {
         }
     }
 
-    /// Parses English plural variations from raw `.xcstrings` JSON text.
+    /// Parses translations and plural forms from raw `.xcstrings` JSON text.
     public static StringCatalog Parse(string json) {
         ArgumentNullException.ThrowIfNull(json);
         using var document = JsonDocument.Parse(json);
-        var plurals = new Dictionary<string, CatalogPlurals>(StringComparer.Ordinal);
+        var catalog = new StringCatalog();
         if (!document.RootElement.TryGetProperty("strings", out var strings) || strings.ValueKind != JsonValueKind.Object) {
-            return new StringCatalog(plurals);
+            return catalog;
         }
         foreach (var entry in strings.EnumerateObject()) {
             if (!entry.Value.TryGetProperty("localizations", out var localizations) || localizations.ValueKind != JsonValueKind.Object) {
                 continue;
             }
-            if (!localizations.TryGetProperty("en", out var english) || english.ValueKind != JsonValueKind.Object) {
-                continue;
-            }
-            if (ReadPluralForms(english) is { Forms.Count: > 0 } forms) {
-                plurals[entry.Name] = forms;
+            foreach (var locale in localizations.EnumerateObject()) {
+                if (locale.Value.ValueKind != JsonValueKind.Object) continue;
+                bool source = locale.NameEquals("en");
+                var forms = ReadPluralForms(locale.Value, source);
+                if (source) {
+                    if (forms is { Forms.Count: > 0 }) catalog.englishPlurals[entry.Name] = forms;
+                    continue;
+                }
+                if (!catalog.Languages.TryGetValue(locale.Name, out var language))
+                    catalog.Languages[locale.Name] = language = new();
+                if (forms?.Forms.ContainsKey("other") == true) language.Plurals[entry.Name] = forms.Forms;
+                else if (!locale.Value.TryGetProperty("substitutions", out _) && ReadText(locale.Value, source) is { } text)
+                    language.Strings[entry.Name] = text;
             }
         }
-        return new StringCatalog(plurals);
+        return catalog;
     }
 
-    private static CatalogPlurals? ReadPluralForms(JsonElement english) {
-        if (english.TryGetProperty("variations", out var variations)
-            && variations.ValueKind == JsonValueKind.Object
-            && variations.TryGetProperty("plural", out var plural)
-            && plural.ValueKind == JsonValueKind.Object) {
-            return new CatalogPlurals(ExtractCategoryValues(plural), Argument: 1);
-        }
-        return ReadSubstitutionPlurals(english);
-    }
+    private static string? ReadText(JsonElement localization, bool source) =>
+        localization.TryGetProperty("stringUnit", out var unit) && unit.ValueKind == JsonValueKind.Object
+        && (source || (unit.TryGetProperty("state", out var state) && state.ValueEquals("translated")))
+        && unit.TryGetProperty("value", out var value) && value.ValueKind == JsonValueKind.String
+        && value.GetString() is { Length: > 0 } text ? text : null;
 
-    private static CatalogPlurals? ReadSubstitutionPlurals(JsonElement english) {
-        if (!english.TryGetProperty("stringUnit", out var unit)
-            || !unit.TryGetProperty("value", out var baseValueElement)
-            || baseValueElement.ValueKind != JsonValueKind.String) {
-            return null;
-        }
-        if (!english.TryGetProperty("substitutions", out var substitutions) || substitutions.ValueKind != JsonValueKind.Object) {
+    private static CatalogPlurals? ReadPluralForms(JsonElement localization, bool source) {
+        if (ExtractCategoryValues(localization, source) is { Count: > 0 } direct)
+            return new CatalogPlurals(direct, Argument: 1);
+        if (ReadText(localization, source) is not { } baseTemplate) return null;
+        if (!localization.TryGetProperty("substitutions", out var substitutions) || substitutions.ValueKind != JsonValueKind.Object) {
             return null;
         }
         var items = substitutions.EnumerateObject().ToList();
@@ -103,17 +101,7 @@ internal sealed class StringCatalog {
             || specifier.GetString() != "lld") {
             return null;
         }
-        if (!substitution.Value.TryGetProperty("variations", out var variations)
-            || variations.ValueKind != JsonValueKind.Object
-            || !variations.TryGetProperty("plural", out var plural)
-            || plural.ValueKind != JsonValueKind.Object) {
-            return null;
-        }
-        var raw = ExtractCategoryValues(plural);
-        if (raw.Count == 0) {
-            return null;
-        }
-        string baseTemplate = baseValueElement.GetString()!;
+        if (ExtractCategoryValues(substitution.Value, source) is not { Count: > 0 } raw) return null;
         string token = $"%{argNum}$#@{substitution.Name}@";
         if (!baseTemplate.Contains(token, StringComparison.Ordinal)) {
             return null;
@@ -126,18 +114,15 @@ internal sealed class StringCatalog {
         return new CatalogPlurals(expanded, argNum);
     }
 
-    private static Dictionary<string, string> ExtractCategoryValues(JsonElement plural) {
+    private static Dictionary<string, string>? ExtractCategoryValues(JsonElement localization, bool source) {
+        if (!localization.TryGetProperty("variations", out var variations) || variations.ValueKind != JsonValueKind.Object
+            || !variations.TryGetProperty("plural", out var plural) || plural.ValueKind != JsonValueKind.Object) return null;
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string category in PluralCategories) {
             if (!plural.TryGetProperty(category, out var form) || form.ValueKind != JsonValueKind.Object) {
                 continue;
             }
-            if (!form.TryGetProperty("stringUnit", out var unit) || unit.ValueKind != JsonValueKind.Object) {
-                continue;
-            }
-            if (unit.TryGetProperty("value", out var value) && value.ValueKind == JsonValueKind.String) {
-                result[category] = value.GetString()!;
-            }
+            if (ReadText(form, source) is { } text) result[category] = text;
         }
         return result;
     }

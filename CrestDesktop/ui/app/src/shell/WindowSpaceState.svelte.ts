@@ -89,8 +89,8 @@ export class WindowSpaceState {
 
     /** The pages this workspace's cards can show, including failed creations. */
     public readonly pages = $derived.by(() => {
-        const { workspaceId, windowId, state } = this.session;
-        const pages = [...state.pages.values()].filter(
+        const { workspaceId, windowId } = this.session;
+        const pages = [...this.session.pages().values()].filter(
             (candidate) =>
                 candidate.workspaceId === workspaceId &&
                 (candidate.phase.holdsEnginePage || candidate.phase === PagePhase.failed),
@@ -99,17 +99,18 @@ export class WindowSpaceState {
     });
 
     /** The live page identity for each tab. */
-    public readonly pagesByTab = $derived(
-        new Map(
-            [...this.pages]
-                .reverse()
-                .flatMap((candidate) =>
-                    candidate.tabId && candidate.phase.holdsEnginePage
-                        ? [[candidate.tabId, candidate.id] as const]
-                        : [],
-                ),
-        ),
-    );
+    public readonly pagesByTab = $derived.by(() => {
+        const { workspaceId, windowId } = this.session;
+        const pageMembership = this.session.pageMembership();
+        const result = new Map<string, string>();
+        for (const page of pageMembership.values()) {
+            if (page.workspaceId !== workspaceId || !page.tabId || !page.phase.holdsEnginePage) continue;
+            const existing = result.get(page.tabId);
+            if (!existing || (page.windowId === windowId && pageMembership.get(existing)?.windowId !== windowId))
+                result.set(page.tabId, page.id);
+        }
+        return result;
+    });
 
     /** The current tab’s page. */
     public readonly page = $derived(this.pages.find((candidate) => candidate.tabId === this.shownTabId) ?? null);
@@ -131,7 +132,7 @@ export class WindowSpaceState {
 
     /** Whether the current Space must be unlocked before it shows its cards. */
     public readonly shownSpaceLocked = $derived(
-        (this.session.coreVersion, !!this.space && SpaceAccess.shared.isLocked(this.session.core, this.space)),
+        (this.session.sidebarVersion(), !!this.space && SpaceAccess.shared.isLocked(this.session.core, this.space)),
     );
     /** Whether this is a private window. */
     public readonly isPrivate = $derived(this.workspace?.kind.isPrivate ?? false);
@@ -269,7 +270,7 @@ export class WindowSpaceState {
 
     /** Whether the Space must show its lock screen. */
     public isLocked(space: SpaceState): boolean {
-        return (this.session.coreVersion, SpaceAccess.shared.isLocked(this.session.core, space));
+        return (this.session.sidebarVersion(), SpaceAccess.shared.isLocked(this.session.core, space));
     }
 
     /** The live web page shown for this tab, if it has one. */

@@ -12,9 +12,6 @@ export class LayoutEditorText {
 
     public static readonly title = "Customize Layout";
 
-    /** Settings' row that opens the editor, and its help. */
-    public static readonly settingsRow = "Layout";
-    public static readonly settingsHelp = "Customize the window’s layout";
     public static readonly thisLayout = "This Layout";
     public static readonly undo = "Undo";
     public static readonly redo = "Redo";

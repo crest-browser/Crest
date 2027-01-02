@@ -12,7 +12,7 @@ public sealed partial class BrowserCommand {
         title: "New Tab", symbol: "plus", shortcuts: Everywhere(Character("t", Command)), offersInPalette: false,
         reservedFromPages: true, managesPalette: true, summary: "Opens a new tab in this Space.",
         agents: AgentAccess.NotOffered,
-        perform: turn => turn.Request(new OpenNewTabPalette()));
+        perform: turn => turn.Request(turn.App.Device.Platform.Palette.NewTab(turn.Place)));
 
     public static readonly BrowserCommand CloseTabOrWindow = new(Kinds.CloseTabOrWindow, name: "closeTabOrWindow",
         CommandSection.Tabs, title: "Close Current Tab or Window", symbol: "xmark.square",
@@ -111,17 +111,14 @@ public sealed partial class BrowserCommand {
         agents: AgentAccess.AsksEachTime,
         perform: turn => ClearTabs(turn, keptTabId: null));
 
-    // A pinned or saved tab that has wandered goes back to its saved address.
-    // Pages report navigations without republishing the window, so the
-    // platform checks the live tab. It came after people could customize, so
-    // it waits for the keys a person chooses.
+    // The saved address shortcut waits for the keys a person chooses.
     public static readonly BrowserCommand ReturnToSavedAddress = new(Kinds.ReturnToSavedAddress,
         name: "returnToSavedAddress", CommandSection.Tabs, title: "Return to Saved URL", symbol: "arrow.uturn.backward",
         searchTerms: "reset tab original pinned saved home address",
         needs: [CommandNeed.SavedAddress, CommandNeed.AwayFromSavedAddress],
         whenPageUsesKeys: ShortcutPreference.UseBoth, waitsInPaletteUntilAvailable: true,
         agents: AgentAccess.NotOffered,
-        perform: ReturnSelectedTabToSavedAddress);
+        perform: turn => turn.Place.SavedReturn?.Perform(turn));
 
     // Windows' browsers move between tabs with Ctrl+PgUp and Ctrl+PgDn.
     public static readonly BrowserCommand PreviousTab = new(Kinds.PreviousTab, name: "previousTab", CommandSection.Tabs,
@@ -237,25 +234,6 @@ public sealed partial class BrowserCommand {
     private static void ClearTabs(CommandTurn turn, Guid? keptTabId) {
         if (turn.WindowId is not { } windowId || turn.Place.ShownSpace is not { } space) return;
         turn.TryCommit(new ClearCurrentTabs(turn.Place.WorkspaceId, windowId, space.Id, turn.NextId(), keptTabId), announces: false);
-    }
-
-    /// Returns a saved or pinned tab that has wandered back to its saved
-    /// address, loading it in the hosted page when one is open. A platform
-    /// that hosts its pages itself does both.
-    private static void ReturnSelectedTabToSavedAddress(CommandTurn turn) {
-        if (turn.Place.Workspace is not { } workspace || turn.Place.ShownSpace is not { } space
-            || turn.Place.ShownTab is not { SavedAddress: { } savedUrl } tab) {
-            return;
-        }
-        if (!turn.App.Device.Platform.Tabs.ManagesTabPageResidency) {
-            turn.Request(new ReturnHostTabToSavedAddress(space.Id, tab.Id));
-            return;
-        }
-        if (!turn.TryCommit(new ReturnToSavedAddress(workspace.WorkspaceId, space.Id, tab.Id), announces: false)) return;
-        if (turn.Place.ShownPage is { } page && page.TabId == tab.Id && page.Live.PendingUrl != savedUrl
-            && turn.App.Pages.Shown(page.Page) is { } hosting && hosting.ProfileId == page.ProfileId) {
-            turn.Commit(new LoadAddress(page.Id, savedUrl));
-        }
     }
 
     #endregion

@@ -83,6 +83,7 @@ struct BrowserTabCardHead<Icon: View, Field: View>: View {
 struct BrowserTabCardPromotion: ViewModifier {
     /// The shown tab the card holds, or nil while it holds none.
     let shownTab: TabStateModel?
+    let card: BrowserTabCard
     let context: BrowserSidebarListContext
 
     func body(content: Content) -> some View {
@@ -92,7 +93,9 @@ struct BrowserTabCardPromotion: ViewModifier {
                 id: source.map { BrowserTabPromotionID.value(for: $0.id) } ?? "",
                 namespace: source.flatMap { context.promotionNamespace(for: $0.placement) },
                 usesNativeNavigationTransition: context.capabilities.usesNativeNavigationTransition,
-                isEnabled: source != nil))
+                isEnabled: source != nil,
+                outset: BrowserTabCard.ringWidth,
+                cornerRadius: card.ringCornerRadius))
     }
 }
 

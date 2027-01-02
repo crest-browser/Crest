@@ -4,13 +4,13 @@
     import type { SettingsRow } from "@crest/contracts";
 
     import { CommandTooltip } from "../keys/CommandTooltip.svelte";
-    import type { Session } from "../Session";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Button, Switch } from "./controls";
     import { CustomFilterListsModel } from "./CustomFilterListsModel.svelte";
+    import type { FilterSettingsSource } from "./FilterListsModel";
 
     /** Subscribed custom filter lists and the address field that adds another (`SettingsSurface.customFilterLists`). */
-    let { row, session }: { row: SettingsRow; session: Session } = $props();
+    let { row, session }: { row: SettingsRow; session: FilterSettingsSource } = $props();
 
     const customLists = new CustomFilterListsModel(untrack(() => session));
 </script>

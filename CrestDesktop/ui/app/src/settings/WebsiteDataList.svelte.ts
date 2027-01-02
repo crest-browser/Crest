@@ -6,7 +6,6 @@ import {
     type Intent,
     ReadWebsiteData,
     SettingsLabel,
-    type SpaceState,
     type StoredSite,
     TextFormat,
     WebsiteDataMenu,
@@ -14,17 +13,14 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
-import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { SiteDataAnswers } from "../shell/SiteDataAnswers";
-import { type SettingsRequest, SettingsRequestQuestion } from "./SettingsRequestQuestion";
+import type { SpaceSettingsCommits } from "./SpaceSettingsCommits.svelte";
 
 // #region Types
 
 /** One listing of a profile's sites: the sites, sorted by name, or null until it ends, and whether every engine listed its own. */
 interface WebsiteDataListing {
-    readonly profileId: string;
     readonly sites: readonly StoredSite[] | null;
     readonly complete: boolean;
 }
@@ -33,13 +29,13 @@ interface WebsiteDataListing {
 
 /**
  * The sites that keep data in a Space's profile (`SettingsSurface.websiteData`),
- * as the Mac's BrowserWebsiteDataList and BrowserWebsiteDataSection hold and
+ * as the Mac's BrowserSpaceBrowsingData and BrowserWebsiteDataSection hold and
  * show them: listed when the surface shows and again whenever a deletion
  * ends, found by the person's words, removed one at a time, or all at once
  * after the question the core asks (`WebsiteDataRemoval`), and what a
  * removal or a listing left out, all in the core's words.
  */
-export class WebsiteDataList implements SettingsRequest {
+export class WebsiteDataList {
     // #region Static Variables
 
     private static readonly textFormat = TextFormat.shared;
@@ -51,22 +47,15 @@ export class WebsiteDataList implements SettingsRequest {
 
     // #region Variables
 
-    private readonly session: Session;
+    private readonly owner: SpaceSettingsCommits;
     private readonly menus: CoreMenuPresenter;
-    private readonly spaceOf: () => SpaceState;
     private listing = $state.raw<WebsiteDataListing | null>(null);
     private removing = $state(false);
     private failed = $state(false);
     private latest = "";
 
-    /** The request Remove All asked the core about last, which confirming it sends. */
-    private asked = "";
-
     /** How many deletions have ended, which changes only when one ends, so following it reads no other change. */
-    private readonly deletionsEnded = $derived.by(() => this.session.state.deletionsEnded);
-
-    /** The profile the Space browses with, which changes only when the Space does. */
-    private readonly profileId = $derived.by(() => this.spaceOf().profileId);
+    private readonly deletionsEnded = $derived.by(() => this.owner.session.deletionsEnded());
 
     /** The words that find a site, which the field holds. */
     public query = $state("");
@@ -82,8 +71,7 @@ export class WebsiteDataList implements SettingsRequest {
 
     /** The Space's sites, sorted by name, or null until the listing of its profile ends. */
     public get sites(): readonly StoredSite[] | null {
-        const listed = this.listing;
-        return listed?.profileId === this.spaceOf().profileId ? listed.sites : null;
+        return this.listing?.sites ?? null;
     }
 
     /** Whether the listing ended. */
@@ -93,7 +81,7 @@ export class WebsiteDataList implements SettingsRequest {
 
     /** Whether every engine listed its own sites; one that could not may hide some. */
     public get isComplete(): boolean {
-        return this.listing?.profileId !== this.spaceOf().profileId || this.listing.complete;
+        return this.listing?.complete ?? true;
     }
 
     /** Whether the Space keeps no data and every engine said so. */
@@ -124,60 +112,46 @@ export class WebsiteDataList implements SettingsRequest {
 
     /** Whether the Space's profile keeps its data only in memory, as a private window's does. */
     private get ephemeral(): boolean {
-        return this.session.state.workspaces.get(this.session.workspaceId)?.kind.isPrivate ?? false;
+        return this.owner.session.state.workspaces.get(this.owner.session.workspaceId)?.kind.isPrivate ?? false;
     }
 
     // #endregion
 
     // #region Constructors
 
-    /**
-     * The sites of the Space `spaceOf` answers, listed as the surface that
-     * makes this shows and again as the Space or the deletions change, whose
-     * site menus open on the window's `menus`.
-     */
-    public constructor(session: Session, menus: CoreMenuPresenter, spaceOf: () => SpaceState) {
-        this.session = session;
+    public constructor(owner: SpaceSettingsCommits, menus: CoreMenuPresenter) {
+        this.owner = owner;
         this.menus = menus;
-        this.spaceOf = spaceOf;
-        $effect(() => this.follow());
+        $effect(() => {
+            void this.deletionsEnded;
+            untrack(() => this.read());
+        });
     }
 
     // #endregion
 
     // #region Actions - Listing
 
-    /** Lists the sites again when the Space's profile changes or a deletion ends, as a site's Remove from its menu ends one. */
-    private follow(): void {
-        void this.profileId;
-        void this.deletionsEnded;
-        untrack(() => {
-            if (this.listing?.profileId !== this.spaceOf().profileId) this.failed = false;
-            this.read();
-        });
-    }
-
     /** Asks every engine for the sites of the Space's profile; only the newest listing lands. */
     public read(): void {
-        const profileId = this.spaceOf().profileId;
+        if (!this.owner.isCurrent) return;
+        const profileId = this.owner.profileId;
         const requestId = crypto.randomUUID();
         this.latest = requestId;
-        this.session.core
+        this.owner.session.core
             .send(ReadWebsiteData({ requestId, profileId, ephemeral: this.ephemeral, host: null }))
-            .then(() => new SiteDataAnswers(this.session.core).websiteData(requestId))
+            .then(() => new SiteDataAnswers(this.owner.session.core).websiteData(requestId))
             .then(
                 (found) => {
-                    if (this.latest !== requestId) return;
-                    const previous = this.listing?.profileId === profileId ? this.listing.sites : null;
-                    const sites = found
-                        ? [...found.sites].sort((left, right) => left.site.localeCompare(right.site))
-                        : null;
-                    this.listing = { profileId, sites: sites ?? previous ?? [], complete: found?.complete ?? false };
+                    if (!this.owner.isCurrent || this.latest !== requestId) return;
+                    const previous = this.listing?.sites;
+                    const sites = found?.sites.toSorted((left, right) => left.site.localeCompare(right.site));
+                    this.listing = { sites: sites ?? previous ?? [], complete: found?.complete ?? false };
                 },
                 (error: unknown) => {
-                    if (this.latest !== requestId) return;
+                    if (!this.owner.isCurrent || this.latest !== requestId) return;
                     if (!(error instanceof CoreRejection)) throw error;
-                    this.listing = { profileId, sites: [], complete: false };
+                    this.listing = { sites: [], complete: false };
                 },
             );
     }
@@ -196,8 +170,13 @@ export class WebsiteDataList implements SettingsRequest {
 
     /** Opens the core's menu of `site` where the person asked for it. */
     public openMenu(site: StoredSite, event: MouseEvent): void {
-        const profileId = this.spaceOf().profileId;
-        this.menus.openAt(event, WebsiteDataMenu({ profileId, ephemeral: this.ephemeral, site: site.site }));
+        if (!this.owner.isCurrent) return;
+        const profileId = this.owner.profileId;
+        this.menus.openAt(
+            event,
+            WebsiteDataMenu({ profileId, ephemeral: this.ephemeral, site: site.site }),
+            this.owner,
+        );
     }
 
     // #endregion
@@ -210,7 +189,7 @@ export class WebsiteDataList implements SettingsRequest {
         this.removeWith(
             DeleteSiteData({
                 requestId,
-                profileId: this.spaceOf().profileId,
+                profileId: this.owner.profileId,
                 ephemeral: this.ephemeral,
                 hosts: [site.site],
                 categories: WebsiteDataList.bySite,
@@ -223,32 +202,21 @@ export class WebsiteDataList implements SettingsRequest {
     public async askRemoveAll(): Promise<void> {
         const requestId = crypto.randomUUID();
         const question = WebsiteDataRemoval({
-            workspaceId: this.session.workspaceId,
-            spaceId: this.spaceOf().id,
+            workspaceId: this.owner.session.workspaceId,
+            spaceId: this.owner.spaceId,
             requestId,
         });
-        const commit = await this.session.core.query(question).catch((error: unknown) => {
-            if (error instanceof CoreRejection) return null;
-            throw error;
-        });
-        if (!commit) return;
-        this.asked = requestId;
-        WindowQuestions.of(this.session)?.ask(new SettingsRequestQuestion(commit, this));
-    }
-
-    /** Sends the removal Remove All's question confirmed. */
-    public send(intent: Intent): void {
-        this.removeWith(intent, this.asked);
+        await this.owner.askRemoval(question, (intent) => this.removeWith(intent, requestId));
     }
 
     /** Sends a removal `requestId` names, and says whether it left anything. */
     private removeWith(intent: Intent, requestId: string): void {
-        if (this.removing) return;
+        if (!this.owner.isCurrent || this.removing) return;
         this.removing = true;
-        void this.session.core
+        void this.owner.session.core
             .send(intent)
             .then(
-                () => new SiteDataAnswers(this.session.core).deletion(requestId),
+                () => new SiteDataAnswers(this.owner.session.core).deletion(requestId),
                 () => false,
             )
             .then((deleted) => {

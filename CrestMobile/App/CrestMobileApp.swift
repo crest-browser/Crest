@@ -117,7 +117,6 @@ private final class BrowserMobileApplication {
         BrowserLinkPreferenceStore.adopt(legacyDevice.linkPreferences, into: core)
         // The page preferences come next, since every page reads them.
         _ = try? core.send(legacyDevice.preferences)
-        BrowserDefaultPageZoomStore.configure(core: core)
         let browser = try BrowserStore.production(core: core, launchEnvironment: launchEnvironment)
         // The search catalog carries the engines the Spaces chose before the
         // device kept one, so it restores once the stored session is open.
@@ -193,7 +192,7 @@ private final class BrowserMobileApplication {
         // the Mac menu bar does, composed exactly the way the Mac composes it.
         shortcuts = BrowserShortcutStore(core: core, legacyOverrides: legacyDevice.shortcuts)
         catalogWords = BrowserCatalogWords(core: core)
-        performer = MobileApplicationActionPerformer(browser: browser, pages: pages)
+        performer = MobileApplicationActionPerformer(browser: browser, pages: pages, onboarding: onboardingCoordinator)
         performer.followApplication()
         self.permissionCenter = permissionCenter
         let pageStoreRegistry = MobileBrowserPageStoreRegistry(primary: pages, tabPictureArchive: tabPictureArchive)

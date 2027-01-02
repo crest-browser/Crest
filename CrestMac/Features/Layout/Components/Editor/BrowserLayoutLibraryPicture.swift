@@ -26,7 +26,7 @@ struct BrowserLayoutLibraryPicture: View {
     var body: some View {
         BrowserSidebarLibraryButton(
             context: context.sidebar, flyout: quietFlyout, surface: surface, carriesDownloads: carriesDownloads,
-            form: form
+            form: form, action: BrowserLayoutCommandAction(command: surface.command, context: context, commands: nil)
         )
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: controlSize))

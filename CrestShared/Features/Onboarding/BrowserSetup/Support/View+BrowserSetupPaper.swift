@@ -10,10 +10,4 @@ extension View {
         environment(\.colorScheme, look?.paint.colorScheme(over: appearance) ?? BrowserSetupPaper.colorScheme)
             .environment(\.liesOnBrowserSetupPaper, look == nil)
     }
-
-    /// Raises a setup form's rows on setup's paper, where they lie on it,
-    /// and leaves them as the platform draws them elsewhere.
-    func browserSetupRaisedRows() -> some View {
-        modifier(BrowserSetupRaisedRows())
-    }
 }

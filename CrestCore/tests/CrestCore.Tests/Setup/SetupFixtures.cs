@@ -61,8 +61,7 @@ internal static class SetupFixtures {
     internal static SetupImportReview Reviewing(TestDevice device, params JsonNode[] spaces) {
         device.Send(new StartSetup(device.Workspace, SetupEntry.ImportBrowser));
         device.Send(new OfferImportSources([ImportSource.Arc]));
-        device.Send(new ToggleImportSource(ImportSource.Arc));
-        device.Send(new ContinueImport());
+        device.Send(new SelectImportSource(ImportSource.Arc));
         return Flowing(device.Send(new ReviewImport(ImportSource.Arc, ReadSpaces(spaces), []))).Review!;
     }
 

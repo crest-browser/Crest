@@ -1,5 +1,16 @@
 namespace CrestCore.Contracts;
 
+/// The hosted inventory changed. Each window reads only the Spaces it can still open.
+public sealed record PasswordsChanged : Change {
+    #region Actions - Queueing
+
+    internal override void Join(List<Change> pending) {
+        if (!pending.Contains(this)) pending.Add(this);
+    }
+
+    #endregion
+}
+
 #region Queries
 
 /// What the page's credential state does with one observation.

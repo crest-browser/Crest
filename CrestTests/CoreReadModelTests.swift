@@ -11,6 +11,54 @@ import XCTest
 @MainActor
 final class CoreReadModelTests: XCTestCase {
 
+    func testTransferProgressFollowsItsDownloadWithoutRebuildingTheProfileList() throws {
+        let core = CrestCore.hostingPages()
+        let state = core.state
+        let work = UUID()
+        let active = UUID()
+        let other = UUID()
+        func begin(_ id: UUID, in profileID: UUID) throws {
+            _ = try core.send(
+                BeginDownload(
+                    downloadID: id, profileID: profileID, filename: "Notes.txt", createdAt: .now, isAcknowledged: false)
+            )
+        }
+        try begin(active, in: work)
+        let center = BrowserDownloadCenter(core: core)
+        center.setDestination(.temporaryDirectory.appending(path: "Notes.txt"), for: active)
+        let revision = try XCTUnwrap(state.downloadListRevisions[work])
+        XCTAssertEqual(state.downloadRow(active)?.download.profileID, work)
+        try begin(other, in: UUID())
+        XCTAssertEqual(state.downloadRow(other)?.download.id, other)
+        _ = try core.send(
+            RecordDownloadTransfer(
+                downloadID: active,
+                telemetry: DownloadTelemetry(
+                    bytesReceived: 50, totalBytes: 100, bytesPerSecond: nil, estimatedTimeRemaining: nil,
+                    isPaused: false),
+                progress: 0.5))
+        XCTAssertEqual(state.downloadRow(active)?.download.progress, 0.5)
+        XCTAssertEqual(state.downloadListRevisions[work], revision)
+
+        assertTold(
+            ["badge"],
+            of: [
+                "badge": { _ = center.badge(for: work) },
+                "rows": { _ = state.downloadRows },
+                "list": { _ = state.downloadListRevisions },
+            ], after: { center.acknowledge(active) })
+        XCTAssertEqual(center.badge(for: work)?.newCount, 0)
+        XCTAssertEqual(center.badge(for: work)?.progress, 0.5)
+
+        _ = try core.send(CancelDownload(downloadID: other, message: "Canceled."))
+        _ = try core.send(RemoveDownload(downloadID: other))
+        XCTAssertNil(state.downloadRow(other))
+        XCTAssertEqual(state.downloadRow(active)?.download.progress, 0.5)
+        XCTAssertEqual(state.downloadListRevisions[work], revision)
+        _ = try core.send(CancelDownload(downloadID: active, message: "Canceled."))
+        XCTAssertNotEqual(state.downloadListRevisions[work], revision)
+    }
+
     /// The window's model is written by hand for its per-tab slots, so it must
     /// carry every field of the core's `WindowState`: each one is stored, and
     /// a value that differs in every field reads back whole.
@@ -230,32 +278,42 @@ final class CoreReadModelTests: XCTestCase {
         }
     }
 
-    /// A Space sent again whole beside a new one goes after the Spaces that
-    /// stay, unless the core names the order, and keeps its object. Applying
-    /// the batch again changes neither.
-    func testASpaceSentAgainBesideANewOneKeepsItsPlaceWhenTheBatchRepeats() throws {
-        var seeds = ["A", "B", "C", "D"].map { SpaceState.Seed(name: $0, tabs: []) }
-        let opened = try CrestCore.answer(DetachedSession(seed: SessionState.Seed(spaces: Array(seeds.prefix(3)))))
+    /// Spaces keep their objects through a new order, a whole replacement
+    /// and a change of group, even when the batch arrives twice.
+    func testSpacesKeepTheirObjectsWhenTheCoreRegroupsAndReordersThem() throws {
+        var seeds = ["A", "B", "C", "D", "E"].map { SpaceState.Seed(name: $0, tabs: []) }
+        let opened = try CrestCore.answer(DetachedSession(seed: SessionState.Seed(spaces: Array(seeds.prefix(4)))))
         seeds[1].settings.name = "B again"
+        seeds[1].ownProfileID = UUID()
         let sent = try CrestCore.answer(DetachedSession(seed: SessionState.Seed(spaces: seeds))).spaces
         let ids = seeds.map(\.id)
-        let named = [ids[3], ids[1], ids[0], ids[2]]
-        let cases: [(order: [UUID]?, expected: [UUID])] = [(nil, [ids[0], ids[2], ids[1], ids[3]]), (named, named)]
-        for (order, expected) in cases {
-            let state = CoreState()
-            let workspaceID = UUID()
-            let opening = WorkspaceOpened(workspaceID: workspaceID, kind: .private, session: opened)
-            apply([.workspaceOpened(opening)], to: state)
-            let spaces = try XCTUnwrap(state.workspaces[workspaceID]).spaces
-            let held = try XCTUnwrap(spaces.model(ids[1]))
-            let change = SpacesChanged(
-                workspaceID: workspaceID, added: [sent[1], sent[3]], removed: [ids[1]], order: order)
-            for delivery in ["first delivery", "repeat"] {
-                apply([.spacesChanged(change)], to: state)
-                XCTAssertEqual(spaces.models.map(\.id), expected, delivery)
-                XCTAssertIdentical(spaces.model(ids[1]), held, delivery)
-                XCTAssertEqual(held.settings.name, "B again", delivery)
-            }
+        let state = CoreState()
+        let workspaceID = UUID()
+        let opening = WorkspaceOpened(workspaceID: workspaceID, kind: .persistent, session: opened)
+        apply([.workspaceOpened(opening)], to: state)
+        let spaces = try XCTUnwrap(state.workspaces[workspaceID]).spaces
+        let held = try XCTUnwrap(spaces.model(ids[1]))
+        let joining = try XCTUnwrap(spaces.model(ids[2]))
+        let primary = try XCTUnwrap(spaces.model(ids[0]))
+        let membership = SpaceMembership(
+            primaryID: primary.id, sharedProfileID: primary.profileID, modifiedAt: Date(timeIntervalSince1970: 1_000))
+        let update = SpaceMembershipUpdate(
+            spaceID: joining.id, membership: membership, profileID: primary.profileID, pinOwnerID: primary.id)
+        let change = SpacesChanged(
+            workspaceID: workspaceID, added: [sent[1], sent[4]], removed: [ids[1], ids[3]],
+            order: [ids[4], ids[1], ids[0], ids[2]], memberships: [update])
+        for delivery in ["first delivery", "repeat"] {
+            apply([.spacesChanged(change)], to: state)
+            XCTAssertEqual(spaces.models.map(\.id), change.order, delivery)
+            XCTAssertNil(spaces.model(ids[3]), delivery)
+            XCTAssertIdentical(spaces.model(ids[1]), held, delivery)
+            XCTAssertEqual(held.settings.name, "B again", delivery)
+            XCTAssertEqual(held.ownProfileID, sent[1].ownProfileID, delivery)
+            XCTAssertEqual(held.profileID, sent[1].profileID, delivery)
+            XCTAssertIdentical(spaces.model(joining.id), joining, delivery)
+            XCTAssertEqual(joining.profileID, primary.profileID, delivery)
+            XCTAssertEqual(joining.membership, membership, delivery)
+            XCTAssertIdentical(joining.pinSource, primary, delivery)
         }
     }
 

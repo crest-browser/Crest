@@ -36,7 +36,7 @@ public sealed class TabLifecycleIntentTests {
         var kept = core.Current.Spaces[0].Tabs.Single(tab => tab.Id == article);
         Assert.Equal((TabPlacement.Saved, "https://news.example/article"), (kept.Placement, kept.Url));
         Assert.Equal(right, device.Tab(window, space.Id));
-        Assert.Equal([new TabPagePutAway(device.Workspace, window, space.Id, article, KeepsState: false)], putAway);
+        Assert.Equal([new TabPagePutAway(device.Workspace, window, space.Id, article, KeepsState: false, ReleasesPage: true)], putAway);
 
         // An open tab is archived, and the window goes back to the tab it
         // showed before; no page is put away.
@@ -739,7 +739,8 @@ public sealed class TabLifecycleIntentTests {
 
         // A copy and a closed tab brought back are opened too.
         var copied = device.Send(new DuplicateTab(device.Workspace, window, fixture.Space, opened, Placement: null, Shows: false));
-        Assert.Equal(copied.OfType<TabCopied>().Single().CopyTabId, copied.OfType<TabsOpened>().Single().Tabs.Single().TabId);
+        var copy = Assert.Single(copied.OfType<TabCopied>());
+        Assert.Equal(copy.CopyTabId, copied.OfType<TabsOpened>().Single().Tabs.Single().TabId);
         device.Send(new CloseTab(device.Workspace, window, fixture.Space, opened));
         Assert.Equal([new OpenedTab(fixture.Space, opened)],
             device.Send(new ReopenClosedTab(device.Workspace, window, fixture.Space)).OfType<TabsOpened>().Single().Tabs);

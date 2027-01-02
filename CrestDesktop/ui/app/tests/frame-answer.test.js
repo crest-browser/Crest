@@ -9,6 +9,7 @@ let answer;
 let asked;
 let frames;
 let place;
+let createAnswer;
 
 before(async () => {
     server = await createServer({
@@ -45,7 +46,8 @@ beforeEach(async () => {
         asked.push({ question, ...reply });
         return reply.promise;
     };
-    answer = new FrameAnswer({ core: { query } }, () => place);
+    createAnswer = (holds) => new FrameAnswer({ core: { query } }, () => place, holds);
+    answer = createAnswer();
 });
 
 test("one question is out at a time, at most one goes each frame, and only the newest waits", async () => {
@@ -62,6 +64,22 @@ test("one question is out at a time, at most one goes each frame, and only the n
     assert.deepEqual(places(), ["a", "c"]);
     passFrame();
     assert.deepEqual(places(), ["a", "c", "d"]);
+});
+
+test("an in-flight resize keeps only a newer width inside the answered layout's range", async () => {
+    answer = createAnswer((span, asked, next) => Math.abs(asked - next) < span);
+    ask(100);
+    ask(105);
+    const final = answer.final();
+    passFrame();
+    await reply(0, 10);
+    assert.equal(await final, 10);
+    assert.deepEqual(places(), [100]);
+    ask(111);
+    ask(104);
+    await reply(1, 4);
+    passFrame();
+    assert.deepEqual(places(), [100, 111, 104]);
 });
 
 test("the final answer is the one to the last question, or none when the core refused it", async () => {

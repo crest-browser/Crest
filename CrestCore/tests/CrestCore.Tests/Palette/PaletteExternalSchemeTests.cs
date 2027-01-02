@@ -9,6 +9,24 @@ namespace CrestCore.Tests;
 public sealed class PaletteExternalSchemeTests {
     #region Actions - External URL schemes
 
+    [Theory]
+    [InlineData("ftp://user:pass@host")]
+    [InlineData("ssh://user:pass@server")]
+    [InlineData("smb://user:pass@nas/share")]
+    [InlineData("zoommtg:user:pass@host")]
+    public void PasswordsInExternalAddressesNeverOfferASearchFallback(string text) {
+        var (session, space) = PaletteSession([]);
+        using var device = new TestDevice(session);
+        var question = Asking(device, device.Open(space), text);
+        var unregistered = Ranked(device.Query(question));
+        if (text.Contains("://", StringComparison.Ordinal)) Assert.Empty(unregistered);
+        else Assert.DoesNotContain(unregistered, pick => pick.Row.Kind == PaletteRowKind.Search);
+        var registered = device.Query(question with { ExternalApplicationName = "Handler" });
+        var move = Assert.IsType<PaletteOpenExternalMove>(Assert.Single(Ranked(registered)).Primary.Move);
+        Assert.Equal(text, move.Address);
+        Assert.Null(registered.SuggestionAddress);
+    }
+
     /// A registered custom URL scheme leads the palette with an external
     /// handoff move, no alternate tab openings, no search suggestions, and a
     /// web search fallback row right below it.
@@ -63,6 +81,7 @@ public sealed class PaletteExternalSchemeTests {
     [Theory]
     [InlineData("example.com/?next=https://other.com", "https://example.com/?next=https://other.com")]
     [InlineData("localhost:3000/?redirect=https://other.com", "http://localhost:3000/?redirect=https://other.com")]
+    [InlineData("localhost:3000/@user", "http://localhost:3000/@user")]
     public void SchemelessAddressAllowsEmbeddedSchemeInPathOrQuery(string input, string expectedUrl) {
         var (session, space) = PaletteSession([]);
         using var device = new TestDevice(session, platform: DevicePlatform.Desktop);

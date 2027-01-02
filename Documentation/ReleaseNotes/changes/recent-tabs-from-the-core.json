@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "recent-tabs-close-from-the-list",
+      "category": "improved",
+      "message": "Control-W closes the highlighted tab while the list of recent tabs is open, as on the Mac.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "recent-tabs-own-shortcuts",
+      "category": "fixed",
+      "message": "In the list of recent tabs, shortcuts you chose yourself step through the tabs, letting go of Shift no longer switches early, and the tabs stay in the same order while you hold the keys.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

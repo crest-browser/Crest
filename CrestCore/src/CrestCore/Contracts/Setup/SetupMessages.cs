@@ -31,8 +31,8 @@ public sealed record SetupFinished(Guid WorkspaceId, Guid? GuideSpaceId) : Chang
 public sealed record SetupFlowChanged(SetupFlowState? Flow) : Change;
 
 /// Setup as it stands on this device, over the workspace `WorkspaceId`: how
-/// the person arrived, what setup is doing, the browsers offered and chosen,
-/// the import queue and the browser it is on, the review, why setup could not go
+/// the person arrived, what setup is doing, the browsers offered,
+/// the one chosen, the review, why setup could not go
 /// on, what it did last, and whether finishing opens the Getting Started
 /// guide. `OpensCrestFromWelcome` is whether the welcome offers to open Crest
 /// rather than set it up, as it does once setup is done. `Look` is the look
@@ -41,7 +41,7 @@ public sealed record SetupFlowChanged(SetupFlowState? Flow) : Change;
 /// the last move went back toward the welcome, and `Walk` holds the chips,
 /// buttons and edited Space resolved for `Place`.
 public sealed record SetupFlowState(Guid WorkspaceId, SetupEntry Entry, SetupPhase Phase,
-    IReadOnlyList<ImportSource> Offered, IReadOnlyList<ImportSource> Selected, SetupImportQueue? Queue,
+    IReadOnlyList<ImportSource> Offered,
     ImportSource? Source, SetupImportReview? Review, SetupFailure? Failure, SetupSummary? Summary, bool OpensGuide,
     bool OpensCrestFromWelcome, SetupLook Look, SetupPlace Place, bool CameBack, SetupWalk Walk);
 

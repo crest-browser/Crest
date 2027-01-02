@@ -10,7 +10,7 @@ namespace CrestCore.Domain;
 internal sealed class OpenTabFinder : PaletteFinder {
     #region Variables
 
-    protected override IReadOnlyList<PaletteSignal> Signals =>
+    protected override IReadOnlyList<PaletteSignal> Signals { get; } =
         [PaletteSignal.Learned, PaletteSignal.Recency, PaletteSignal.Usage, PaletteSignal.OpenTab, PaletteSignal.Match];
 
     protected override bool MayLead => true;
@@ -30,7 +30,7 @@ internal sealed class OpenTabFinder : PaletteFinder {
             if (context.MatchPlace(query, tab.DisplayTitle, tab.Url, pageTitle,
                 precomputedPlace: tabs?.UrlPlace(i), hasPrecomputedPlace: tabs is not null) is not { } matched)
                 continue;
-            var row = PaletteRow.Of(PaletteRowKind.Tab, tab.DisplayTitle, PaletteContext.Host(tab.Url) ?? tab.Url ?? "", tab: tab.Id);
+            var row = PaletteRow.Of(PaletteRowKind.Tab, tab.DisplayTitle, "", tab: tab.Id);
             var evidence = context.Evidence(query, row, tab.DisplayTitle, tab.Url, matched, tab.LastActivatedAt, isOpen: true,
                 pageTitle: pageTitle);
             var candidate = Scored(context, source, row, evidence, matched.Place, Matching(evidence));

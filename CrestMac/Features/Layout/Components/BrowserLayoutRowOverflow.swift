@@ -13,28 +13,16 @@ import SwiftUI
 struct BrowserLayoutRowOverflow: View {
     // MARK: - Variables
 
-    /// The pieces the row folded, in the row's order.
+    /// The pieces the core offers here, with unavailable group members removed.
     let folded: [LayoutPiece]
     let context: BrowserLayoutPieceContext
 
     @Environment(\.browserWindowCommands) private var windowCommands
     @Environment(\.browserLayoutGrid) private var grid
-    @Environment(\.browserLayoutHiddenButtons) private var hiddenButtons
-
-    /// The folded pieces the menu has a row for, a group's buttons each with
-    /// one of their own: those that work from a menu and aren't left out.
-    private var acting: [LayoutPiece] {
-        folded.filter { context.plan.offeredInMore.contains($0.id) }.flatMap { piece in
-            guard piece.isGroup else { return [piece] }
-            return piece.buttons.filter { button in
-                button.part.command?.button?.view.worksFromMenu == true && hiddenButtons?.leavesOut(button) != true
-            }
-        }
-    }
-
     // MARK: - Actions - Presentation
 
     var body: some View {
+        let acting = folded.flatMap { $0.isGroup ? $0.buttons : [$0] }
         Menu {
             Group {
                 ForEach(acting) { piece in

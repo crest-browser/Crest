@@ -49,7 +49,7 @@ export class LayoutButtonRegistry implements CommandButtonViewVisitor<Component<
     }
 
     public extensions(): Component<LayoutButtonProps> {
-        return CommandPieceButton;
+        return SiteControlsPieceButton;
     }
 
     // #endregion

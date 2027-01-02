@@ -1,4 +1,4 @@
-import { getContext, setContext, tick } from "svelte";
+import { tick } from "svelte";
 
 import { DesignSpacing, type PaletteSurface } from "@crest/contracts";
 import { motion as tokens, SpringMotion } from "@crest/design";
@@ -8,6 +8,7 @@ import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
 import { AddressEdit } from "./AddressEdit.svelte";
 import { AddressEditMotion } from "./AddressEditMotion";
 import { PaletteListView } from "./CommandPalette/PaletteListView";
+import { PaletteContext } from "./PaletteContext";
 import type { PaletteInteraction } from "./PaletteInteraction.svelte";
 
 // #region Types
@@ -49,7 +50,6 @@ interface PaletteFlight {
 export class PaletteMorph {
     // #region Static Variables
 
-    private static readonly context = Symbol();
     private static readonly contentScale = 0.97;
     private static readonly frameSamples = 40;
 
@@ -89,17 +89,12 @@ export class PaletteMorph {
     /** Uses the window's motion settings and makes its handoff available to child fields. */
     public constructor(appearance: WindowAppearance) {
         this.appearance = appearance;
-        setContext(PaletteMorph.context, this);
+        PaletteContext.provide(this);
     }
 
     // #endregion
 
     // #region Actions - Measuring
-
-    /** The morph of the containing window. */
-    public static withinWindow(): PaletteMorph | undefined {
-        return getContext(PaletteMorph.context);
-    }
 
     /** Whether the palette of `surface` stands at an address field in a bar, as the core decides. */
     public standsAtField(surface: PaletteSurface): boolean {

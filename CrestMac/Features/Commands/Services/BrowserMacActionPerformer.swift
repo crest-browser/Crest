@@ -25,6 +25,10 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
     /// The window a new one is a copy of, and a Quick Window it opens hands its
     /// page back to.
     var sourceWindowID: UUID? { browser.windowID }
+    var quickWindowSource: BrowserQuickWindowRequest? { nil }
+
+    /// The window whose Space receives a tab Crest draws itself.
+    func windowForTab() -> BrowserMacActionPerformer? { self }
 
     // MARK: - Initializers
 
@@ -57,6 +61,10 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
 
     // MARK: - Actions - Windows
 
+    func presentSetup(_ value: PresentSetup) {
+        windows?.openOnboardingWindow(BrowserOnboardingRequest(entryPoint: value.entry))
+    }
+
     /// The new window copies the one it opens from, which shows the Space.
     func openNormalWindow(_ value: OpenNormalWindow) {
         windows?.open(.normal(sourceWindowID: sourceWindowID), activation: .key)
@@ -69,30 +77,21 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
             activation: .key)
     }
 
-    func openQuickWindow(_ value: OpenQuickWindow) {
-        guard let space = value.spaceID.flatMap { browser.spaceModel($0) } ?? browser.shownSpace else { return }
-        openQuickWindow(value, in: BrowserSpaceRuntimeAssignment(space: space), handingBackTo: sourceWindowID)
+    func presentQuickWindow(_ url: URL?, in space: SpaceModel) {
+        let assignment = BrowserSpaceRuntimeAssignment(space: space)
+        let target = quickWindowSource?.targetWindowID ?? sourceWindowID
+        let request = url.map {
+            BrowserQuickWindowRequest(url: $0, spaceAssignment: assignment, targetWindowID: target)
+        }
+        windows?.openQuickWindow(request ?? .empty(spaceAssignment: assignment, targetWindowID: target))
     }
 
-    /// Opens a Quick Window in `assignment` on the link `value` names, or an
-    /// empty one, which hands its page back to the window `targetWindowID`.
-    final func openQuickWindow(
-        _ value: OpenQuickWindow, in assignment: BrowserSpaceRuntimeAssignment, handingBackTo targetWindowID: UUID?
-    ) {
-        guard let url = value.initialURL.flatMap(URL.init(string:)), ExternalWebLink.accepts(url) else {
-            windows?.openQuickWindow(.empty(spaceAssignment: assignment, targetWindowID: targetWindowID))
-            return
-        }
-        windows?.openQuickWindow(
-            BrowserQuickWindowRequest(url: url, spaceAssignment: assignment, targetWindowID: targetWindowID))
+    func beginPrivateBrowsing() {
+        windows?.openPrivateWindow()
     }
 
-    func openPrivateWindow(_ value: OpenPrivateWindow) {
-        if let url = value.initialURL.flatMap(URL.init(string:)) {
-            windows?.openInPrivateWindow(url)
-        } else {
-            windows?.openPrivateWindow()
-        }
+    func openPrivately(_ url: URL) {
+        windows?.openInPrivateWindow(url)
     }
 
     /// Closes the window as its own Close button does, which asks its pages.
@@ -103,12 +102,13 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
     // MARK: - Actions - Palette
 
     func openNewTabPalette(_ value: OpenNewTabPalette) {
-        chrome.openNewTab(isStartPageSelected: browser.shownTab?.surface == .startPage)
+        if let id = value.startPageID {
+            if browser.shownTab?.id == id { chrome.focusStartPage() }
+        } else {
+            chrome.presentCommandPalette()
+        }
     }
 
-    /// Edits the shown tab's address, or puts the editor away when it is
-    /// already showing, as pressing its keys again does. A locked Space's
-    /// address stays its own.
     func openLocationPalette(_ value: OpenLocationPalette) {
         if let space = browser.shownSpace, spaceAccess.isLocked(space) { return }
         chrome.editLocation(value.initialAddress ?? "")
@@ -118,15 +118,7 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
         chrome.dismissCommandPalette()
     }
 
-    /// Opens local documents as ordinary tabs in the Space on screen.
-    ///
-    /// The archive entry follows the active page's engine, not the platform: a
-    /// panel offering a `.webarchive` to Chromium would be offering a document
-    /// the engine cannot read.
-    func openLocalFile(_ value: OpenLocalFile) {
-        guard let space = browser.shownSpace else { return }
-        let assignment = BrowserSpaceRuntimeAssignment(space: space)
-        let format = pages.activePage?.pageEngine.registration.archiveFormat ?? .registered
+    func chooseLocalDocuments(in assignment: BrowserSpaceRuntimeAssignment, format: BrowserPageArchiveFormat) {
         let window = nativeWindow
         Task { [pages, chrome] in
             let panel = NSOpenPanel()
@@ -163,18 +155,8 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
         chrome.togglePageOnly()
     }
 
-    func toggleLibrary(_ value: ToggleLibrary) {
-        chrome.utilityPresentation.toggleLibrary()
-    }
-
-    func toggleUtility(_ value: ToggleUtility) {
-        guard let surface = BrowserUtilitySurface.of(value.surface) else { return }
-        chrome.toggleUtility(surface)
-    }
-
-    func presentUtility(_ value: PresentUtility) {
-        guard let surface = BrowserUtilitySurface.of(value.surface) else { return }
-        chrome.presentUtility(surface)
+    func setLibraryView(_ value: SetLibraryView) {
+        chrome.setLibraryView(value)
     }
 
     func showSpaceForShortcut(_ value: ShowSpaceForShortcut) {
@@ -192,18 +174,19 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
         chrome.toggleLayoutEditor(with: browser.core)
     }
 
-    /// Opens Settings in the Space the window shows.
     func openSettings(_ value: OpenSettings) {
-        leaveSpaceManager()
-        guard browser.openSettings() != nil else { return }
-        pages.select()
+        openTab { $0.openSettings() }
     }
 
-    /// Opens Getting Started in the Space the window shows.
     func openGettingStarted(_ value: OpenGettingStarted) {
-        leaveSpaceManager()
-        guard browser.openGettingStarted() != nil else { return }
-        pages.select()
+        openTab { $0.openGettingStarted() }
+    }
+
+    private func openTab(_ open: (BrowserStore) -> UUID?) {
+        guard let window = windowForTab() else { return }
+        window.leaveSpaceManager()
+        guard open(window.browser) != nil else { return }
+        window.pages.select()
     }
 
     /// The standard About panel, crediting the engine that owns the process.
@@ -229,12 +212,6 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
 
     // MARK: - Actions - Library
 
-    func showRestoredTab(_ value: ShowRestoredTab) {
-        guard browser.selectedSpaceID == value.spaceID else { return }
-        browser.selectTab(value.tabID)
-        pages.select()
-    }
-
     func openDownload(_ id: UUID, in destination: DownloadDestination) {
         guard let download = pages.downloadCenter.item(id), download.phase.isComplete, let url = download.destinationURL
         else { return }
@@ -243,52 +220,19 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
 
     // MARK: - Actions - Page
 
-    /// Shows the tab again, whose page comes back at where it was.
-    func reloadHostTab(_ value: ReloadHostTab) {
-        guard browser.shownTab?.id == value.tabID, browser.selectedSpaceID == value.spaceID else { return }
+    func reloadShownTab() {
         pages.reload(.standard)
     }
 
-    /// Sends the pinned or saved tab back to the address it was saved at,
-    /// showing it.
-    func returnHostTabToSavedAddress(_ value: ReturnHostTabToSavedAddress) {
-        guard let space = browser.spaceModel(value.spaceID) else { return }
-        BrowserSavedLocationRestoreAction(
-            browser: browser, pages: pages, spaceAccess: spaceAccess,
-            show: { [browser, pages] assignment in
-                browser.selectTab(assignment.tabID)
-                pages.select()
-                return pages.activePage(matching: assignment)
-            }
-        ).perform(BrowserTabRuntimeAssignment(tabID: value.tabID, in: BrowserSpaceRuntimeAssignment(space: space)))
-    }
-
-    /// Find goes to the Library's search while that list shows, and to the
-    /// page otherwise.
-    func presentFindInPage(_ value: PresentFindInPage) {
-        if chrome.showsUtilitySearch, unlockedSpace(nil) != nil {
-            chrome.utilityPresentation.focusSearch()
-        } else {
-            value.pageID.flatMap { page($0) }?.presentFind()
-        }
-    }
-
-    func findNextInPage(_ value: FindNextInPage) {
-        value.pageID.flatMap { page($0) }?.findAgain(.forward)
-    }
-
-    func findPreviousInPage(_ value: FindPreviousInPage) {
-        value.pageID.flatMap { page($0) }?.findAgain(.backward)
+    func focusUtilitySearch() -> Bool {
+        guard chrome.showsUtilitySearch, unlockedSpace(nil) != nil else { return false }
+        chrome.utilityPresentation.focusSearch()
+        return true
     }
 
     /// Translates the whole page, which its translation toolbar then follows.
     func translateHostPage(_ value: TranslateHostPage) {
         page(value.pageID)?.translation.present()
-    }
-
-    func toggleTranslationToolbar(_ value: ToggleTranslationToolbar) {
-        guard let shownPage, !shownPage.readerModeState.isActive else { return }
-        shownPage.translation.toggleToolbarVisibility()
     }
 
     func toggleDeveloperToolbar(_ value: ToggleDeveloperToolbar) {
@@ -320,18 +264,6 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
         page(value.pageID)?.toggleRegionCapture()
     }
 
-    func exportPageAsPdf(_ value: ExportPageAsPdf) {
-        page(value.pageID)?.exportPDF()
-    }
-
-    func savePageAsWebArchive(_ value: SavePageAsWebArchive) {
-        page(value.pageID)?.exportWebArchive()
-    }
-
-    func printHostPage(_ value: PrintHostPage) {
-        page(value.pageID)?.printPage()
-    }
-
     /// The sheet comes out of the button that asked, or out of the page where
     /// none did, as from the menu bar.
     func shareHostPage(_ value: ShareHostPage) {
@@ -341,20 +273,11 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
 
     // MARK: - Actions - Site Controls
 
-    func presentSiteControls(_ value: PresentSiteControls) {
-        showSiteControls(nil, of: value.pageID)
-    }
-
-    func showPageQrCode(_ value: ShowPageQrCode) {
-        showSiteControls(.qrCode, of: value.pageID)
-    }
-
     func presentExtensions(_ value: PresentExtensions) {
         showSiteControls(.extensions, of: value.pageID)
     }
 
-    private func showSiteControls(_ destination: SiteControlsPage?, of pageID: UUID) {
-        guard let page = page(pageID) else { return }
+    func presentSiteControls(_ destination: SiteControlsPage?, for page: BrowserPage) {
         chrome.requestSiteControls(destination, for: page)
     }
 
@@ -395,13 +318,4 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
     func show(_ notice: BrowserNotice) {
         chrome.showNotice(notice)
     }
-}
-
-// MARK: - Actions - Never asked of the Mac
-
-// The iPhone and iPad have these.
-extension BrowserMacActionPerformer {
-    func addPageToHomeScreen(_ value: AddPageToHomeScreen) { neverAsked(value) }
-    func closePrivateBrowsing(_ value: ClosePrivateBrowsing) { neverAsked(value) }
-    func hideCompactToolbar(_ value: HideCompactToolbar) { neverAsked(value) }
 }

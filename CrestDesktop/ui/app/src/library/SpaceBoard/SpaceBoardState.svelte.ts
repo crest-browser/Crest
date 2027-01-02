@@ -78,7 +78,7 @@ export class SpaceBoardState {
 
     /** What the Space's page of Settings beside its card reads: the Space and tab it shows, and its scrolls. */
     public readonly settings: SettingsTabState = {
-        selection: { kind: "page", destination: SettingsDestination.general },
+        selection: { destination: SettingsDestination.general },
         spaceTab: SettingsSpaceTab.appearance,
         taken: 0,
         scrolls: new Map(),
@@ -184,10 +184,10 @@ export class SpaceBoardState {
      */
     public edit(spaceId: string, tab: SettingsSpaceTab = this.settings.spaceTab): void {
         if (this.editedSpaceId === null) {
-            this.settings.selection = { kind: "space", spaceId };
+            this.settings.selection = { spaceId };
             this.settings.spaceTab = tab;
         }
-        SettingsRequests.shared.request(this.settingsId, { kind: "space", spaceId, tab: tab.name });
+        SettingsRequests.shared.request(this.settingsId, { spaceId, tab });
         this.editedSpaceId = spaceId;
     }
 

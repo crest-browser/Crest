@@ -18,6 +18,11 @@ struct WireWriter {
 
     // MARK: - Actions - Structure
 
+    /// Appends an already encoded answer without decoding it in the host.
+    mutating func append(_ answer: [UInt8]) {
+        bytes.append(contentsOf: answer)
+    }
+
     mutating func writeTag(_ tag: Int) {
         writeVarint(UInt64(tag))
     }
@@ -71,7 +76,7 @@ struct WireWriter {
     }
 
     mutating func writeString(_ value: String) {
-        let utf8 = Array(value.utf8)
+        let utf8 = value.utf8
         writeCount(utf8.count)
         bytes.append(contentsOf: utf8)
     }
@@ -96,7 +101,7 @@ struct WireWriter {
 struct WireReader {
     // MARK: - Variables
 
-    private let bytes: [UInt8]
+    let bytes: [UInt8]
     private var position = 0
 
     var remaining: Int { bytes.count - position }
@@ -166,9 +171,9 @@ struct WireReader {
         return bytes[position..<position + count]
     }
 
-    private mutating func littleEndian(_ count: Int) throws(WireError) -> UInt64 {
-        let slice = try take(count)
-        return slice.reversed().reduce(0) { $0 << 8 | UInt64($1) }
+    /// A fixed-width wire value can start at any byte after a varint.
+    private mutating func fixed<Value: BitwiseCopyable>(_ type: Value.Type) throws(WireError) -> Value {
+        try take(MemoryLayout<Value>.size).withUnsafeBytes { $0.loadUnaligned(as: type) }
     }
 
     // MARK: - Actions - Values
@@ -183,20 +188,20 @@ struct WireReader {
 
     /// A C# `int`: four bytes.
     mutating func readInt() throws(WireError) -> Int {
-        Int(Int32(bitPattern: UInt32(truncatingIfNeeded: try littleEndian(4))))
+        Int(Int32(littleEndian: try fixed(Int32.self)))
     }
 
     mutating func readInt64() throws(WireError) -> Int64 {
-        Int64(bitPattern: try littleEndian(8))
+        Int64(littleEndian: try fixed(Int64.self))
     }
 
     /// A C# `ulong`: eight bytes.
     mutating func readUInt64() throws(WireError) -> UInt64 {
-        try littleEndian(8)
+        UInt64(littleEndian: try fixed(UInt64.self))
     }
 
     mutating func readDouble() throws(WireError) -> Double {
-        Double(bitPattern: try littleEndian(8))
+        Double(bitPattern: try readUInt64())
     }
 
     mutating func readString() throws(WireError) -> String {
@@ -213,12 +218,7 @@ struct WireReader {
     }
 
     mutating func readUUID() throws(WireError) -> UUID {
-        let raw = Array(try take(16))
-        return UUID(
-            uuid: (
-                raw[0], raw[1], raw[2], raw[3], raw[4], raw[5], raw[6], raw[7],
-                raw[8], raw[9], raw[10], raw[11], raw[12], raw[13], raw[14], raw[15]
-            ))
+        UUID(uuid: try fixed(uuid_t.self))
     }
 
     mutating func readDate() throws(WireError) -> Date {

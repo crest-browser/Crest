@@ -23,14 +23,12 @@ struct BrowserSidebarRevealZonePreview: View {
     @State private var opacity = 0.0
     @State private var fade: Task<Void, Never>?
 
-    private let preview = SidebarRevealWidthPreview.shared
-
     var body: some View {
         CrestBrandTheme.accent
             .opacity(opacity)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            .onChange(of: preview.adjustmentCount) { restartFade() }
+            .onChange(of: BrowserDeviceAppearanceStore.shared.sidebarRevealWidth) { restartFade() }
             .onDisappear { fade?.cancel() }
     }
 

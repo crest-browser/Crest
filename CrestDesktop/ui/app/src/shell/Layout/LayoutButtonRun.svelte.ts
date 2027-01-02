@@ -1,7 +1,7 @@
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
-import type { BrowserCommand, LayoutPiece } from "@crest/contracts";
+import type { LayoutPiece } from "@crest/contracts";
 
 import type { LayoutPieces } from "./LayoutPieces.svelte";
 
@@ -11,13 +11,6 @@ import type { LayoutPieces } from "./LayoutPieces.svelte";
 interface LayoutButtonRunSource {
     readonly all: readonly LayoutPiece[];
     readonly pieces: LayoutPieces;
-}
-
-/** A button of a run by the identity its layout gives it. */
-interface RunButton {
-    readonly id: string;
-    readonly command: BrowserCommand | null;
-    readonly hides: boolean;
 }
 
 // #endregion
@@ -43,17 +36,20 @@ export class LayoutButtonRun {
     /** The buttons that would be out now. */
     private readonly wanted: ReadonlySet<string> = $derived.by(() => {
         const { all, pieces } = this.source;
-        return new Set(
-            all
-                .flatMap((piece) => LayoutButtonRun.buttons(piece))
-                .flatMap(({ id, command, hides }) => (hides && command && pieces.waits(command) ? id : [])),
-        );
+        const ids = new Set<string>();
+        for (const piece of all) {
+            for (const cell of piece.actions?.cells ?? []) {
+                if (cell.hides && cell.command && pieces.waits(cell.command)) ids.add(cell.id);
+            }
+            for (const button of piece.holds ?? []) {
+                if (button.hides && pieces.waits(button.command)) ids.add(button.id);
+            }
+        }
+        return ids;
     });
 
-    /** The buttons that are out of the run, as its pieces are placed by. */
-    public get hidden(): readonly string[] {
-        return [...this.out];
-    }
+    /** The settled identities, shared by every reader until the set changes. */
+    public readonly hidden: readonly string[] = $derived.by(() => [...this.out]);
 
     // #endregion
 
@@ -63,18 +59,15 @@ export class LayoutButtonRun {
         this.source = source;
         this.out = untrack(() => this.wanted);
         $effect(() => {
-            if (!this.isPointedAt && !this.holdsFocus) this.out = this.wanted;
+            if (this.isPointedAt || this.holdsFocus) return;
+            const next = this.wanted;
+            if (next.size !== this.out.size || this.hidden.some((id) => !next.has(id))) this.out = next;
         });
     }
 
     // #endregion
 
     // #region Actions - Reading
-
-    /** Every button `piece` is or holds. */
-    private static buttons({ actions, holds }: LayoutPiece): readonly RunButton[] {
-        return [...(actions?.cells ?? []), ...(holds ?? [])];
-    }
 
     /** Whether the run leaves out the button `id`. */
     public leavesOut(id: string): boolean {
@@ -83,7 +76,8 @@ export class LayoutButtonRun {
 
     /** Whether the run leaves out every button `piece` is. */
     public leavesOutAll({ actions }: LayoutPiece): boolean {
-        const cells = actions?.cells.filter((cell) => cell.command) ?? [];
+        if (!actions || this.out.size === 0) return false;
+        const cells = actions.cells.filter((cell) => cell.command);
         return cells.length > 0 && cells.every((cell) => this.out.has(cell.id));
     }
 

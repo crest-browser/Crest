@@ -7,15 +7,12 @@ import type { Session, SessionCatalogs } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { WindowCommands } from "../shell/WindowCommands";
 import { SettingsScrollPosition } from "./controls/SettingsScrollPosition";
-import { SettingsLayoutRow } from "./OverWindow/SettingsLayoutRow";
-import type { SettingsOverWindowRow } from "./OverWindow/SettingsOverWindowRow";
-import { SettingsSpacesRow } from "./OverWindow/SettingsSpacesRow";
 import { SettingsEngineCredit } from "./SettingsEngineCredit.svelte";
 import { SettingsGlyphTint } from "./SettingsGlyphTint";
 import { SettingsNavigation } from "./SettingsNavigation.svelte";
-import { SettingsPageModel, type SettingsPageQuestion } from "./SettingsPageModel.svelte";
 import { SettingsSearch } from "./SettingsSearch";
 import { SettingsTabMemory, type SettingsTabState } from "./SettingsTabMemory";
+import { type SettingsPageQuestion, WindowSettingsPage } from "./WindowSettingsPage.svelte";
 
 // #region Types
 
@@ -74,9 +71,7 @@ export class SettingsViewModel {
     public readonly trailing = $derived.by(() => this.destinations.trailing(this.query));
 
     /** The rows that open something over the window rather than a page, each while the search finds its name. */
-    public readonly overWindow = $derived.by(() =>
-        this.overWindowRows.filter((row) => this.query.isEmpty || row.isFoundBy(this.query)),
-    );
+    public readonly overWindow = $derived.by(() => this.destinations.overWindow(this.query));
 
     /** A top-level Settings page or subpage currently shown. */
     public readonly destination = $derived.by(() => {
@@ -104,8 +99,8 @@ export class SettingsViewModel {
 
     /** The query for the catalog page currently shown. */
     public readonly question: SettingsPageQuestion | null = $derived.by(() =>
-        this.destination && this.destination !== SettingsDestination.passwords
-            ? SettingsPageModel.destinationQuestion(this.source.session, this.destination)
+        this.destination?.describesPage
+            ? WindowSettingsPage.destinationQuestion(this.source.session, this.destination)
             : null,
     );
 
@@ -114,9 +109,6 @@ export class SettingsViewModel {
 
     /** The accessible title of the sidebar. */
     public readonly settingsTitle = MenuLabel.settings.text;
-
-    /** Every row that opens something over the window, in the Mac's order. */
-    private readonly overWindowRows: readonly SettingsOverWindowRow[];
 
     /** The app's build version as printed below its name. */
     public get version(): string {
@@ -141,9 +133,8 @@ export class SettingsViewModel {
     public constructor(source: SettingsViewSource) {
         this.source = source;
         this.memory = SettingsTabMemory.shared;
-        this.kept = this.memory.place(source.tabId);
         this.destinations = source.session.presentedCatalogs.settings;
-        this.overWindowRows = [new SettingsSpacesRow(source.session), new SettingsLayoutRow(source.commands)];
+        this.kept = this.memory.place(source.tabId, this.destinations);
         this.navigation = new SettingsNavigation(source.session, source.tabId, this.kept);
         this.credit = new SettingsEngineCredit(navigator);
         $effect(() => this.memory.markResident(this.source.tabId));
@@ -165,7 +156,7 @@ export class SettingsViewModel {
 
     /** Whether the sidebar row represents the current catalog page or its parent. */
     public selectsPage(destination: SettingsDestination): boolean {
-        return this.destination === destination || this.destination?.parent === destination;
+        return this.destination !== null && this.destinations.path(this.destination).sidebar === destination;
     }
 
     /** Scrolls the sidebar to a page's row as it is picked, or as a search that hid it ends. */
@@ -224,7 +215,7 @@ export class SettingsViewModel {
     /** Returns to General when the selected Space closes. */
     private leaveMissingSpace(): void {
         if ("spaceId" in this.navigation.selection && !this.selectedSpace)
-            untrack(() => this.navigation.showPage(SettingsDestination.general));
+            untrack(() => this.navigation.showPage(this.destinations.home));
     }
 
     // #endregion

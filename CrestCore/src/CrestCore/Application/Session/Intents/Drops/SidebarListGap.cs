@@ -11,6 +11,12 @@ namespace CrestCore.Contracts;
 /// present, and `InvalidFolderPlacement` when the list or row is gone.
 public sealed record SidebarListGap(TabPlacement Section, Guid? FolderId, Guid? BeforeRowId, Guid? SpaceId = null)
     : SidebarLandingPlace {
+    #region Variables
+
+    internal override Guid? OtherSpaceId => SpaceId;
+
+    #endregion
+
     #region Actions - Dropping
 
     internal override SidebarDrop Drop(PlaceSidebarLift placement, NativeSessionAuthority workspace, SessionTurn turn) {

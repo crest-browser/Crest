@@ -8,6 +8,12 @@ namespace CrestCore.Application;
 /// now: a tab's, in a Space this process may show, never one of a private
 /// window or of a page no tab owns.
 internal sealed class MediaSessions(Device device, Pages pages) {
+    #region Static Variables
+
+    private const int MaximumSessions = 64;
+
+    #endregion
+
     #region Variables
 
     /// How many sessions were ever shown, which orders them.
@@ -50,7 +56,7 @@ internal sealed class MediaSessions(Device device, Pages pages) {
     /// published while a cloud merge that locked a Space still saves. The
     /// caller holds the lock.
     internal MediaSessionsChanged Current() {
-        Page[] shown = [.. pages.All.Where(IsVisible).OrderBy(page => page.Media!.Ordinal).TakeLast(MediaSessionOrder.MaximumSessions)];
+        Page[] shown = [.. pages.All.Where(IsVisible).OrderBy(page => page.Media!.Ordinal).TakeLast(MaximumSessions)];
         Page? owner = null;
         foreach (var page in shown)
             if (page.Media!.CanOwnNowPlaying && (owner is null || page.Media.OwnsBefore(owner.Media!))) owner = page;

@@ -52,7 +52,7 @@ struct MobileBarPieceView: View {
     private var isArranging: Bool { context.bar.editing.isActive }
 
     var body: some View {
-        switch MobileBarPieceRole(piece.view) {
+        switch piece.view.member {
         case .address: EmptyView()
         case .historyStep: historyStep.modifier(look)
         case .tabs: tabs.modifier(look)
@@ -63,7 +63,7 @@ struct MobileBarPieceView: View {
         case .newTab: newTab.modifier(look)
         case .share: share.modifier(look)
         case .library: library.modifier(look)
-        case .privateBrowsing: privateBrowsing.modifier(look)
+        case .private: privateBrowsing.modifier(look)
         case .command: command.modifier(look)
         }
     }

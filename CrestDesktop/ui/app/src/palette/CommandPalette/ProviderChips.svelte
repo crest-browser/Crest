@@ -13,7 +13,7 @@
     let { model }: { model: PaletteInteraction } = $props();
     const offers = new PaletteOfferViews(null);
     const { move, enter, leave } = PaletteResultListModel;
-    const offered = $derived(offers.present(model.tabWithoutCompletion)?.provider?.provider.name);
+    const offered = $derived(offers.present(model.tabWithoutCompletion)?.search?.provider?.name);
 </script>
 
 <div

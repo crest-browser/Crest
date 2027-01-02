@@ -6,6 +6,8 @@ import SwiftUI
 final class MobileApplicationActionPerformer: MobileActionPerformer {
     // MARK: - Variables
 
+    private let onboarding: BrowserOnboardingCoordinator
+
     /// Opens a window, which only a view or a menu of the app can.
     var openWindow: OpenWindowAction?
     /// The commands of the window that has the keyboard, or nil while none
@@ -16,6 +18,13 @@ final class MobileApplicationActionPerformer: MobileActionPerformer {
     /// in the app.
     var commands: MobileCommandActions {
         windowCommands ?? MobileCommandActions(performer: self)
+    }
+
+    // MARK: - Initializers
+
+    init(browser: BrowserStore, pages: MobileBrowserPageStore, onboarding: BrowserOnboardingCoordinator) {
+        self.onboarding = onboarding
+        super.init(browser: browser, pages: pages)
     }
 
     // MARK: - Actions - Following
@@ -29,6 +38,10 @@ final class MobileApplicationActionPerformer: MobileActionPerformer {
     }
 
     // MARK: - Actions - Windows
+
+    override func presentSetup(_ value: PresentSetup) {
+        onboarding.presentOnMobile(BrowserOnboardingRequest(entryPoint: value.entry))
+    }
 
     override func openNormalWindow(_ value: OpenNormalWindow) {
         openWindow?(value: MobileWindowRequest())

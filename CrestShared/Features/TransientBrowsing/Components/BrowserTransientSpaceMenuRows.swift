@@ -19,17 +19,14 @@ struct BrowserTransientSpaceMenuRows: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        CoreMenuRows(
-            rows: rows, space: { space(of: $0)?.identity },
-            choose: { choice in
-                guard let space = space(of: choice) else { return }
-                select(BrowserSpaceRuntimeAssignment(space: space))
-            })
-    }
-
-    // MARK: - Actions - Reading
-
-    private func space(of choice: MenuChoice) -> SpaceModel? {
-        choice.destinationSpaceID.flatMap(browser.spaceModel)
+        CoreMenuRows(rows: rows) { choice in
+            guard case .peekDestinationChoice(let destination) = choice,
+                destination.workspaceID == browser.family.workspaceID
+            else { return }
+            let assignment = BrowserSpaceRuntimeAssignment(
+                spaceID: destination.spaceID, profileID: destination.profileID)
+            guard browser.spaceModel(matching: assignment)?.isLocked == false else { return }
+            select(assignment)
+        }
     }
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { PaletteMorph } from "../PaletteMorph.svelte";
+    import { PaletteContext } from "../PaletteContext";
     import { PaletteListView, type PaletteProps } from "./PaletteListView";
     import { PaletteResultArea } from "./PaletteResultArea";
     import ProviderChips from "./ProviderChips.svelte";
@@ -26,7 +26,7 @@
     } = $props();
     const listId = $props.id();
     const list = $derived(new PaletteListView(model, listId));
-    const morph = PaletteMorph.withinWindow();
+    const morph = PaletteContext.current;
     const showsResults = $derived(model.rows.length > 0);
 </script>
 

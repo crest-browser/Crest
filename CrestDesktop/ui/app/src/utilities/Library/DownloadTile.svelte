@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { DownloadUtilityRow } from "@crest/contracts";
+    import type { DownloadRowPresentation, DownloadUtilityRow } from "@crest/contracts";
     import { UtilitySurface } from "@crest/contracts";
 
     import type { Downloads } from "../../Downloads.svelte";
@@ -29,15 +29,15 @@
         menus,
     }: { row: DownloadUtilityRow; session: Session; downloads: Downloads | null; menus: DownloadRowMenus } = $props();
 
-    /** The download as its latest change shows it, or as the list answered it. */
-    const presentation = $derived(session.state.downloadRows.get(row.id) ?? row.presentation);
+    /** Progress comes from this download’s live row, including while a list is held. */
+    const presentation = $derived(session.transfers.downloadRows.get(row.id));
 
     const width = new DownloadRowWidth();
-    const model = $derived(new DownloadRowModel(presentation, menus, width));
+    const model = $derived(presentation ? new DownloadRowModel(presentation, menus, width) : null);
     let lifted = $state<HTMLElement>();
     const pickUp = new DownloadPickUp({
         get downloadId() {
-            return DownloadPickUp.finished(presentation.download);
+            return presentation ? DownloadPickUp.finished(presentation.download) : null;
         },
         get downloads() {
             return downloads;
@@ -49,7 +49,7 @@
     });
 </script>
 
-{#snippet label()}
+{#snippet label(model: DownloadRowModel, presentation: DownloadRowPresentation)}
     <LibraryTileLabel title={model.download.filename} subtitle={presentation.tileSubtitle}>
         {#snippet picture()}<span class="library-mark">
                 <DownloadThumbnail {presentation} {downloads} carried={pickUp.isCarried} bind:element={lifted} />
@@ -58,33 +58,37 @@
     </LibraryTileLabel>
 {/snippet}
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="library-tile-download" oncontextmenu={(event) => model.openContextMenu(event)}>
-    {#if presentation.primaryDestination}
-        <button
-            type="button"
-            class="chrome-button library-tile"
-            aria-label={presentation.primaryDestination.title}
-            {...{ "aria-description": model.download.filename }}
-            onclick={() => model.openPrimary()}
-            {@attach ChromeButtonPress.surface}
-            {@attach (element) => pickUp.attach(element)}
-        >
-            {@render label()}
-        </button>
-    {:else}
-        <div class="library-tile" role="group" aria-label={model.download.filename}>{@render label()}</div>
-    {/if}
-    {#if !model.download.phase.isComplete && model.showsPrimaryActionButton}
-        <button
-            type="button"
-            class="chrome-button library-tile-action"
-            aria-label={presentation.primaryAction.title}
-            onclick={() => model.runPrimaryAction()}
-            {@attach ChromeButtonPress.surface}
-            {@attach CommandTooltip.of(() => ({ title: presentation.primaryAction.title }))}
-        >
-            <SymbolIcon name={presentation.primaryAction.symbol} size={14} />
-        </button>
-    {/if}
-</div>
+{#if model && presentation}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="library-tile-download" oncontextmenu={(event) => model.openContextMenu(event)}>
+        {#if presentation.primaryDestination}
+            <button
+                type="button"
+                class="chrome-button library-tile"
+                aria-label={presentation.primaryDestination.title}
+                {...{ "aria-description": model.download.filename }}
+                onclick={() => model.openPrimary()}
+                {@attach ChromeButtonPress.surface}
+                {@attach (element) => pickUp.attach(element)}
+            >
+                {@render label(model, presentation)}
+            </button>
+        {:else}
+            <div class="library-tile" role="group" aria-label={model.download.filename}>
+                {@render label(model, presentation)}
+            </div>
+        {/if}
+        {#if !model.download.phase.isComplete && model.showsPrimaryActionButton}
+            <button
+                type="button"
+                class="chrome-button library-tile-action"
+                aria-label={presentation.primaryAction.title}
+                onclick={() => model.runPrimaryAction()}
+                {@attach ChromeButtonPress.surface}
+                {@attach CommandTooltip.of(() => ({ title: presentation.primaryAction.title }))}
+            >
+                <SymbolIcon name={presentation.primaryAction.symbol} size={14} />
+            </button>
+        {/if}
+    </div>
+{/if}

@@ -49,7 +49,6 @@ struct MobileBrowserSidebarSurface: View {
     let selectTab: (UUID) -> Void
     let presentSettings: () -> Void
     let submitAddress: () -> Void
-    let openURL: (URL) -> Void
     let openNewTab: () -> Void
     let showsBottomSpaceSwitcher: Bool
     let compactPageIsFullyPresented: Bool
@@ -97,6 +96,9 @@ struct MobileBrowserSidebarSurface: View {
                 )
             }
         }
+        .modifier(
+            BrowserLibraryPresenter(browser: browser, surface: utilityPresentation.surface, spaceAccess: spaceAccess)
+        )
         .environment(openFolder)
         .toolbarVisibility(controlPlacement.barVisibility, for: .navigationBar)
         .onChange(of: outsideLinkCount) {
@@ -133,22 +135,9 @@ struct MobileBrowserSidebarSurface: View {
         BrowserSidebarPageAccess(pages: pages)
     }
 
-    /// What the Library opens. The keyboard of its search goes as a page
-    /// opens, which it would lie over beside the sidebar.
     private var utilityCoordinator: BrowserSidebarUtilityCoordinator {
         BrowserSidebarUtilityCoordinator(
-            browser: browser,
-            pages: pages,
-            spaceAccess: spaceAccess,
-            selectTab: { [windowAnchor] in
-                windowAnchor?.putKeyboardAway()
-                selectTab($0)
-            },
-            openURL: { [windowAnchor] in
-                windowAnchor?.putKeyboardAway()
-                openURL($0)
-            }
-        )
+            browser: browser, downloadCenter: pages.downloadCenter, spaceAccess: spaceAccess)
     }
 
     private var chromeActions: BrowserSidebarChromeActions {
@@ -168,8 +157,6 @@ struct MobileBrowserSidebarSurface: View {
             showsPasswords: $showsPasswords,
             presentedSpaceSheet: $presentedSpaceSheet,
             selectedSpaceAssignment: selectedSpaceAssignment,
-            selectTab: selectTab,
-            openURL: openURL,
             openSettings: presentSettings
         )
     }
@@ -244,9 +231,6 @@ struct MobileBrowserSidebarSurface: View {
             surface: surface,
             assignment: assignment
         )
-        if surface == .downloads {
-            pages.downloadCenter.acknowledgeItems(for: assignment.profileID)
-        }
     }
 
     /// Whether one of the Space's lists is up as a sheet.
@@ -307,7 +291,6 @@ struct MobileBrowserSidebarSurface: View {
         selectTab: { _ in },
         presentSettings: {},
         submitAddress: {},
-        openURL: { _ in },
         openNewTab: {},
         showsBottomSpaceSwitcher: true,
         compactPageIsFullyPresented: false,

@@ -1,7 +1,7 @@
-import { ColorEditorLabel } from "@crest/contracts";
+import { ColorEditorLabel, TextFormat } from "@crest/contracts";
 
-import { ColorEditorArrow } from "./ColorEditorArrow";
 import type { ColorFillDraft } from "./ColorFillDraft.svelte";
+import { ControlArrow } from "./controls/ControlArrow";
 
 // #region Types
 
@@ -15,7 +15,6 @@ export class AngleKnobModel {
 
     private static readonly radius = 16;
     private static readonly ring = AngleKnobModel.radius - 6 - 2;
-    private static readonly readoutParts = ColorEditorLabel.degrees.text.split("%lld", 2);
 
     /** The eight ticks around the dial, in order. */
     public static readonly ticks = Array.from({ length: 8 }, (_, index) => index);
@@ -40,8 +39,7 @@ export class AngleKnobModel {
 
     /** The readout announced for the angle. */
     public get readout(): string {
-        const parts = AngleKnobModel.readoutParts;
-        return `${parts[0]}${this.wholeDegrees}${parts[1]}`;
+        return TextFormat.shared.format(ColorEditorLabel.degrees.text, [this.wholeDegrees]);
     }
 
     /** The angle the dial's arrow points toward. */
@@ -104,10 +102,10 @@ export class AngleKnobModel {
 
     /** Steps 15 degrees in the direction of an arrow key. */
     public key(event: KeyboardEvent): void {
-        const arrow = ColorEditorArrow.named(event.key);
+        const arrow = ControlArrow.pressedBy(event);
         if (!arrow) return;
         event.preventDefault();
-        this.draft.turn(this.normalized(this.degrees + arrow.direction * 15));
+        this.draft.turn(this.normalized(this.degrees + arrow.colorStep * 15));
     }
 
     private turnTo(event: KnobPointer): void {

@@ -15,8 +15,7 @@ public sealed record JoinSpaceGroupChoice(Guid WorkspaceId, Guid SpaceId, Guid P
         if (scope.IsPrivate) yield break;
         foreach (var primary in scope.Session.StayingSpaces) {
             if (!Joins(scope, primary)) continue;
-            yield return new MenuActionRow(new MenuLiteralTitle(primary.Settings.Name), primary.MenuIcon,
-                new JoinSpaceGroupChoice(scope.WorkspaceId, scope.Space.Id, primary.Id));
+            yield return primary.MenuRow(new JoinSpaceGroupChoice(scope.WorkspaceId, scope.Space.Id, primary.Id));
         }
     }
 
@@ -30,7 +29,7 @@ public sealed record JoinSpaceGroupChoice(Guid WorkspaceId, Guid SpaceId, Guid P
             return;
         }
         if (scope.Session.GroupOf(primary.Id)?.JoinQuestion(WorkspaceId, scope.Space) is { } action)
-            turn.Request(action);
+            turn.Reply(action);
     }
 
     /// Whether `scope`'s Space may join the group `primary` leads: it is

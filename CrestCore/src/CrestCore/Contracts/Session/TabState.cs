@@ -95,6 +95,12 @@ public sealed record TabState(
     /// and no sidebar lists it.
     public bool IsStartPage => Surface == TabSurface.StartPage;
 
+    /// An open page with a host outside every folder, group and split. Tidy
+    /// may describe such a tab only in an unlocked, non-private Space.
+    [Resolved]
+    public bool IsLooseWebPage => Placement == TabPlacement.Current && FolderId is null && SplitGroupId is null
+        && Url is { } url && new WebAddress(url).Host is not null;
+
     /// The tab is one of its Space's pinned tabs.
     internal bool IsPinned => Placement == TabPlacement.Pinned;
 
@@ -107,7 +113,9 @@ public sealed record TabState(
     /// saved address stays keeps what it has, and one that belongs nowhere keeps
     /// none.
     internal TabState SavedAt(string? savedUrl) {
-        if (savedUrl is null) return this with { SavedUrl = null, SavedTitle = null, SavedFaviconUrl = null, SavedIconAccent = null };
+        if (savedUrl is null)
+            return SavedUrl is null && SavedTitle is null && SavedFaviconUrl is null && SavedIconAccent is null
+                ? this : this with { SavedUrl = null, SavedTitle = null, SavedFaviconUrl = null, SavedIconAccent = null };
         if (savedUrl == SavedUrl) return this;
         var showsIt = Url is { } url && new WebAddress(url).IsSamePage(new WebAddress(savedUrl));
         // A favicon from the page shown before this one is not the saved page's.
@@ -151,16 +159,30 @@ public sealed record TabState(
     internal static TabState NewStartPage(Guid id, DateTimeOffset now) => new(id, TabKind.StartPage.Name, null, null, null,
         TabKind.StartPage.Symbol, null, null, null, TabPlacement.Current, null, null, now, null, null, null, false);
 
-    /// The tab as repair keeps it: a blank rename is no rename, edit clocks
+    /// The tab in its repaired place, keeping only the saved address that
+    /// belongs there. A tab already in order stays the same record.
+    internal TabState Repaired(Guid id, TabPlacement placement, Guid? folderId, Guid? splitGroupId) {
+        var placed = Id == id && Placement == placement && FolderId == folderId && SplitGroupId == splitGroupId
+            ? this : this with { Id = id, Placement = placement, FolderId = folderId, SplitGroupId = splitGroupId };
+        return placed.SavedAt(placed.SavedAddress).Normalized();
+    }
+
+    /// A blank rename is no rename, edit clocks
     /// are whole milliseconds, and a Start Page wears its own title and symbol.
-    internal TabState Normalized() {
-        var normalized = this with {
-            CustomTitle = string.IsNullOrWhiteSpace(CustomTitle) ? null : CustomTitle.Trim(),
+    private TabState Normalized() {
+        var start = IsStartPage ? TabKind.StartPage : null;
+        var title = start?.Name ?? Title;
+        var symbol = start?.Symbol ?? Symbol;
+        var rename = string.IsNullOrWhiteSpace(CustomTitle) ? null : CustomTitle.Trim();
+        if (Title == title && Symbol == symbol && CustomTitle == rename
+            && BrowserEditTimestamp.IsNormalized(PositionModifiedAt) && BrowserEditTimestamp.IsNormalized(TitleModifiedAt)) return this;
+        return this with {
+            Title = title,
+            Symbol = symbol,
+            CustomTitle = rename,
             PositionModifiedAt = PositionModifiedAt is { } position ? BrowserEditTimestamp.Normalize(position) : null,
-            TitleModifiedAt = TitleModifiedAt is { } title ? BrowserEditTimestamp.Normalize(title) : null
+            TitleModifiedAt = TitleModifiedAt is { } edit ? BrowserEditTimestamp.Normalize(edit) : null
         };
-        return normalized.IsStartPage
-            ? normalized with { Title = TabKind.StartPage.Name, Symbol = TabKind.StartPage.Symbol } : normalized;
     }
 
     #endregion

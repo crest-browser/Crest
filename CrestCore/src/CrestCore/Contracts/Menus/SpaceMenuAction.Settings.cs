@@ -40,13 +40,9 @@ public sealed partial class SpaceMenuAction {
     public static readonly SpaceMenuAction MovePickerRight = Moving(name: "movePickerRight", MenuLabel.MoveRight,
         symbol: "arrow.right", AdjacentDirection.Next, offers: _ => true);
 
-    /// Starts a Sub-Space after this Space, sharing its sign-ins, and opens
-    /// it on its settings page with its name ready to type, as Settings does.
-    public static readonly SpaceMenuAction NewSubSpace = Committing(name: "newSubSpace", MenuLabel.NewSubSpace,
-        symbol: "plus.square.on.square",
-        (scope, ids) => new AddSubSpace(scope.WorkspaceId, scope.WindowId ?? Guid.Empty, ids.Next(), scope.Space.Id),
-        offers: scope => !scope.IsPrivate && scope.WindowId is not null, enables: scope => !scope.IsDeleting,
-        then: (_, turn, committed) => Opening(turn, committed.SpaceId), announces: true);
+    /// Settings can also offer the action on a Space the window is not showing.
+    public static readonly SpaceMenuAction NewSubSpace = MakingSubSpace(name: "newSubSpace",
+        offers: scope => !scope.IsPrivate && scope.WindowId is not null, enables: scope => !scope.IsDeleting);
 
     /// Asks the person to confirm taking a Sub-Space out of its group, named
     /// by the group's primary. The title is asked only of a row its menu

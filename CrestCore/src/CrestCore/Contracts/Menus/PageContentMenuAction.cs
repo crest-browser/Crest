@@ -37,7 +37,7 @@ public sealed class PageContentMenuAction {
     public static readonly PageContentMenuAction SearchSelection = new(name: "searchSelection", symbol: "magnifyingglass",
         isTrailing: false, title: subject => MenuLabel.SearchWith.WithName(subject.Search!.EngineTitle),
         offers: subject => subject.Search is not null,
-        perform: (subject, turn) => subject.OpenTab(subject.Search!.Url!, subject.Space!.Space.Id, turn));
+        perform: (subject, turn) => subject.OpenTab(subject.Search!.Url, subject.Space!.Space.Id, turn));
 
     /// Starts the element picker on what the person right-clicked, to block
     /// it on the page's site from now on.

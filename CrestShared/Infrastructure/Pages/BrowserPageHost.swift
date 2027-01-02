@@ -148,19 +148,21 @@ final class BrowserPageHost {
         }
     }
 
-    /// Brings the resident pages in line with `workspace` in the read model,
-    /// whose tabs wear the icons `images` keeps: pages whose tab is gone or
-    /// moved go, the core keeping a closed tab's state, and every page takes its
-    /// tab's context and its Space's password preference. A workspace the
-    /// core no longer holds keeps no page.
-    func reconcile(workspace: WorkspaceModel?, images: FaviconAssets) {
-        nativeTabs.reconcile(spaces: workspace?.spaces.models ?? [])
-        let reconciliation = BrowserPageReconciliation(
-            workspace: workspace, images: images, residentPages: runtimes.lazy.map { ($0.key, $0.value.page) })
-        releasePages(for: reconciliation.invalidTabIDs, keepingStateOf: reconciliation.archivedTabIDs)
-        for context in reconciliation.navigationContexts {
-            context.page.updateNavigationContext(tab: context.tab)
+    /// Reports the views this host owns and lets go of those the core names,
+    /// which keeps the state of a closed tab's page.
+    func reconcile(in browser: BrowserStore) {
+        guard let workspace = browser.workspaceModel else {
+            reconcile(validTabIDs: [])
+            return
         }
+        let residents = runtimes.map { tabID, runtime in
+            TabPageAssignment(tabID: tabID, spaceID: runtime.page.spaceID, profileID: runtime.page.profileID)
+        }
+        let request = ReconcileTabPages(workspaceID: workspace.id, residents: residents)
+        guard let changes = try? browser.core.query(request) else { return }
+        nativeTabs.reconcile(spaces: workspace.spaces.models)
+        releasePages(for: Set(changes.release), keepingStateOf: Set(changes.archived))
+        reconcileTabIcons(in: workspace, images: browser.core.state.favicons)
         reconcileCredentialAccess(in: workspace)
     }
 
@@ -184,21 +186,9 @@ final class BrowserPageHost {
     /// Gives each resident page its tab's current context in `workspace`,
     /// such as the icon `images` keeps for it.
     func reconcileTabIcons(in workspace: WorkspaceModel?, images: FaviconAssets) {
-        let tabsByID = Dictionary(
-            uniqueKeysWithValues: (workspace?.spaces.models ?? []).flatMap { space in
-                space.tabs.models.map { ($0.id, $0) }
-            })
         for (tabID, runtime) in runtimes {
-            guard let tab = tabsByID[tabID] else { continue }
+            guard let tab = workspace?.spaces.model(runtime.page.spaceID)?.shownTab(tabID) else { continue }
             runtime.page.updateNavigationContext(tab: BrowserPageTab(tab, images: images))
-        }
-    }
-
-    /// Gives every page the host keeps the new default zoom.
-    func defaultPageZoomDidChange(to zoom: CGFloat) {
-        var visited: Set<ObjectIdentifier> = []
-        for page in livePages where visited.insert(ObjectIdentifier(page)).inserted {
-            page.applyDefaultPageZoom(zoom)
         }
     }
 

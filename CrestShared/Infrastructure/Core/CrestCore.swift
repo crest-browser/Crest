@@ -190,10 +190,29 @@ final class CrestCore {
     /// `state`. An intent that does not apply to the current state returns none.
     @discardableResult
     func send(_ intent: some Intent) throws(Rejection) -> [Change] {
+        try dispatch(intent, reply: nil)
+    }
+
+    /// A bundled page may read one concrete reply with its generated decoder.
+    /// All changes still reach the host's observers, including that reply.
+    func encodedReply(to intent: some Intent, matching: @escaping (Change) -> Bool) throws(Rejection) -> Data {
+        var answer = Data()
+        _ = try dispatch(intent) { change, bytes in
+            guard matching(change) else { return }
+            var reader = WireReader(Array(bytes))
+            _ = try? reader.readTag()
+            answer = Data(reader.bytes.suffix(reader.remaining))
+        }
+        return answer
+    }
+
+    private func dispatch(_ intent: some Intent, reply: ((Change, ArraySlice<UInt8>) -> Void)?) throws(Rejection)
+        -> [Change]
+    {
         var writer = WireWriter()
         intent.encodeIntent(into: &writer)
         var reader = try call(crest_app_dispatch, writer, "send \(type(of: intent))")
-        let changes = Self.decodeChanges(from: &reader, "\(type(of: intent))")
+        let changes = Self.decodeChanges(from: &reader, "\(type(of: intent))", reply: reply)
         apply(changes)
         return changes
     }
@@ -339,10 +358,15 @@ final class CrestCore {
 
     // MARK: - Actions - Queries
 
-    nonisolated func query<Question: Query>(_ query: Question) throws(Rejection) -> Question.Answer {
+    /// For a bundled page that consumes the same generated contract as this host.
+    nonisolated func encodedAnswer<Question: Query>(_ query: Question) throws(Rejection) -> [UInt8] {
         var writer = WireWriter()
         query.encodeQuery(into: &writer)
-        var reader = try call(crest_app_query, writer, "answer \(Question.self)")
+        return try call(crest_app_query, writer, "answer \(Question.self)").bytes
+    }
+
+    nonisolated func query<Question: Query>(_ query: Question) throws(Rejection) -> Question.Answer {
+        var reader = WireReader(try encodedAnswer(query))
         do {
             let answer = try Question.decodeAnswer(from: &reader)
             try reader.finish()
@@ -457,15 +481,19 @@ final class CrestCore {
         if batch.notificationAccessChanged { tell([NotificationAccessChanged()]) }
         if !batch.pageRecords.isEmpty { tell([batch.pageRecords]) }
         tell(batch.take(SitePermissionsChanged.self))
+        tell(batch.take(PagePreferencesChanged.self))
         tell(batch.take(SiteZoomChanged.self))
         tell(batch.take(AppPreferencesChanged.self))
         tell(batch.take((any CorePromptChange).self))
+        tell(batch.take(QuitConfirmationAsked.self))
         tell(batch.take(DownloadUpdated.self))
         tell(batch.take(DownloadStarted.self))
         // A copy's first page may open with anything told from here on.
         tell(batch.take(TabCopied.self))
         tell(batch.take(PageUnloaded.self))
         tell(batch.take(TabPagePutAway.self))
+        tell(batch.take(TabPagesUnloadRequested.self))
+        tell(batch.take(TabPageLoadRequested.self))
         tell(batch.take(TabPagesDismissed.self))
         // The page's owner hosts it on its new engine before anyone hears it moved.
         if !batch.movedPages.isEmpty { engines.pagesMoved(batch.movedPages) }
@@ -479,6 +507,7 @@ final class CrestCore {
         tell(batch.take(TransientPageIconFound.self))
         tell(batch.take(TransientPageClosed.self))
         tell(batch.take(TransientWindowClosed.self))
+        tell(batch.take(HeldRecentTabsChanged.self))
         tell(batch.take(PlatformActionRequested.self))
         if let appearance = batch.deviceAppearance { tell([appearance]) }
         if !changes.isEmpty { tell([changes]) }
@@ -500,14 +529,20 @@ final class CrestCore {
         guard status == CREST_OK else { Self.buildBug(status, "end the main queue's turn") }
     }
 
-    nonisolated private static func decodeChanges(from reader: inout WireReader, _ source: @autoclosure () -> String)
-        -> [Change]
-    {
+    nonisolated private static func decodeChanges(
+        from reader: inout WireReader, _ source: @autoclosure () -> String,
+        reply: ((Change, ArraySlice<UInt8>) -> Void)? = nil
+    ) -> [Change] {
         do {
             let count = try reader.readCount()
             var decoded: [Change] = []
             decoded.reserveCapacity(count)
-            for _ in 0..<count { decoded.append(try Change(from: &reader)) }
+            for _ in 0..<count {
+                let start = reader.remaining
+                let change = try Change(from: &reader)
+                decoded.append(change)
+                reply?(change, reader.bytes.suffix(start).dropLast(reader.remaining))
+            }
             try reader.finish()
             return decoded
         } catch {

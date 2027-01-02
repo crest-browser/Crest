@@ -41,8 +41,7 @@ public sealed record ArchiveUtilityRow(
     ArchivedTabState ArchivedTab,
     SyncedTabRestore? RestoreGroup,
     UtilityText TileSubtitle,
-    IReadOnlyList<LibraryRecord> Visits,
-    HistoryEntryState? History = null) : UtilityListRow(Id, Date);
+    bool HasHistory = false) : UtilityListRow(Id, Date);
 
 /// A visit in the History list or the Library, which opens its page in a new
 /// tab: its title, and its host with how often it was visited. As a Library
@@ -54,12 +53,12 @@ public sealed record HistoryUtilityRow(
     UtilityText Subtitle,
     UtilityText AccessibilityLabel,
     string TrailingSymbol,
-    HistoryEntryState HistoryEntry,
+    string Url,
     UtilityText TileSubtitle) : UtilityListRow(Id, Date);
 
-/// A download in the Downloads list or the Library, as its presentation
-/// shows it.
-public sealed record DownloadUtilityRow(Guid Id, DateTimeOffset Date, DownloadRowPresentation Presentation)
+/// The timeline places each download once. Its live row arrives with
+/// DownloadUpdated, so telemetry never goes stale in a list or preview.
+public sealed record DownloadUtilityRow(Guid Id, DateTimeOffset Date, bool IsActivelyDownloading)
     : UtilityListRow(Id, Date);
 
 #endregion
@@ -76,23 +75,30 @@ public sealed record UtilityListSection(
     DateTimeOffset SortDate,
     IReadOnlyList<UtilityListRow> Rows);
 
-/// The core's answer for a Space's utility list on `Surface` under the
-/// normalized `Filter`: the rows it lists in sections, or what it says when it
-/// lists none. `RefreshesAt` is the next moment the answer changes with time
+/// The rows `Surface` lists in sections, or what it says when it lists none.
+/// `RefreshesAt` is the next moment the answer changes with time
 /// alone, the next local midnight or a row growing too old for the filter,
 /// for the platform to ask again then; it is null when the list holds
 /// nothing that grows older.
 [ContractUnion(HasVisitor = true)]
-public abstract record UtilityListAnswer(UtilitySurface Surface, UtilityFilter Filter, DateTimeOffset? RefreshesAt);
+public abstract record UtilityListAnswer(UtilitySurface Surface, DateTimeOffset? RefreshesAt);
 
-/// The rows a utility list shows, grouped by when, newest first.
+public sealed record LibraryClearOffer(int Count, ReviewWindowLibrary Request);
+public sealed record LibraryConfirmation(LibraryReview? Review);
+public sealed record LibraryReview(int Count, int HistoryCount, int ArchiveCount, int DownloadCount, ClearWindowLibrary Clear);
+
+/// An offset into one ordered result, valid only for its original visit.
+public sealed record LibraryPage(int Offset, int Version, bool IsRestoring);
+
+/// Only the first page reviews removal of the entire matching set. The next
+/// query preserves the visit and its calendar across page boundaries.
 public sealed record UtilityListSections(
     UtilitySurface Surface,
-    UtilityFilter Filter,
     DateTimeOffset? RefreshesAt,
     IReadOnlyList<UtilityListSection> Sections,
-    LibrarySelection Selection,
-    IReadOnlyList<string> Websites) : UtilityListAnswer(Surface, Filter, RefreshesAt);
+    LibraryClearOffer? Review,
+    UtilityList? Next,
+    bool FitsPreview) : UtilityListAnswer(Surface, RefreshesAt);
 
 /// What a utility list shows when nothing matches: the symbol, title and
 /// description for a search that matches nothing, a filter that leaves
@@ -100,11 +106,9 @@ public sealed record UtilityListSections(
 /// `BrowserUtilityListEmptyPresentation`.
 public sealed record UtilityListEmpty(
     UtilitySurface Surface,
-    UtilityFilter Filter,
     DateTimeOffset? RefreshesAt,
     string Symbol,
     UtilityText Title,
-    UtilityText Description,
-    IReadOnlyList<string> Websites) : UtilityListAnswer(Surface, Filter, RefreshesAt);
+    UtilityText Description) : UtilityListAnswer(Surface, RefreshesAt);
 
 #endregion

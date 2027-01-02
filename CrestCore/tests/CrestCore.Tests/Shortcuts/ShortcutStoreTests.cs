@@ -207,7 +207,8 @@ public sealed class ShortcutStoreTests {
         using var disposal = app;
         app.Send(new AdoptShortcuts(null));
         var minimize = Typed("m", ShortcutModifiers.Command);
-        Assert.Equal(FixedShortcut.Minimize, app.Query(new FindShortcutHolders(minimize)).Fixed);
+        var list = app.Query(new ReadShortcutSettings("", ShortcutFilter.Everything, minimize, Keeping: null));
+        Assert.Equal(FixedShortcut.Minimize, Assert.Single(list.Matches.Fixed));
         Assert.Equal(FixedShortcut.Minimize, Assert.IsType<ShortcutInUse>(Assert.Throws<Rejected>(() =>
             app.Send(new AssignShortcut(BrowserCommand.NewTab, minimize))).Rejection).Fixed);
         var taken = Assert.Single(app.Send(new ReassignShortcut(BrowserCommand.NewTab, minimize)).OfType<ShortcutsChanged>());

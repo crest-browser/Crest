@@ -6,9 +6,6 @@ public sealed record SiteControlsContent(SiteControlTarget Target, SettingsText 
     IReadOnlyList<SiteControlActionReading> Actions, IReadOnlyList<SiteControlDataAction> DataActions,
     StoreListingInstall? Install, bool ShowsExtensions, SiteControlNavigation Navigation);
 
-/// The extension ID named by the address, when it is a listing.
-public sealed record StoreListingMatch(string? ExtensionId);
-
 /// A document revision published alongside the Windows page's live state.
 public sealed record SiteControlDocument(Guid WindowId, long Revision, SiteOrigin? Origin,
     SiteConnectionReading WithoutCertificate, SiteConnectionReading WithCertificate, bool IsErrorPage = false,

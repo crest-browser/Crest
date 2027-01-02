@@ -9,11 +9,18 @@ extension BrowserStore {
     /// The name a new group takes, in the app's language.
     static var newGroupTitle: String { String(localized: "New Group") }
 
-    /// Files the Space's loose open tabs into a Group for each of Tidy's
-    /// `topics`, in one edit. Throws the rule that refused it, such as a tab
-    /// that moved while the topics were found.
-    func tidySessionTabs(into topics: [TidyTopic], in spaceID: UUID) throws(Rejection) {
-        _ = try family.commit(TidyTabs(workspaceID: family.workspaceID, spaceID: spaceID, topics: topics), from: self)
+    /// Only the suggested pages need to travel back for the core to check
+    /// whether they stayed unchanged while the model worked.
+    func tidySessionTabs(
+        into topics: [TidyTopic], from candidates: [TidyTabCandidate],
+        matching assignment: BrowserSpaceRuntimeAssignment
+    ) throws(Rejection) {
+        let suggested = Set(topics.flatMap(\.tabIDs))
+        let snapshot = TidySnapshot(
+            profileID: assignment.profileID, pages: candidates.filter { suggested.contains($0.tabID) }.map(\.page))
+        _ = try family.commit(
+            TidyTabs(workspaceID: family.workspaceID, spaceID: assignment.spaceID, topics: topics, snapshot: snapshot),
+            from: self)
     }
 
     /// Opens a tab showing `content` in `placement`'s section and answers its
@@ -50,10 +57,11 @@ extension BrowserStore {
     /// it, such as `ClearedTabsGone` once nothing is left to bring back.
     @discardableResult
     func restoreClearedTabs(_ offer: OfferClearUndo) throws(Rejection) -> Bool {
-        try family.commit(
+        let changes = try family.commit(
             RestoreClearedTabs(
                 workspaceID: family.workspaceID, windowID: windowID, spaceID: offer.spaceID, clearID: offer.clearID),
             from: self
-        ).compactMap(\.tabCopied).filter { $0.workspaceID == family.workspaceID }.isEmpty
+        )
+        return !changes.contains { $0.tabCopied?.workspaceID == family.workspaceID }
     }
 }

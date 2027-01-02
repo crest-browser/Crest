@@ -7,16 +7,12 @@ namespace CrestCore.Contracts;
 public sealed record RemoveDownload(Guid DownloadId) : DownloadIntent {
     #region Actions - Downloads
 
-    internal override void Apply(Downloads downloads, ChangeFeed changes) =>
-        Downloads.Removed(downloads.Ledger.Remove(DownloadId) ? [DownloadId] : [], changes);
-
-    /// A download its engine no longer runs, or one the site's choices
-    /// blocked, leaves the engine's list.
-    internal override void Before(EngineDownloads engineDownloads, CoreTurn turn) {
-        if (engineDownloads.Tracking(DownloadId) is not { } download || download.IsLive && !download.IsBlocked) return;
-        turn.Issue(download.Engine, new RemoveEngineDownload(download.ProfileId, download.EngineId));
-        engineDownloads.End(download, turn.Changes);
+    internal override void Apply(Downloads downloads, ChangeFeed changes) {
+        if (downloads.Ledger.Remove(DownloadId) is { } removed)
+            changes.Publish(new DownloadsRemoved([DownloadId], [removed.ProfileId]));
     }
+
+    internal override void Before(EngineDownloads engineDownloads, CoreTurn turn) => engineDownloads.Remove(DownloadId, turn);
 
     #endregion
 }

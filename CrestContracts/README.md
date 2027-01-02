@@ -185,8 +185,9 @@ parser's facts; every caller refuses, blocks or asks when it gets no answer.
 
 Link preferences are device state too, never synced. `AddLinkRoute`,
 `EditLinkRoute`, `MoveLinkRoute`, `RemoveLinkRoute`, `SetLinkBehavior`,
-`ChoosePeekModifier`, `ChooseExternalLinkDestination`,
-`ChooseQuickWindowArchivePolicy` and `RememberQuickWindowSpace` edit them, and
+`ChoosePeekModifier`, `ChooseExternalLinkDestination` and
+`ChooseQuickWindowArchivePolicy` edit them, moving a Quick Window's page to
+another Space remembers that Space for the site, and
 `LinkPreferencesChanged` carries them. `AdoptLinkPreferences` carries the
 document earlier releases kept under `crest.link-preferences.v1` into the
 device store once. A deleted Space takes its routes with it and is forgotten
@@ -261,17 +262,15 @@ language's rule, and `ImportAppPreferences` takes the old defaults values
 has no record. Private and borrowed workspaces refuse them with
 `PersistentWorkspaceRequired`. Value deltas and sync replacement never change
 the record, and sync never uploads it.
-The standalone `MediaSessionReport` query decides what one sequenced page
-media-session report does (ignored, retired, withdrawn or published, with its
-ordinal, sibling supersession, identity-window eviction and dismissal clearing)
-and `MediaSessionOrder` orders at most 64 published sessions and names the Now
-Playing owner; neither carries metadata or artwork. The core also keeps each
-page's media session itself: `PageState.MediaDocument` names the document the
-page last committed, `ReportMediaSession` passes on what the engine reports of
-it, all but the artwork, `HideMediaSession` hides its card until it plays again,
-and `MediaSessionsChanged` publishes the sessions of the tabs a person may see
-now with the Now Playing owner, never one of a locked Space, a private window
-or a page no tab owns. The `OpenTab` intent names `AfterTabId`, a tab the new
+
+`PageState.MediaDocument` identifies the page's last committed document.
+`ReportMediaSession` sends the engine's report to the core and leaves artwork
+in the host. `HideMediaSession` hides the card until playback resumes.
+`MediaSessionsChanged` publishes the Now Playing owner and the latest 64
+visible sessions in the order they first appeared. It excludes locked Spaces,
+private windows and pages that belong to no tab.
+
+The `OpenTab` intent names `AfterTabId`, a tab the new
 tab opens after and outside the split of, instead of an explicit index.
 
 This branch's contract is experimental. Do not advertise external ABI stability

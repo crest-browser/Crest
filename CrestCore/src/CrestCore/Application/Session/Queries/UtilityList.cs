@@ -2,38 +2,63 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// What a Space's Archive, History, Downloads or Library list shows for
-/// `Surface`, filtered by `Filter` and searched with `SearchText` against the
-/// person's local calendar (`Now`, `LocalMidnight`, `NextLocalMidnight`,
-/// `UtcOffsetMinutes`),
-/// newest first and grouped by time section. History and the Library include
-/// the Space group's shared history. A locked Space or one pending deletion
-/// yields an empty answer. Refused with `UnknownSpace` for a Space the
-/// workspace does not hold. Only reading the Space holds the core's lock;
-/// sorting and grouping a long history run outside it, so a platform asks
-/// from a background thread without holding up the core.
+/// A visit pages through the window's filtered Library. A preview reads only
+/// the first page. Sorting and grouping run outside the lock on a snapshot.
 [RefreshedBy(
     typeof(ArchiveChanged),
     typeof(DownloadUpdated),
     typeof(DownloadsRemoved),
     typeof(HistoryChanged),
-    typeof(SpaceLockChanged),
-    typeof(SpaceSettingsChanged),
+    typeof(LibraryDraftChanged),
+    typeof(MenuReplied),
+    typeof(WindowChanged),
+    typeof(WindowClosed),
+    typeof(SpaceAvailabilityChanged),
+    typeof(SpaceGroupsChanged),
     typeof(SpacesChanged),
-    typeof(WorkspaceChanged),
     typeof(WorkspaceClosed),
     typeof(WorkspaceOpened))]
 public sealed record UtilityList(
     Guid WorkspaceId,
     Guid SpaceId,
     UtilitySurface Surface,
-    UtilityFilter? Filter,
-    string SearchText,
     DateTimeOffset Now,
     DateTimeOffset LocalMidnight,
     DateTimeOffset NextLocalMidnight,
     int UtcOffsetMinutes,
-    IReadOnlyList<LibraryChip>? Chips = null) : Query<UtilityListAnswer> {
+    LibraryVisit? Visit,
+    LibraryPage? Page = null) : Query<UtilityListAnswer> {
+    #region Types
+
+    /// One index per open view. Keep the source lists, never the session or
+    /// the rendered history rows. Recheck the unlocked snapshot on every read.
+    internal sealed record Pages(UtilityList Query, IReadOnlyList<HistoryEntryState>? History,
+        IReadOnlyList<ArchivedTabState>? Archive, IReadOnlyList<DownloadState> Downloads,
+        List<UtilityEntry> Entries, int Version, DateTimeOffset? RefreshesAt, LibraryClearOffer? Offer, int RestoreThrough) {
+        #region Actions - Refreshing
+
+        internal Pages? Reuse(UtilityList query, UtilityListContext context, int depth, LibraryDraft draft) {
+            if (History is not null && History != context.History ||
+                Archive is not null && Archive != context.Space.ArchivedTabs || Downloads != context.Downloads ||
+                Query != query with { Page = null, Now = Query.Now }) return null;
+            if (Query.Now == query.Now) return this;
+            // A forward clock change within the same filter interval leaves the index intact.
+            return query.Page is null && query.Now > Query.Now && query.Now < RefreshesAt &&
+                !draft.Chips.Any(static chip => chip.Field.OffersRange)
+                ? this with { Query = query, RestoreThrough = depth } : null;
+        }
+
+        #endregion
+    }
+
+    #endregion
+
+    #region Static Variables
+
+    private const int PageSize = 200;
+
+    #endregion
+
     #region Variables
 
     /// Only reading the Space holds the app lock.
@@ -45,152 +70,144 @@ public sealed record UtilityList(
 
     internal override UtilityListAnswer Answer(CrestApp app) {
         ArgumentNullException.ThrowIfNull(Surface);
-        ArgumentNullException.ThrowIfNull(SearchText);
+        var draft = Visit?.Shown(app.Device, WorkspaceId, SpaceId, Surface);
+        if (Visit is not null && draft is null) return EmptyAnswer("", null);
+        if (UtilityListContext.Read(app, WorkspaceId, SpaceId, Surface) is not { } context ||
+            draft is not null && draft.ProfileId != context.Space.ProfileId) return EmptyAnswer("", null);
 
-        var activeFilter = Surface.NormalizeFilter(Filter);
-        string trimmed = SearchText.Trim();
         var calendar = new UtilityCalendar(Now, LocalMidnight, NextLocalMidnight, UtcOffsetMinutes);
-
-        UtilityListContext context;
-        lock (app.Gate) {
-            var authority = app.Device.Workspace(WorkspaceId);
-            var session = authority.Current;
-            var space = session.KnownSpace(SpaceId);
-            if (authority.IsLocked(space) || session.PendingDeletion(space.Id) is not null) {
-                return EmptyAnswer(Surface, activeFilter, trimmed, refreshesAt: null);
+        Pages? cached = null;
+        int depth = 0;
+        if (Visit is not null) {
+            lock (app.Device.Gate) {
+                if (Visit.Current(app.Device) is not { } shown) return EmptyAnswer("", null);
+                cached = shown.Library.Pages;
+                depth = shown.Library.Depth;
             }
-            // The ledger changes under the lock, so the list reads a copy of it.
-            DownloadState[] downloads = [.. app.Downloads.Ledger.Items];
-            context = new UtilityListContext(session, space, downloads, app.Device.Platform);
         }
+        var index = draft is null ? null : cached?.Reuse(this, context, depth, draft);
+        var answer = index is not null
+            ? Slice(index.Entries, index.Version, calendar, index.RefreshesAt, index.Offer, index.RestoreThrough)
+            : List(context, calendar, draft?.SearchText.Trim() ?? "", draft?.Chips ?? [], depth, out index);
 
-        var collected = Surface.Collect(context);
-        var refreshesAt = RefreshMoment(collected, activeFilter, calendar);
-        var chips = Chips ?? [];
-        var fields = chips.GroupBy(chip => chip.Field).ToArray();
-        if (fields.Any(group => !Surface.Fields.Contains(group.Key))) {
-            return EmptyAnswer(Surface, activeFilter, trimmed, refreshesAt, filtered: true);
+        if (Visit is null) return answer;
+        lock (app.Device.Gate) {
+            if (Visit.Current(app.Device) is not { } view) return EmptyAnswer("", null);
+            var library = view.Library;
+            if (Page is null) library.Pages = index;
+            if (library.Pages is { } pages && (Page is null || Page.Version == pages.Version) && answer is UtilityListSections sections) {
+                int end = sections.Next?.Page?.Offset ?? pages.Entries.Count;
+                library.Depth = Math.Min(pages.Entries.Count, Math.Max(library.Depth, end));
+            } else if (Page is null) library.Depth = 0;
+            return answer;
         }
-        foreach (var choice in chips.Select(chip => chip.Choice).OfType<UtilityFilter>()) {
-            if (RefreshMoment(collected, choice, calendar) is { } next && next < refreshesAt) refreshesAt = next;
-        }
-        var websites = collected.Select(entry => entry.Host).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)
-            .Order(StringComparer.OrdinalIgnoreCase).ToArray();
-        var matched = new List<UtilityEntry>(collected.Count);
-        foreach (var entry in collected) {
-            if (!entry.Matches(trimmed) || !activeFilter.Includes(entry, calendar)) continue;
-            bool included = true;
-            foreach (var group in fields) {
-                if (group.Key.Includes(entry, group, calendar)) continue;
-                included = false;
-                break;
-            }
-            if (included) matched.Add(entry);
-        }
-        if (matched.Count == 0) {
-            return EmptyAnswer(Surface, activeFilter, trimmed, refreshesAt, websites, chips.Count > 0);
-        }
+    }
 
-        var archive = new List<LibraryRecord>();
-        var history = new List<LibraryRecord>();
-        var files = new List<LibraryRecord>();
-        var byAddress = new Dictionary<string, UtilityEntry>(StringComparer.Ordinal);
-        foreach (var entry in matched) {
-            var target = new LibraryRecord(entry.Row.Id, entry.Date);
-            if (entry.History is not null) history.Add(target);
-            if (entry.DownloadPhase is { IsLive: false }) files.Add(target);
-            if (entry.ArchiveFilterGroup is null) continue;
-            archive.Add(target);
-            if (Surface.GathersLists && entry.Address is { } url && new WebAddress(url).Normalized is { } address
-                && (!byAddress.TryGetValue(address, out var existing) || existing.Date < entry.Date)) byAddress[address] = entry;
-        }
-        // Filter first. A matching archive cannot hide an unrelated visit or
-        // admit a nonmatching visit into the deletion preview. Every matching
-        // visit to an archived page joins its row, so All lists the page once.
-        if (byAddress.Count > 0) {
+    private UtilityListAnswer List(UtilityListContext context, UtilityCalendar calendar, string trimmed,
+        IReadOnlyList<LibraryChip> chips, int depth, out Pages? index) {
+        index = null;
+        var matched = new List<UtilityEntry>();
+        Surface.Collect(Visit is null ? context.Preview(Surface, PageSize) : context, trimmed, matched);
+        // Time can change membership only for entries matching the text.
+        // Compute expiry before dropping rows outside the selected dates.
+        var refreshesAt = RefreshMoment(matched, calendar, chips);
+        if (chips.Count > 0) {
+            var fields = chips.GroupBy(chip => chip.Field).Select(group => (group.Key, Chips: group.ToArray())).ToArray();
             matched.RemoveAll(entry => {
-                if (entry.History is not { } visit || !byAddress.TryGetValue(visit.Url, out var archived)) return false;
-                archived.IncludeVisit(visit);
-                return true;
+                foreach (var group in fields)
+                    if (!group.Key.Includes(entry, group.Chips, calendar)) return true;
+                return false;
             });
         }
-        var selection = new LibrarySelection(context.Space.ProfileId, history, archive, files);
-        var sections = GroupByTime(matched.OrderByDescending(static entry => entry.Date), calendar);
-        return new UtilityListSections(Surface, activeFilter, refreshesAt, sections, selection, websites);
+        if (matched.Count == 0) {
+            return EmptyAnswer(trimmed, refreshesAt, chips.Count > 0);
+        }
+
+        LibraryClearOffer? review = null;
+        if (Visit is not null && Page is null) {
+            int count = matched.Count(entry => entry.DownloadPhase is not { IsLive: true });
+            if (count > 0) review = new(count, new(Visit));
+        }
+        if (Surface.GathersLists) context.JoinVisits(matched, trimmed.Length == 0 && chips.Count == 0);
+        var entries = NewestFirst(matched);
+        int version = 0;
+        if (Visit is not null && (Page is not null || entries.Count > PageSize)) {
+            // Reject a continuation if membership or ordering changed between reads.
+            var stamp = new HashCode();
+            foreach (var entry in entries) {
+                stamp.Add(entry.Id);
+                stamp.Add(entry.Date);
+            }
+            version = stamp.ToHashCode();
+        }
+        if (review is not null || Page is null && Visit is not null && entries.Count > PageSize) {
+            index = new(this, Surface.ReadsHistory ? context.History : null,
+                Surface.ReadsArchive ? context.Space.ArchivedTabs : null, context.Downloads, entries, version, refreshesAt, review, depth);
+        }
+        return Slice(entries, version, calendar, refreshesAt, review, depth);
     }
 
-    /// The next moment after `Now` that the answer changes with time alone:
-    /// the next local midnight, which moves every heading, or the first moment
-    /// a collected entry grows too old for `filter`. Null when nothing is
-    /// collected.
-    private static DateTimeOffset? RefreshMoment(IReadOnlyList<UtilityEntry> collected, UtilityFilter filter,
-        UtilityCalendar calendar) {
-        if (collected.Count == 0) return null;
-        var refreshesAt = calendar.NextMidnight;
-        foreach (var entry in collected) {
-            if (filter.Expiry(entry, calendar) is { } expiry && expiry > calendar.Now && expiry < refreshesAt) {
-                refreshesAt = expiry;
-            }
-        }
-        return refreshesAt > calendar.Now ? refreshesAt : null;
+    private UtilityListAnswer Slice(List<UtilityEntry> entries, int version, UtilityCalendar calendar,
+        DateTimeOffset? refreshesAt, LibraryClearOffer? review, int restoreThrough) {
+        int start = Page?.Offset ?? 0;
+        if (start < 0 || start >= entries.Count || Page is not null && Page.Version != version) return EmptyAnswer("", null);
+        // Batch only rows already on screen. Bound the transfer even for a fully scrolled history.
+        int limit = Math.Clamp(restoreThrough - start, PageSize, 2 * PageSize);
+        int end = start + Math.Min(limit, entries.Count - start);
+        var next = Visit is not null && end < entries.Count ? this with { Page = new(end, version, end < restoreThrough) } : null;
+        return new UtilityListSections(Surface, refreshesAt, GroupByTime(entries, start, end, calendar),
+            Page is null ? review : null, next, FitsPreview: end <= PageSize);
     }
 
-    private static IReadOnlyList<UtilityListSection> GroupByTime(IEnumerable<UtilityEntry> entries, UtilityCalendar calendar) {
-        var headings = new List<UtilityTimeHeading>();
-        var rowGroups = new List<List<UtilityListRow>>();
-        var indexByKey = new Dictionary<long, int>();
-        bool hasLast = false;
-        long lastKey = 0;
-        List<UtilityListRow>? lastRows = null;
-        foreach (var entry in entries) {
-            long key = UtilityTimeSection.BucketKey(entry.Date, calendar);
-            if (hasLast && key == lastKey) {
-                lastRows!.Add(entry.Row);
-                continue;
-            }
-            if (!indexByKey.TryGetValue(key, out int groupIndex)) {
-                groupIndex = headings.Count;
-                indexByKey[key] = groupIndex;
-                headings.Add(UtilityTimeSection.Of(entry.Date, calendar));
-                lastRows = [];
-                rowGroups.Add(lastRows);
-            } else {
-                lastRows = rowGroups[groupIndex];
-            }
-            hasLast = true;
-            lastKey = key;
-            lastRows.Add(entry.Row);
+    /// The next local midnight moves the time headings. A rolling date
+    /// filter may lose an entry sooner.
+    private static DateTimeOffset? RefreshMoment(IReadOnlyList<UtilityEntry> collected, UtilityCalendar calendar,
+        IReadOnlyList<LibraryChip> chips) {
+        if (collected.Count == 0 || calendar.NextMidnight <= calendar.Now) return null;
+        var next = calendar.NextMidnight;
+        foreach (var chip in chips) {
+            if (chip.Choice is { } choice) next = choice.RefreshBy(next, collected, calendar);
         }
-        var sections = new UtilityListSection[headings.Count];
-        for (int i = 0; i < headings.Count; i++) {
-            var heading = headings[i];
-            sections[i] = new UtilityListSection(
-                heading.Id,
-                heading.Section,
-                heading.Title,
-                heading.Caption,
-                heading.SortDate,
-                rowGroups[i]);
+        return next;
+    }
+
+    /// A single history is normally in display order already. Merged and
+    /// imported lists still need a stable sort when their dates overlap.
+    private List<UtilityEntry> NewestFirst(List<UtilityEntry> entries) {
+        for (var i = 1; i < entries.Count; i++)
+            if (entries[i].Date > entries[i - 1].Date) {
+                var ordered = entries.OrderByDescending(static entry => entry.Date);
+                return Visit is null ? [.. ordered.Take(PageSize)] : [.. ordered];
+            }
+        return entries;
+    }
+
+    private static List<UtilityListSection> GroupByTime(
+        List<UtilityEntry> entries, int start, int end, UtilityCalendar calendar) {
+        List<UtilityListSection> sections = [];
+        while (start < end) {
+            var date = entries[start].Date;
+            var key = UtilityTimeSection.BucketKey(date, calendar);
+            var heading = UtilityTimeSection.Of(date, calendar);
+            List<UtilityListRow> rows = [with(capacity: Math.Min(end - start, 16))];
+            do {
+                rows.Add(entries[start++].Row);
+            } while (start < end && UtilityTimeSection.BucketKey(entries[start].Date, calendar) == key);
+            sections.Add(new(heading.Id, heading.Section, heading.Title, heading.Caption, heading.SortDate, rows));
         }
         return sections;
     }
 
-    private static UtilityListEmpty EmptyAnswer(UtilitySurface surface, UtilityFilter filter, string trimmedQuery,
-        DateTimeOffset? refreshesAt, IReadOnlyList<string>? websites = null, bool filtered = false) {
+    private UtilityListEmpty EmptyAnswer(string trimmedQuery, DateTimeOffset? refreshesAt, bool filtered = false) {
         if (trimmedQuery.Length > 0) {
-            return new UtilityListEmpty(
-                surface,
-                filter,
-                refreshesAt,
-                "magnifyingglass",
-                new UtilityLabelText(UtilityLabel.NoResults),
-                new UtilitySurfaceNoResultsText(surface, new UtilityLiteralText(trimmedQuery)), websites ?? []);
+            return new(Surface, refreshesAt, "magnifyingglass", new UtilityLabelText(UtilityLabel.NoResults),
+                new UtilitySurfaceNoResultsText(Surface, new UtilityLiteralText(trimmedQuery)));
         }
-        UtilityText description = !filtered && filter == UtilityFilter.Everything
-            ? new UtilitySurfaceEmptyDescriptionText(surface)
-            : new UtilityLabelText(UtilityLabel.NoFilteredItems);
-        UtilityText title = filtered ? new UtilityLabelText(UtilityLabel.NoResults) : new UtilitySurfaceEmptyTitleText(surface);
-        return new UtilityListEmpty(surface, filter, refreshesAt, surface.Symbol, title, description, websites ?? []);
+        return filtered
+            ? new(Surface, refreshesAt, Surface.Symbol, new UtilityLabelText(UtilityLabel.NoResults),
+                new UtilityLabelText(UtilityLabel.NoFilteredItems))
+            : new(Surface, refreshesAt, Surface.Symbol, new UtilitySurfaceEmptyTitleText(Surface),
+                new UtilitySurfaceEmptyDescriptionText(Surface));
     }
 
     #endregion

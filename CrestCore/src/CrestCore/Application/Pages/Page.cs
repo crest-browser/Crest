@@ -220,7 +220,7 @@ internal sealed class Page {
 
     /// The current listing ID both the offer and the platform's pre-dispatch check read.
     internal string? SiteControlListingExtensionId => SiteControlAddress is { } address
-        ? PublishesSiteControlDocument ? siteControlListingExtensionId : new StoreListingExtension(Address: address).Recognize()
+        ? PublishesSiteControlDocument ? siteControlListingExtensionId : StoreListingExtension.Recognize(address)
         : null;
 
     /// The origin of the document the panel can act on.
@@ -245,10 +245,14 @@ internal sealed class Page {
             documentUrl = value;
             if (PublishesSiteControlDocument) {
                 documentOrigin = value is null ? null : new WebAddress(value).Origin;
-                siteControlListingExtensionId = value is null ? null : new StoreListingExtension(Address: value).Recognize();
+                siteControlListingExtensionId = value is null ? null : StoreListingExtension.Recognize(value);
             }
         }
     }
+
+    /// A page an engine handed over owns its first navigation, even while
+    /// the engine has yet to report its first document.
+    internal bool WasOffered { get; private set; }
 
     /// Whether the page has loaded nothing yet: its engine is still creating
     /// it, or created it and it neither shows a document nor heads to one.
@@ -659,7 +663,8 @@ internal sealed class Page {
     public void LeaveFailure() => failure = null;
 
     /// The page's tab was saved or pinned, which closes as its section keeps
-    /// it, so going back from its first entry no longer closes it.
+    /// it, or moved to another Space, so going back from its first entry no
+    /// longer closes it.
     public void ForgetOpener() => OpenerTabId = null;
 
     /// The page restores what an earlier page of its tab showed at `url`, and
@@ -677,6 +682,7 @@ internal sealed class Page {
     /// a document. One opened for no address of a site shows an empty document
     /// at once, so it names nothing it heads to later.
     public void Opened(string url) {
+        WasOffered = true;
         if (AddressResolution.IsViewSource(url) || new WebAddress(url).Origin is not null)
             requested = (url, Began: false, Loaded: false);
     }

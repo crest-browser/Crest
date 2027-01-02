@@ -31,15 +31,14 @@ struct BrowserSidebarTabRowConfiguration {
     let card: BrowserTabCard?
     var spacePresentation: SidebarSpacePresentation? = nil
 
-    var spaceID: UUID { assignment.spaceID }
-    var profileID: UUID { assignment.profileID }
-    var browser: BrowserStore { context.browser }
-    var spaceAccess: BrowserSpaceAccessController { context.spaceAccess }
-    var capabilities: BrowserInteractionCapabilities { context.capabilities }
     var favicons: FaviconAssets { context.favicons }
 
-    /// A tab the session keeps closes; one it outlives only unloads.
-    var canClose: Bool { !tab.placement.isDurable }
+    var trailingAction: SidebarTabAction? {
+        let placement = tab.placement
+        if isLoaded { return placement.loadedButton }
+        if placement.unloadedButton == placement.keptButton { return placement.unloadedButton }
+        return BrowserAppPreferenceStore.shared.unloadedSavedTabsStay ? placement.keptButton : placement.unloadedButton
+    }
 
     var promotionNamespace: Namespace.ID? {
         context.promotionNamespace(for: tab.placement)
@@ -93,20 +92,6 @@ struct BrowserSidebarTabRowConfiguration {
         )
     }
 
-    /// Inactive pages retain their normal control appearance while commands
-    /// remain guarded by the live selected Space below.
-    var isAvailableForDisplay: Bool {
-        guard let spacePresentation else { return isCurrentAndUnlocked }
-        return spacePresentation.isAvailable(matching: assignment) && context.space.shownTab(tab.id) != nil
-    }
-
-    /// Every action this row offers is refused unless the window shows the
-    /// Space the row was drawn for, unlocked, with the same profile, and the
-    /// Space still holds the tab.
-    var isCurrentAndUnlocked: Bool {
-        context.isCurrent(assignment) && context.space.shownTab(tab.id) != nil
-    }
-
     // MARK: - Initializers
 
     init(
@@ -124,4 +109,25 @@ struct BrowserSidebarTabRowConfiguration {
         self.card = card
         self.spacePresentation = spacePresentation
     }
+
+    // MARK: - Actions - Dismissal
+
+    func middleClick() {
+        let placement = tab.placement
+        if let action = isLoaded ? placement.loadedMiddleClick : placement.unloadedMiddleClick {
+            perform(action, middleClick: true)
+        }
+    }
+
+    func perform(_ action: SidebarTabAction, middleClick: Bool = false) {
+        guard isCurrentAndUnlocked else { return }
+        let choice = SidebarTabActionChoice(
+            workspaceID: browser.family.workspaceID, spaceID: spaceID, tabID: tab.id, action: action,
+            middleClick: middleClick, isNativeResident: context.isLoaded(tab.id))
+        browser.choose(.sidebarTabActionChoice(choice), matching: assignment)
+    }
+}
+
+extension BrowserSidebarTabRowConfiguration: BrowserSidebarRowConfiguration {
+    var isInSpace: Bool { context.space.shownTab(tab.id) != nil }
 }

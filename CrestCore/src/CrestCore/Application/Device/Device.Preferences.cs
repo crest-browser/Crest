@@ -57,20 +57,17 @@ internal sealed partial class Device {
         lock (gate) return workspace.Kind.KeepsAppPreferences ? workspace.WorkspaceId : persistentWorkspace ?? workspace.WorkspaceId;
     }
 
-    /// Keeps the Space's download folder while preserving its current prompt setting.
-    internal void KeepDownloadFolder(Guid spaceId, DownloadFolder? folder, ChangeFeed changes) {
-        lock (gate) {
-            var preferences = downloads.Find(space => space.SpaceId == spaceId) ?? new(spaceId, AsksWhereToSave: false, Folder: null);
-            var revised = preferences with { Folder = folder };
-            ReviseDownloads(spaceId, revised.IsStandard ? null : revised, changes);
-        }
+    /// The current preferences of one Space or the standard ones if it has never chosen.
+    internal SpaceDownloadPreferences DownloadsFor(Guid spaceId) {
+        lock (gate) return downloads.Find(space => space.SpaceId == spaceId) ?? new(spaceId, AsksWhereToSave: false, Folder: null);
     }
 
-    /// Keeps where the downloads of the Space `preferences` names go, and
-    /// publishes every Space's when they changed. A Space that keeps the
-    /// device's Downloads folder is kept as none.
-    internal void KeepDownloads(SpaceDownloadPreferences preferences, ChangeFeed changes) {
-        lock (gate) ReviseDownloads(preferences.SpaceId, preferences.IsStandard ? null : preferences, changes);
+    /// Change one download preference without replacing the other with an older value.
+    internal void ChangeDownloads(Guid spaceId, ChangeFeed changes, Func<SpaceDownloadPreferences, SpaceDownloadPreferences> change) {
+        lock (gate) {
+            var revised = change(DownloadsFor(spaceId));
+            ReviseDownloads(spaceId, revised.IsStandard ? null : revised, changes);
+        }
     }
 
     /// Forgets where a deleted Space's downloads went.

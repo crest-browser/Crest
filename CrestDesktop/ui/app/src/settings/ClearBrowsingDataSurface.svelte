@@ -1,27 +1,21 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import type { SettingsRow, SpaceState } from "@crest/contracts";
+    import type { SettingsRow } from "@crest/contracts";
 
-    import type { Session } from "../Session";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { BrowsingDataClearing } from "./BrowsingDataClearing.svelte";
     import { Button, Row, Switch } from "./controls";
+    import type { SpaceSettingsCommits } from "./SpaceSettingsCommits.svelte";
 
     /** Clearing what a Space browsed (`SettingsSurface.clearBrowsingData`), as the Mac's BrowserClearBrowsingDataSection. */
-    let {
-        row,
-        session,
-        layer,
-        spaceOf,
-    }: { row: SettingsRow; session: Session; layer: MenuLayer; spaceOf: () => SpaceState } = $props();
+    let { row, space, layer }: { row: SettingsRow; space: SpaceSettingsCommits; layer: MenuLayer } = $props();
 
     const id = $props.id();
     const clearing = new BrowsingDataClearing(
-        untrack(() => session),
+        untrack(() => space),
         untrack(() => layer),
-        untrack(() => spaceOf),
     );
 </script>
 

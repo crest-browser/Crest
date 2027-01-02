@@ -119,8 +119,21 @@ for `EnginePage` lists every direct engine call.
    (`prompt.present(on: host)`). A fixed set or union the platform performs
    forwards each member to a performer protocol with one method per member
    (`step.kind.take(step, on: performer)`), so a new member fails to compile
-   until every platform handles it. Engine capabilities are a fixed
-   set (`EngineCapability`). No capability is a string.
+   until every platform handles it.
+
+   Keep the part that varies small. A Site Controls action built on a
+   `BrowserCommand` inherits its availability and execution. It can narrow
+   the offer or supply a different operation. The Apple apps share native
+   action handling in `ApplePlatformActionPerformer`. Declare a step that a
+   platform can replace as a protocol requirement so that calls through the
+   shared implementation reach the replacement. For example, Find goes to
+   the requested page unless the Mac focuses the Library search field.
+   Within a platform, a Quick Window can override just the choice of window
+   that opens a Settings tab. Avoid a catch-all action handler.
+
+   Engine capabilities are a fixed set (`EngineCapability`). Each binding
+   registers its actual capabilities. The two Chromium bindings declare
+   their common set once on `EngineRegistration` and add their own features.
 4. Identifiers are plain `Guid` in C# and `UUID` in Swift, and they appear only
    at boundaries. Inside the core, methods take the objects themselves
    (`window.Show(space, tab)`), not their identifiers. Crest does not wrap a

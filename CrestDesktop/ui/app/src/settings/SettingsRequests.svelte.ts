@@ -1,11 +1,10 @@
-import type { SettingsDestination as SettingsPageDestination } from "@crest/contracts";
+import type { SettingsDestination as SettingsPageDestination, SettingsSpaceTab } from "@crest/contracts";
 
 // #region Types
 
 /** Where a Settings tab is asked to go: one of its pages, or a Space's page, on the tab of it named. */
 export type SettingsDestination =
-    | { readonly kind: "page"; readonly destination: SettingsPageDestination }
-    | { readonly kind: "space"; readonly spaceId: string; readonly tab?: string };
+    { readonly destination: SettingsPageDestination } | { readonly spaceId: string; readonly tab?: SettingsSpaceTab };
 
 /** One request for a Settings tab, which carries a revision so the tab takes only a newer one. */
 export interface SettingsRequest {

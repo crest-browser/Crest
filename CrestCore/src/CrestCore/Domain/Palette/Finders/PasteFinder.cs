@@ -7,13 +7,6 @@ namespace CrestCore.Domain;
 /// changed the text the palette opened with: nothing, or the address of the
 /// page the window shows.
 internal sealed class PasteFinder : PaletteFinder {
-    #region Static Variables
-
-    /// The longest pasteboard text the palette reads as an address.
-    private const int MaximumLength = 2_048;
-
-    #endregion
-
     #region Actions - Finding
 
     internal override IEnumerable<PaletteRow> RestingOffers(PaletteContext context, PaletteRankingInput question) => Pasted(context, question);
@@ -22,7 +15,7 @@ internal sealed class PasteFinder : PaletteFinder {
         Pasted(context, question);
 
     private static IEnumerable<PaletteRow> Pasted(PaletteContext context, PaletteRankingInput question) {
-        if (question.Pasteboard is not { Length: <= MaximumLength } pasteboard) yield break;
+        if (question.Pasteboard is not { Length: <= PaletteMatches.MaximumPasteboardAddressLength } pasteboard) yield break;
         AddressResolution? resolution;
         try {
             resolution = AddressResolution.Resolve(pasteboard.Trim(), context.Search, context.NavigationCapabilities);

@@ -5,6 +5,7 @@ namespace CrestCore.Contracts;
 /// Every house's crest as `Look` would wear it for its icon, in the Space's
 /// own colors, in the order the icon picker shows them. It reads no state, so a
 /// host may ask it without an app.
+[LookEditorQuery]
 public sealed record LookStarterCrests(SpaceBranding Look) : StandaloneQuery<LookStarterCrestsAnswer> {
     #region Actions - Answering
 

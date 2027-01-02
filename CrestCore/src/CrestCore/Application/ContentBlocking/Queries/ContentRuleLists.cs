@@ -8,6 +8,9 @@ namespace CrestCore.Contracts;
 public sealed record ContentRuleLists : Query<ContentRuleListSet> {
     #region Actions - Answering
 
+    // A first conversion announces the rules through the app before its worker ends.
+    internal override bool AnsweredUnderLock => false;
+
     internal override ContentRuleListSet Answer(CrestApp app) => app.Filters.Rules();
 
     #endregion

@@ -12,26 +12,26 @@ struct RecentTabSwitcherView: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: CrestRadius.panel, style: .continuous)
         HStack(spacing: RecentTabSwitcherMetrics.cardSpacing) {
-            ForEach(Array(model.session.items.enumerated()), id: \.offset) { index, item in
+            ForEach(Array(model.held.items.enumerated()), id: \.offset) { index, item in
                 RecentTabSwitcherCard(
-                    model: model, item: item, index: index, isHighlighted: index == model.session.highlightedIndex)
+                    model: model, item: item, index: index, isHighlighted: index == model.held.highlighted)
             }
         }
         .backgroundPreferenceValue(RecentTabSwitcherCardBounds.self) { cards in
             GeometryReader { proxy in
-                if let card = cards[model.session.highlightedIndex] {
+                if let card = cards[model.held.highlighted] {
                     RecentTabSwitcherHighlight(frame: proxy[card])
                 }
             }
         }
         .padding(RecentTabSwitcherMetrics.panelPadding)
         .scaleEffect(scale, anchor: .center)
-        .frame(width: RecentTabSwitcherMetrics.panelSize(for: model.session.items, scale: scale).width)
-        .frame(height: RecentTabSwitcherMetrics.panelSize(for: model.session.items, scale: scale).height)
+        .frame(width: RecentTabSwitcherMetrics.panelSize(for: model.held.items, scale: scale).width)
+        .frame(height: RecentTabSwitcherMetrics.panelSize(for: model.held.items, scale: scale).height)
         .modifier(BrowserCommandPaletteShellMaterial(shape: shape))
         .clipShape(shape)
         .modifier(BrowserCommandPaletteCardEdge(cornerRadius: CrestRadius.panel))
-        .animation(CrestMotion.surface.unlessReducingMotion(reduceMotion), value: model.session.highlightedIndex)
+        .animation(CrestMotion.surface.unlessReducingMotion(reduceMotion), value: model.held.highlighted)
         .coordinateSpace(.named(RecentTabSwitcherMetrics.coordinateSpace))
         .onContinuousHover(coordinateSpace: .named(RecentTabSwitcherMetrics.coordinateSpace)) { phase in
             if case .active(let point) = phase { model.pointerMoved(to: point) }
@@ -86,7 +86,7 @@ private struct RecentTabSwitcherCard: View {
         let space = model.space(of: item)
         let pageWidth = RecentTabSwitcherMetrics.pageWidth(pageCount: item.tabIDs.count)
         Button {
-            model.commit(index)
+            model.choose(index)
         } label: {
             HStack(alignment: .top, spacing: CrestSpacing.small) {
                 ForEach(tabs) { tab in

@@ -140,9 +140,6 @@ struct BrowserLayoutPlan {
     let layout: DeviceLayout
     /// The pieces no row folds away, as the core names them.
     let keptInView: [UUID]
-    /// The pieces a row's More menu has a row for once the row folds them
-    /// away, as the core names them.
-    let offeredInMore: [UUID]
     /// The bars that always show, whatever their regions say of hiding, as
     /// the core names them.
     let keptShown: [LayoutEdge]
@@ -202,7 +199,6 @@ struct BrowserLayoutPlan {
     private init(_ layout: DeviceLayout, as description: LayoutDescription?) {
         self.layout = layout
         keptInView = description?.keptInView ?? []
-        offeredInMore = description?.offeredInMore ?? []
         keptShown = description?.keptShown ?? []
         showsSpaceTitle = description?.showsSpaceTitle ?? true
         let sides = layout.regions.filter { $0.edge.isSide && $0.extent > 0 }.map(Side.init)

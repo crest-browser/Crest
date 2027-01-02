@@ -14,7 +14,7 @@ import {
 import { CoreRejection } from "@crest/core-client";
 
 import { KeyboardKey } from "../core/KeyboardKey";
-import type { Session } from "../Session";
+import type { FilterSettingsSource } from "./FilterListsModel";
 
 /**
  * The filter lists the person subscribes to by address, and the field that
@@ -30,7 +30,7 @@ export class CustomFilterListsModel implements CustomFilterListCheckVisitor<bool
 
     // #region Variables
 
-    private readonly session: Session;
+    private readonly session: FilterSettingsSource;
 
     /** Example URL placeholder shown in the empty address input. */
     public readonly placeholder = "https://example.com/list.txt";
@@ -49,7 +49,7 @@ export class CustomFilterListsModel implements CustomFilterListCheckVisitor<bool
 
     /** Subscribed custom filter lists in the order added. */
     public get lists(): readonly CustomFilterListState[] {
-        return this.session.state.filterLists?.customLists ?? [];
+        return this.session.filterLists()?.customLists ?? [];
     }
 
     /** Whether the current address input contains a non-blank string. */
@@ -62,7 +62,7 @@ export class CustomFilterListsModel implements CustomFilterListCheckVisitor<bool
     // #region Constructors
 
     /** Creates the custom filter lists model for `session`. */
-    public constructor(session: Session) {
+    public constructor(session: FilterSettingsSource) {
         this.session = session;
     }
 
@@ -100,10 +100,10 @@ export class CustomFilterListsModel implements CustomFilterListCheckVisitor<bool
     public async add(): Promise<void> {
         const url = this.address.trim();
         if (!url) return;
-        const check = await this.session.core.query(CheckCustomFilterList({ url }));
+        const check = await this.session.checkList(CheckCustomFilterList({ url }));
         if (!visitCustomFilterListCheck(check, this)) return;
         try {
-            await this.session.core.send(AddCustomFilterList({ id: crypto.randomUUID(), url }));
+            await this.session.core.send(AddCustomFilterList({ id: this.session.listID(), url }));
             this.address = "";
             this.addError = null;
         } catch (error: unknown) {

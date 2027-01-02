@@ -75,7 +75,7 @@ export class SetupPreviewSpaces {
         this.last = performance.now();
         const request = ++this.request;
         const scope = { workspaceId: session.workspaceId, windowId: session.windowId };
-        const importing = this.importing.review?.hasIncludedSpaces === true;
+        const importing = (this.importing.review?.includedSpaceCount ?? 0) > 0;
         session.core
             .query(ImportPreview({ import: importing ? ImportReviewedSpaces(scope) : ApplyManualSetup(scope) }))
             .then(

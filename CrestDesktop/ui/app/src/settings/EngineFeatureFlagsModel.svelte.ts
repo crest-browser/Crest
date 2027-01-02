@@ -61,18 +61,20 @@ export class EngineFeatureFlagsModel {
         () =>
             Boolean(this.session.shell) &&
             Boolean(
-                this.session.state.engines?.engines.some(
-                    (engine) => engine.isDefault && engine.capabilities.includes(EngineCapability.featureFlags),
-                ),
+                this.session
+                    .engines()
+                    ?.engines.some(
+                        (engine) => engine.isDefault && engine.capabilities.includes(EngineCapability.featureFlags),
+                    ),
             ) &&
-            !SpaceAccess.shared.isLocked(this.session.core, this.spaceOf()),
+            (this.session.sidebarVersion(), !SpaceAccess.shared.isLocked(this.session.core, this.spaceOf())),
     );
 
     /** The page identity once live, stable across engine reports about that page. */
     private readonly livePageId = $derived.by(() => {
         const id = this.pageId;
         if (!id || this.failed) return null;
-        const page = this.session.state.pages.get(id);
+        const page = this.session.pages().get(id);
         return page?.phase === PagePhase.live && !page.live.failure ? id : null;
     });
 

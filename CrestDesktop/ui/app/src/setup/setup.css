@@ -511,7 +511,7 @@
 }
 
 .setup-space-row.sub {
-    padding-left: 14px;
+    padding-inline-start: 14px;
     font-weight: 500;
 }
 
@@ -519,6 +519,11 @@
 .setup-disclosure {
     flex: none;
     color: var(--setup-tertiary);
+}
+
+.setup-sub-arrow:dir(rtl),
+.setup-disclosure:dir(rtl) {
+    scale: -1 1;
 }
 
 .setup-space-name {
@@ -537,7 +542,7 @@
 }
 
 .setup-list-item:has(.setup-add-sub-space) {
-    padding-left: 40px;
+    padding-inline-start: 40px;
 }
 
 /* Your Space: the name, the two wells over the palettes. */
@@ -549,7 +554,7 @@
     background: transparent;
     color: var(--setup-ink);
     font: inherit;
-    text-align: right;
+    text-align: end;
 }
 
 .setup-wells {
@@ -592,6 +597,11 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
+}
+
+/* The menu is as wide as its choice, so the search engine's icon stands beside its name. */
+.setup-search-choice select {
+    field-sizing: content;
 }
 
 @media (prefers-reduced-motion: reduce) {

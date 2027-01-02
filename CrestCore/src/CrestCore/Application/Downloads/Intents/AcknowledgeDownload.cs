@@ -9,7 +9,7 @@ public sealed record AcknowledgeDownload(Guid DownloadId) : DownloadIntent {
     #region Actions - Downloads
 
     internal override void Apply(Downloads downloads, ChangeFeed changes) {
-        if (downloads.Ledger.Acknowledge(DownloadId) is { } download) downloads.Updated(download, changes);
+        if (downloads.Ledger.Acknowledge(DownloadId) is { } profile) changes.Publish(new DownloadsAcknowledged(profile));
     }
 
     #endregion

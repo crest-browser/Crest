@@ -1,15 +1,4 @@
-import {
-    GuideChapter,
-    GuideLabel,
-    GuideLesson,
-    NativeView,
-    OpenTab,
-    PracticeAction,
-    ShowTab,
-    TabOpening,
-    TabPlacement,
-    TabSurface,
-} from "@crest/contracts";
+import { GuideChapter, GuideLabel, GuideLesson, NativeView, PracticeAction, ShowNativeTab } from "@crest/contracts";
 
 import { residentNativeTabs } from "../native-tabs";
 import type { Session } from "../Session";
@@ -155,26 +144,15 @@ export class GettingStartedGuide {
         const workspace = session.core.state.workspaces.get(session.workspaceId);
         const space = workspace?.spaces.get(spaceId);
         if (!space || workspace?.kind.isPrivate) return;
-        const existing = space.tabs.find(
-            (tab) => tab.surface === TabSurface.nativeView && tab.nativeView === NativeView.gettingStarted,
+        await session.core.sendQuietly(
+            ShowNativeTab({
+                windowId: session.windowId,
+                spaceId,
+                profileId: space.profileId,
+                view: NativeView.gettingStarted,
+                afterTabId: null,
+            }),
         );
-        await session.core
-            .send(
-                existing
-                    ? ShowTab({ windowId: session.windowId, spaceId, tabId: existing.id })
-                    : OpenTab({
-                          workspaceId: session.workspaceId,
-                          windowId: session.windowId,
-                          spaceId,
-                          tabId: crypto.randomUUID(),
-                          content: { address: null, view: NativeView.gettingStarted, title: null },
-                          placement: TabPlacement.saved,
-                          afterTabId: null,
-                          shows: true,
-                          opening: TabOpening.beside,
-                      }),
-            )
-            .catch(() => undefined);
     }
 
     // #endregion

@@ -1,26 +1,20 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import type { SettingsRow, SpaceState } from "@crest/contracts";
+    import type { SettingsRow } from "@crest/contracts";
 
-    import type { Session } from "../Session";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Button, Row } from "./controls";
+    import type { SpaceSettingsCommits } from "./SpaceSettingsCommits.svelte";
     import { WebsiteDataList } from "./WebsiteDataList.svelte";
 
     /** The sites that keep data in a Space (`SettingsSurface.websiteData`), as the Mac's BrowserWebsiteDataSection. */
-    let {
-        row,
-        session,
-        menus,
-        spaceOf,
-    }: { row: SettingsRow; session: Session; menus: CoreMenuPresenter; spaceOf: () => SpaceState } = $props();
+    let { row, space, menus }: { row: SettingsRow; space: SpaceSettingsCommits; menus: CoreMenuPresenter } = $props();
 
     const sites = new WebsiteDataList(
-        untrack(() => session),
+        untrack(() => space),
         untrack(() => menus),
-        untrack(() => spaceOf),
     );
 </script>
 

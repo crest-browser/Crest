@@ -70,9 +70,6 @@ interface PileMoment {
 export class LibraryCornerState {
     // #region Static Variables
 
-    /** The most the badge counts, as the core caps it. */
-    private static readonly maximumBadgeCount = 99;
-
     /** How large a piled file lies: nearly as large as the button it lies on, so a photo or a page reads at a glance. */
     private static readonly pileSize = 28;
 
@@ -270,18 +267,8 @@ export class LibraryCornerState {
         return this.badgeCount > 0 || this.badgeTransferring;
     }
 
-    /**
-     * How many new downloads the badge counts, as the Mac's
-     * `BrowserSidebarLibraryCorner.unpiledCount(of:)`: every one the pile does
-     * not show, a file gone from disk among them, as the pile is itself the
-     * sign of the files in it, or all of them with no pile.
-     */
     public get badgeCount(): number {
-        const badge = this.badge;
-        if (!badge) return 0;
-        const piled = this.stackedIds.length;
-        if (piled === 0) return badge.displayedCount;
-        return Math.min(LibraryCornerState.maximumBadgeCount, Math.max(0, badge.newCount - piled));
+        return this.badge?.countsByStackSize[this.stackedIds.length] ?? 0;
     }
 
     /** The running downloads' finished fraction, which rings the badge, or null while it cannot be known. */
@@ -406,11 +393,11 @@ export class LibraryCornerState {
 
     private download(downloadId: string | undefined): DownloadState | null {
         if (downloadId === undefined) return null;
-        return this.session.state.downloadRows.get(downloadId)?.download ?? null;
+        return this.session.transfers.downloadRows.get(downloadId)?.download ?? null;
     }
 
     private rowsFor(ids: readonly string[]): DownloadRowPresentation[] {
-        const rows = this.session.state.downloadRows;
+        const rows = this.session.transfers.downloadRows;
         return ids.flatMap((id) => rows.get(id) ?? []);
     }
 

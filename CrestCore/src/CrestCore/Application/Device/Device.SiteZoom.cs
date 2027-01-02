@@ -42,7 +42,8 @@ internal sealed partial class Device {
         var keeps = ChoiceScope(space.Id).Keeps;
         lock (gate) {
             var ledger = keeps ? keptSiteZoom : passingSiteZoom;
-            if (!ledger.Keep(page.ProfileId, host, factor, pages.DefaultZoom)) return;
+            if (!ledger.Keep(page.ProfileId, host, factor, pages.DefaultZoom, out var evicted)) return;
+            if (evicted is not null) changes.Publish(new SiteZoomChanged(evicted.ProfileId, evicted.Host, null));
             if (keeps) storage?.EnqueueDevice(Records());
             changes.Publish(new SiteZoomChanged(page.ProfileId, host, ledger.Factor(page.ProfileId, host)));
         }

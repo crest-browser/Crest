@@ -1,13 +1,32 @@
 import {
+    type BlockingSiteList,
+    type BlockingSiteSettings,
+    type CheckCustomFilterList,
+    type CustomFilterListCheck,
     type FilterList,
     type FilterListGroup,
+    type FilterLists,
     type FilterListState,
     SetFilterList,
     SettingsLabel,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../Session";
+import type { SettingsSender } from "./SettingsIntent";
+
+// #region Types
+
+export interface FilterSettingsSource {
+    readonly core: SettingsSender;
+    filterLists(): FilterLists | null;
+    listID(): string;
+    checkList(question: CheckCustomFilterList): Promise<CustomFilterListCheck>;
+    sites(question: () => BlockingSiteSettings): { readonly current: BlockingSiteList | null };
+    readonly updating?: boolean;
+    checkUpdates?(): Promise<void> | undefined;
+}
+
+// #endregion
 
 /**
  * The built-in filter lists by group, as the Mac's
@@ -16,7 +35,7 @@ import type { Session } from "../Session";
 export class FilterListsModel {
     // #region Variables
 
-    private readonly session: Session;
+    public readonly session: FilterSettingsSource;
 
     /** Subtitle shown under an active list whose last update failed. */
     public readonly failureNote = SettingsLabel.filterListUpdateFailed.text;
@@ -26,7 +45,7 @@ export class FilterListsModel {
     // #region Constructors
 
     /** Creates the built-in filter lists model for `session`. */
-    public constructor(session: Session) {
+    public constructor(session: FilterSettingsSource) {
         this.session = session;
     }
 
@@ -36,7 +55,7 @@ export class FilterListsModel {
 
     /** The built-in filter lists belonging to `group`, in core order. */
     public statesIn(group: FilterListGroup): readonly FilterListState[] {
-        return (this.session.state.filterLists?.lists ?? []).filter((state) => state.list.group === group);
+        return (this.session.filterLists()?.lists ?? []).filter((state) => state.list.group === group);
     }
 
     /** The failure note under `state`, or undefined when it is off or healthy. */

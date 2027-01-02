@@ -2,10 +2,9 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// About settings, as the Mac's `BrowserAboutSettingsPane` shows them: who
-/// Crest is, software updates where the platform manages its own, What's
-/// New and whether an update opens it, and the community and support links.
-internal sealed class AboutSettingsPage() : SettingsPageDescription(Sections) {
+/// Build information, updates and support links available on this platform.
+internal sealed class AboutSettingsPage() : SettingsPageDescription(Sections,
+    typeof(AppPreferencesChanged), typeof(WorkspaceOpened)) {
     #region Static Variables
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [

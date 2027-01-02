@@ -76,6 +76,7 @@ export class ExtensionSettingsRow {
 
     /** Sets whether the extension runs. */
     public setEnabled(enabled: boolean): void {
+        if (!this.tab.owner.isCurrent) return;
         void ExtensionStore.shared.change(
             this.tab.session,
             this.tab.space.id,

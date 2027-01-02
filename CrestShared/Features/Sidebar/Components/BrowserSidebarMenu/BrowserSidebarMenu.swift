@@ -23,9 +23,9 @@ struct BrowserSidebarMenu: View {
     var body: some View {
         let host = BrowserSidebarMenuHost(
             context: context, assignment: assignment, layoutDirection: layoutDirection,
-            allowsMultiSelection: capabilities.allowsMultiSelection, picksByTapping: capabilities.picksByTapping,
-            sidebarInteraction: sidebarInteraction, editing: editing, confirmDeletion: confirmDeletion)
-        CoreMenuRows(rows: host.rows(for: subject), space: host.destination, choose: host.choose)
+            capabilities: capabilities, sidebarInteraction: sidebarInteraction, editing: editing,
+            confirmDeletion: confirmDeletion)
+        CoreMenuRows(rows: host.rows(for: subject), choose: host.choose)
             .tint(.primary)
             .onAppear { sidebarInteraction?.rowMenuDidOpen(menuID) }
             .onDisappear { sidebarInteraction?.rowMenuDidClose(menuID) }
@@ -57,7 +57,8 @@ extension BrowserSidebarMenu {
             subject: .split(configuration.groupID, firstMemberID: configuration.members.first?.id),
             context: configuration.context, assignment: configuration.assignment,
             editing: BrowserSidebarMenuEditing(
-                rename: interaction.beginRenaming, changeIcon: interaction.beginChangingIcon,
-                changeColor: interaction.beginChangingTint))
+                rename: interaction.beginRenaming,
+                changeIcon: { interaction.isChoosingIcon.wrappedValue = true },
+                changeColor: { interaction.isChoosingColor.wrappedValue = true }))
     }
 }

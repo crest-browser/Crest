@@ -1,3 +1,5 @@
+using System.Reflection;
+
 using CrestCore.Application;
 using CrestCore.Contracts;
 using CrestCore.Native;
@@ -29,17 +31,47 @@ public sealed class SettingsPageTests {
         var answer = olderSystem.Query(new SettingsPageContent(SettingsDestination.General, olderSystem.Workspace, SystemFeatures: []));
         Assert.Equal([SettingsItem.OffersTranslation], Section(answer, SettingsSection.Translation).Rows.Select(row => row.Item));
         Assert.DoesNotContain(answer.Sections, section => section.Section == SettingsSection.TranslationLanguages);
+
+        var edit = new SettingsPageEdit(SettingsDestination.General, olderSystem.Workspace, Guid.Empty,
+            new SetAppPreferenceSwitch(olderSystem.Workspace, AppPreferenceSwitch.AutomaticallyTranslates, IsOn: false));
+        Assert.Null(olderSystem.Query(edit).Change);
+        var supported = edit with { SystemFeatures = [OperatingSystemFeature.AutomaticTranslation] };
+        Assert.IsType<SettingsImmediateCommit>(olderSystem.Query(supported).Change);
     }
 
     #endregion
 
     #region Actions - Commits
 
+    [Fact]
+    public void RenderedPageEditsFollowTheActiveRowsAndKeepTheirConfirmations() {
+        using var device = SettingsDevice(DevicePlatform.Desktop);
+        SettingsCommit? On(SettingsDestination page, Intent edit) =>
+            device.Query(new SettingsPageEdit(page, device.Workspace, Guid.Empty, edit)).Change;
+
+        var feedback = new OpenSupportLink(SupportLink.Feedback);
+        Assert.IsType<SettingsImmediateCommit>(On(SettingsDestination.About, feedback));
+        Assert.Null(On(SettingsDestination.General, feedback));
+        var setup = new OpenSetup(SetupEntry.Rerun);
+        Assert.IsType<SettingsImmediateCommit>(On(SettingsDestination.Advanced, setup));
+        Assert.Null(On(SettingsDestination.General, setup));
+        Assert.Null(On(SettingsDestination.Advanced, new OpenSetup(SetupEntry.FirstRun)));
+
+        var accent = new SetAppearanceAccent(null);
+        Assert.IsType<SettingsImmediateCommit>(On(SettingsDestination.LookAndFeel, accent));
+        Assert.Null(On(SettingsDestination.Tabs, accent));
+        Assert.IsType<SettingsConfirmedCommit>(On(SettingsDestination.LookAndFeel, new ResetDeviceAppearance()));
+        Assert.Null(On(SettingsDestination.Search, new ResetDeviceAppearance()));
+        Assert.Null(On(SettingsDestination.Links, new AddLinkRoute(Guid.NewGuid(), Guid.NewGuid())));
+        Assert.Null(On(SettingsDestination.Search, new RestorePaletteSectionOrder(device.Workspace)));
+    }
+
     [Theory]
     [MemberData(nameof(SettingsPlatforms), MemberType = typeof(SettingsFixtures))]
     public void EveryCommitOnTheGeneralAndTabsPagesChangesItsOwnRowAndNoOther(string platformName) {
         var platform = DevicePlatform.Named(platformName)!;
         using var device = SettingsDevice(platform);
+        var refresh = typeof(SettingsPageContent).GetCustomAttribute<RefreshedByAttribute<SettingsDestination>>()!;
         // Links open where new tabs do until they have a place of their own.
         device.Send(new ChooseLinkTabPosition(device.Workspace, NewTabPosition.Top));
         foreach (var destination in new[] { SettingsDestination.General, SettingsDestination.Tabs }) {
@@ -55,9 +87,11 @@ public sealed class SettingsPageTests {
                     var before = RowValues(device);
                     var current = Row(SettingsPage(device, destination), row.Item);
                     var (commit, expected) = Commit(current.Control, index);
-                    device.Send(Assert.IsType<SettingsImmediateCommit>(commit).Intent);
+                    var changes = device.Send(Assert.IsType<SettingsImmediateCommit>(commit).Intent);
 
                     var after = RowValues(device);
+                    if (!Equals(before[row.Item], after[row.Item]))
+                        Assert.Contains(changes, change => refresh.Includes(destination, change.GetType()));
                     Assert.Equal(expected, after[row.Item]);
                     Assert.All(before.Keys.Where(item => item != row.Item && after.ContainsKey(item)),
                         item => Assert.Equal(before[item], after[item]));
@@ -93,14 +127,22 @@ public sealed class SettingsPageTests {
         var privateSeed = TwoSpaceSession();
         privateSeed.AsObject().Remove("appPreferences");
         var privateWorkspace = TestWorkspaces.Open(app, privateSeed, WorkspaceKind.Private);
-        Assert.False(app.Query(new AppPreferencesOf(privateWorkspace)).ConfirmsQuit);
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, privateWorkspace, Saved: false, null, null, [], RestoresTabs: true));
+        var quit = new ConfirmQuit(window, privateWorkspace);
+        Assert.Contains(new CloseReady(window, Allowed: true), app.Send(quit));
 
-        var owner = app.Query(new AppPreferenceOwnerOf(privateWorkspace));
-        Assert.Equal(persistent, owner);
-        app.Send(new SetAppPreferenceSwitch(owner, AppPreferenceSwitch.ConfirmsQuit, IsOn: true));
+        app.Send(new SetAppPreferenceSwitch(persistent, AppPreferenceSwitch.ConfirmsQuit, IsOn: true));
+        var asked = Assert.Single(app.Send(quit).OfType<QuitConfirmationAsked>());
+        var cancel = new AnswerQuitConfirmation(asked.PromptId, Quits: false, StopsAsking: true);
+        Assert.Contains(new CloseReady(window, Allowed: false), app.Send(new AnswerWindowPrompt(window, cancel)));
 
-        Assert.True(app.Query(new AppPreferencesOf(privateWorkspace)).ConfirmsQuit);
-        Assert.True(app.Query(new AppPreferencesOf(persistent)).ConfirmsQuit);
+        asked = Assert.Single(app.Send(quit).OfType<QuitConfirmationAsked>());
+        var accept = new AnswerQuitConfirmation(asked.PromptId, Quits: true, StopsAsking: true);
+        Assert.Contains(new CloseReady(window, Allowed: true), app.Send(new AnswerWindowPrompt(window, accept)));
+        var owner = app.Workspace(persistent);
+        Assert.False(owner.Preferences(owner.Current).ConfirmsQuit);
+        Assert.Contains(new CloseReady(window, Allowed: true), app.Send(quit));
     }
 
     [Fact]
@@ -134,7 +176,9 @@ public sealed class SettingsPageTests {
         var group = new PeekSlidersGroup(device.Workspace);
         Assert.Null(device.Query(group).Reset);
 
-        device.Send(new SetAppearanceNumber(AppearanceNumber.PeekSize, 0.9));
+        var refresh = typeof(SettingsPageContent).GetCustomAttribute<RefreshedByAttribute<SettingsDestination>>()!;
+        var changes = device.Send(new SetAppearanceNumber(AppearanceNumber.PeekSize, 0.9));
+        Assert.Contains(changes, change => refresh.Includes(SettingsDestination.Links, change.GetType()));
         device.Send(new SetAppearanceNumber(AppearanceNumber.PeekOpenLength, 500));
         var moved = device.Query(group);
         var reset = Assert.IsType<SettingsSequenceCommit>(moved.Reset);

@@ -50,7 +50,7 @@ struct BrowserPageTab: Equatable {
                 titleModifiedAt: nil, keepsPageLoaded: false, savedTitle: nil, savedFaviconURL: nil,
                 savedIconAccent: nil, iconMode: .automatic, displayTitle: title,
                 isAwayFromSavedAddress: false, pageIconIsCurrent: false, displayAddress: nil, surface: .webPage,
-                nativeView: nil),
+                nativeView: nil, isLooseWebPage: false),
             faviconData: nil)
     }
 }

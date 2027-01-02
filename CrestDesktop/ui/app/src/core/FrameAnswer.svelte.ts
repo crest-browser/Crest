@@ -1,7 +1,7 @@
 import type { AnswerOfQuery, Query, Rejection } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { CoreConnection } from "../Session";
+import type { QueryConnection } from "../Session";
 
 /**
  * The core's answer to a question that changes as fast as the pointer moves
@@ -21,8 +21,10 @@ export class FrameAnswer<Q extends Query> {
 
     // #region Variables
 
-    private readonly session: CoreConnection;
+    private readonly session: QueryConnection;
     private readonly buildQuestion: () => Q | null;
+    private readonly holds?: (answer: AnswerOfQuery<Q>, asked: Q, next: Q) => boolean;
+    private asked: Q | null = null;
     private latest = $state.raw<AnswerOfQuery<Q> | null>(null);
     private refused = $state.raw<Rejection | null>(null);
     /** Whether what the question is built from changed since one last went. */
@@ -52,7 +54,12 @@ export class FrameAnswer<Q extends Query> {
     // #region Constructors
 
     /** Asks what `buildQuestion` builds each time a question goes, and nothing while that is null. */
-    public constructor(session: CoreConnection, buildQuestion: () => Q | null) {
+    public constructor(
+        session: QueryConnection,
+        buildQuestion: () => Q | null,
+        holds?: (answer: AnswerOfQuery<Q>, asked: Q, next: Q) => boolean,
+    ) {
+        this.holds = holds;
         this.session = session;
         this.buildQuestion = buildQuestion;
     }
@@ -85,6 +92,8 @@ export class FrameAnswer<Q extends Query> {
         this.sequence += 1;
         this.isDue = false;
         this.isAsking = false;
+        this.isAnswered = false;
+        this.asked = null;
         this.latest = null;
         this.refused = null;
         this.settle();
@@ -95,11 +104,26 @@ export class FrameAnswer<Q extends Query> {
         this.isDue = false;
         const question = this.buildQuestion();
         if (question === null) {
+            this.isAnswered = false;
+            this.asked = null;
             this.latest = null;
             this.refused = null;
             this.settle();
             return;
         }
+        // Test a resize against the question that actually produced the
+        // answer, including when several widths arrived during one query.
+        if (
+            this.holds &&
+            this.asked &&
+            this.isAnswered &&
+            this.latest !== null &&
+            this.holds(this.latest, this.asked, question)
+        ) {
+            this.settle();
+            return;
+        }
+        if (this.holds) this.asked = question;
         this.isAsking = true;
         this.frame = requestAnimationFrame(() => this.passFrame());
         const sequence = ++this.sequence;

@@ -63,16 +63,15 @@ public sealed partial class NativeSyncJournal {
     /// The journal `source`, a stored journal parsed once, which it takes
     /// over: nothing else may hold it.
     internal NativeSyncJournal(JsonObject source) {
-        if (SyncJson.Int(source[Key.SchemaVersion]!) != 1) throw new BrowserRuleException(BrowserRule.VersionMismatch);
-        // Every member but the records, which the journal keeps by name.
-        metadata = new JsonObject(source.Where(member => member.Key is not (Key.Records or Key.PendingRecordIds))
-            .Select(member => KeyValuePair.Create(member.Key, member.Value?.DeepClone())));
-        _ = Id(metadata[SyncJournalRecord.Key.DeviceId]);
-        records = RecordMap(source[Key.Records]!.AsArray());
+        metadata = ReadMetadata(source);
+        ulong clock = SyncJson.ULong(metadata[SyncJournalRecord.Key.LogicalClock]!);
+        var stored = source[Key.Records]!.AsArray();
+        records = NewRecordMap(stored.Count);
+        foreach (var record in stored) AddRecord(records, record!.AsObject(), ref clock);
+        // Detach the rows so none keeps the rest of the old document alive through its parent.
+        stored.Clear();
         pending = source[Key.PendingRecordIds]!.AsArray().Select(n => SyncJournalRecord.NameOf(n!)).ToHashSet(StringComparer.Ordinal);
         if (!pending.IsSubsetOf(records.Keys)) throw new BrowserRuleException(BrowserRule.InvalidSyncPending);
-        ulong clock = SyncJson.ULong(metadata[SyncJournalRecord.Key.LogicalClock]!);
-        foreach (var record in records.Values) clock = Math.Max(clock, new SyncJournalRecord(record).Clock);
         metadata[SyncJournalRecord.Key.LogicalClock] = clock;
     }
 
@@ -107,6 +106,15 @@ public sealed partial class NativeSyncJournal {
     private static JsonObject Parse(ReadOnlySpan<byte> bytes) {
         if (bytes.Length is 0 or > MaximumBytes) throw new BrowserRuleException(BrowserRule.SyncSizeLimit);
         return JsonNode.Parse(bytes, documentOptions: JsonDepth.Session.Options)!.AsObject();
+    }
+
+    /// Every journal member but the records and pending identities, which the
+    /// journal keeps by name whether read from one document or separate rows.
+    private static JsonObject ReadMetadata(JsonObject source) {
+        if (SyncJson.Int(source[Key.SchemaVersion]!) != 1) throw new BrowserRuleException(BrowserRule.VersionMismatch);
+        _ = Id(source[SyncJournalRecord.Key.DeviceId]);
+        return new(source.Where(member => member.Key is not (Key.Records or Key.PendingRecordIds))
+            .Select(member => KeyValuePair.Create(member.Key, member.Value?.DeepClone())));
     }
 
     private static Guid Id(JsonNode? node) => SyncJson.Identity(node);
@@ -704,15 +712,19 @@ public sealed partial class NativeSyncJournal {
 
     #region Mutators
 
-    private static Dictionary<string, JsonObject> RecordMap(JsonArray values) {
-        if (values.Count > MaximumRecords) throw new BrowserRuleException(BrowserRule.SyncRecordLimit);
-        var result = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
-        foreach (var value in values) {
-            NativeSyncEvaluator.ValidateRecord(value!.AsObject());
-            if (!result.TryAdd(new SyncJournalRecord(value.AsObject()).Name, value.AsObject()))
-                throw new BrowserRuleException(BrowserRule.DuplicateSyncRecord);
-        }
-        return result;
+    private static Dictionary<string, JsonObject> NewRecordMap(int count) {
+        if (count > MaximumRecords) throw new BrowserRuleException(BrowserRule.SyncRecordLimit);
+        return new(count, StringComparer.Ordinal);
+    }
+
+    /// Index by the validated identity, using the same version to advance the
+    /// clock without walking the records again.
+    private static string AddRecord(Dictionary<string, JsonObject> records, JsonObject record, ref ulong clock) {
+        var stamp = NativeSyncEvaluator.ValidateRecord(record);
+        string name = stamp.Kind.RecordName(stamp.Id);
+        if (!records.TryAdd(name, record)) throw new BrowserRuleException(BrowserRule.DuplicateSyncRecord);
+        clock = Math.Max(clock, stamp.Version.Clock);
+        return name;
     }
 
     #endregion
@@ -756,8 +768,8 @@ public sealed partial class NativeSyncJournal {
         /// last clock, which would leave this journal no version to write a
         /// later edit at.
         public Dictionary<string, JsonObject> Arrive(JsonArray incoming) {
-            var arrived = RecordMap(incoming.DeepClone().AsArray());
-            foreach (var record in arrived.Values) clock = Math.Max(clock, new SyncJournalRecord(record).Clock);
+            var arrived = NewRecordMap(incoming.Count);
+            foreach (var record in incoming) AddRecord(arrived, record!.DeepClone().AsObject(), ref clock);
             if (clock == ulong.MaxValue) throw new BrowserRuleException(BrowserRule.SyncClockExhausted);
             return arrived;
         }

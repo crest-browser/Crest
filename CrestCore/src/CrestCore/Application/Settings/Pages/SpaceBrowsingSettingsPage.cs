@@ -1,24 +1,17 @@
 using CrestCore.Contracts;
-using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-/// A Space's Browsing tab, as the Mac's `BrowserSettingsSpacePage` lays it
-/// out: what the Space searches with and whether it suggests searches, each
-/// following the device's default until the Space chooses its own, when it
-/// archives tabs nobody uses and the way to archive them now
-/// (`BrowserSpaceBrowsingSection`); the way into Autofill; whether its
-/// group's Spaces show their own pinned tabs (`BrowserSpaceGroupPinnedTabsSection`);
-/// and where its downloads go (`BrowserSpaceDownloadsSection`). Autofill and
-/// downloads are only on a page of the Space's own.
-internal sealed class SpaceBrowsingSettingsPage() : SettingsPageDescription(Sections) {
+/// Search and suggestions inherit device defaults until overridden. Autofill and downloads require a dedicated Space page.
+internal sealed class SpaceBrowsingSettingsPage() : SettingsPageDescription(Sections,
+    typeof(SearchCatalogChanged), typeof(DownloadPreferencesChanged)) {
     #region Static Variables
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
         new(SettingsSection.SpaceBrowsing, [
             new MenuChoiceRowDescription<SearchProvider?>(SettingsItem.SpaceSearch,
                 options: SearchChoices,
-                isSelected: (context, choice) => choice?.Name == ChosenSearch(context)?.Name,
+                isSelected: (context, choice) => choice?.Name == context.SpaceSearch?.Name,
                 title: (context, choice) => choice is null
                     ? new SettingsLabelNamedText(SettingsLabel.DefaultNamed, new SettingsLiteralText(DefaultSearch(context).Title))
                     : new SettingsLiteralText(choice.Title),
@@ -28,7 +21,7 @@ internal sealed class SpaceBrowsingSettingsPage() : SettingsPageDescription(Sect
                 options: _ => SpaceSuggestionChoice.All,
                 isSelected: (context, choice) => choice.Enabled == ChosenSuggestions(context),
                 title: (context, choice) => choice.Title(context.Search),
-                choosing: (context, choice) => new SetSpaceSearch(context.WorkspaceId, context.Space.Id, ChosenSearch(context),
+                choosing: (context, choice) => new SetSpaceSearch(context.WorkspaceId, context.Space.Id, context.SpaceSearch,
                     choice.Enabled)) {
                 Style = SettingsRowStyle.SpaceChoice
             },
@@ -51,11 +44,11 @@ internal sealed class SpaceBrowsingSettingsPage() : SettingsPageDescription(Sect
             new SwitchRowDescription(SettingsItem.SeparatePinnedTabs,
                 isOn: context => context.Space.Settings.SeparatesPinnedTabs,
                 setting: (context, on) => new SetSeparatePinnedTabs(context.WorkspaceId, context.Space.Id, on))
-        ], offered: context => Group(context) is { Members.Count: > 1 }, footer: PinnedTabsNote),
+        ], offered: context => context.SharingPrimary is not null, footer: PinnedTabsNote),
         new(SettingsSection.SpaceDownloads, [
             new SwitchRowDescription(SettingsItem.AsksWhereToSaveDownloads,
                 isOn: context => context.SpaceDownloads.AsksWhereToSave,
-                setting: (context, on) => new SetSpaceDownloads(context.SpaceDownloads with { AsksWhereToSave = on }),
+                setting: (context, on) => new SetSpaceAsksWhereToSave(context.Space.Id, on),
                 offered: context => context.Platform.Downloads.AsksWhereToSave),
             new SurfaceRowDescription(SettingsItem.DownloadLocation, SettingsSurface.DownloadLocation)
         ], offered: context => context.SpacesHavePages)
@@ -72,12 +65,6 @@ internal sealed class SpaceBrowsingSettingsPage() : SettingsPageDescription(Sect
     private static SearchProvider DefaultSearch(SettingsPageContext context) =>
         context.Search.DefaultFor(context.WorkspaceKind.IsPrivate);
 
-    /// The provider the Space chose, as the core says it searches with, or
-    /// null while it follows the default.
-    private static SearchProvider? ChosenSearch(SettingsPageContext context) => Browsing(context).FollowsDefaultSearch
-        ? null
-        : context.Search.For(Browsing(context), context.WorkspaceKind.IsPrivate);
-
     /// Whether the Space suggests searches of its own choice, or null while
     /// it follows the default.
     private static bool? ChosenSuggestions(SettingsPageContext context) =>
@@ -87,8 +74,8 @@ internal sealed class SpaceBrowsingSettingsPage() : SettingsPageDescription(Sect
     /// Space's own where the device no longer offers it, as the Mac's picker
     /// lists them.
     private static IReadOnlyList<SearchProvider?> SearchChoices(SettingsPageContext context) {
-        var offered = context.Search.DefaultChoices.ToList();
-        IEnumerable<SearchProvider> own = ChosenSearch(context) is { } chosen && offered.All(provider => provider.Name != chosen.Name)
+        var offered = context.DefaultSearchChoices;
+        IEnumerable<SearchProvider> own = context.SpaceSearch is { } chosen && offered.All(provider => provider.Name != chosen.Name)
             ? [chosen]
             : [];
         return [null, .. offered, .. own];
@@ -98,13 +85,10 @@ internal sealed class SpaceBrowsingSettingsPage() : SettingsPageDescription(Sect
 
     #region Actions - Groups
 
-    /// The group the Space belongs to.
-    private static SpaceGroup? Group(SettingsPageContext context) => context.Session.GroupOf(context.Space.Id);
-
     /// What Separate Pinned Tabs does for the group now, naming its primary.
     private static SettingsText? PinnedTabsNote(SettingsPageContext context) {
-        if (Group(context) is not { } group) return null;
-        string primary = group.Primary.Settings.Name;
+        if (context.SharingPrimary is not { } shared) return null;
+        string primary = shared.Settings.Name;
         return context.Space.Settings.SeparatesPinnedTabs
             ? new SettingsLabelNamedText(SettingsLabel.OwnPinnedTabs, new SettingsLiteralText(primary))
             : new SettingsLabelPairText(SettingsLabel.SharedPinnedTabs, primary, primary);

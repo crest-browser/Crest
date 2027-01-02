@@ -140,7 +140,7 @@ struct BrowserCommandActions {
     /// Whether the sidebar's selection has this window's keyboard and does
     /// something of its own with `shortcut`, before any command.
     func sidebarSelectionTakes(_ shortcut: BrowserShortcut) -> Bool {
-        BrowserTabSelectionKey.of(shortcut) != nil
+        BrowserTabSelectionKey.action(for: shortcut, in: browser) != nil
             && browser.tabMultiSelection.hasKeyboard(in: pages.presentationWindow)
     }
 
@@ -242,12 +242,6 @@ struct BrowserCommandActions {
     /// Moves the shown page to `engine`, which loads what it showed there.
     func movePage(to engine: EngineKind) {
         shownPage?.corePage.move(to: engine)
-    }
-
-    /// Shows the tab or split a held Most Recent Tab shortcut chose.
-    func selectRecentTab(_ item: RecentTabItem) {
-        guard browser.showRecentTab(item) else { return }
-        pages.select()
     }
 
     /// Shows the Space `spaceID`, which a menu names.

@@ -13,7 +13,7 @@ namespace CrestCore.Contracts;
 /// translations. A destination whose page the core describes carries that
 /// page, which `SettingsPageContent` answers. A destination travels as its
 /// index in `All`, so `All` is append-only.
-public sealed class SettingsDestination {
+public sealed class SettingsDestination : IRefreshScope<SettingsDestination> {
     #region Static Variables
 
     public static readonly SettingsDestination General = new(
@@ -180,7 +180,7 @@ public sealed class SettingsDestination {
         parent: Advanced,
         requiredCapability: EngineCapability.FeatureFlags,
         supportedOn: platform => platform.SupportsFeatureFlags,
-        page: new FeatureFlagsSettingsPage());
+        page: new FeatureFlagsSettingsPage(), nativeMacEditor: true);
 
     public static readonly SettingsDestination About = new(
         name: "about",
@@ -264,6 +264,14 @@ public sealed class SettingsDestination {
     /// platform still draws the page itself.
     private readonly SettingsPageDescription? page;
 
+    IReadOnlyList<Type> IRefreshScope<SettingsDestination>.Refreshes => page?.Refreshes ?? [];
+
+    /// Whether to prepare a core page before presenting this selection.
+    public bool DescribesPage => page is not null;
+
+    /// The Mac presents a described page in the shared desktop form unless a native editor owns the page.
+    public bool UsesDesktopFormOnMac { get; }
+
     #endregion
 
     #region Constructors
@@ -272,7 +280,7 @@ public sealed class SettingsDestination {
         DesignBrandPalette color, SettingsSidebarPlacement placement, string? navigationTitle = null,
         SettingsDestination? parent = null, EngineCapability? requiredCapability = null,
         Func<DevicePlatform, bool>? supportedOn = null, SettingsPageDescription? page = null,
-        bool supportsNativeLoginDevelopment = false) {
+        bool supportsNativeLoginDevelopment = false, bool nativeMacEditor = false) {
         Name = name;
         Title = title;
         NavigationTitle = navigationTitle ?? title;
@@ -286,6 +294,7 @@ public sealed class SettingsDestination {
         this.supportedOn = supportedOn ?? (_ => true);
         this.supportsNativeLoginDevelopment = supportsNativeLoginDevelopment;
         this.page = page;
+        UsesDesktopFormOnMac = page is not null && !nativeMacEditor;
     }
 
     #endregion
@@ -328,8 +337,10 @@ public sealed class SettingsDestination {
     internal SettingsPageContentAnswer Content(SettingsPageContext context) {
         ArgumentNullException.ThrowIfNull(context);
         if (page is null) throw new InvalidOperationException($"The core does not describe the {Name} Settings page.");
-        return new(new SettingsDestinationTitleText(this), page.Offered(context));
+        return page.Content(new SettingsDestinationTitleText(this), context);
     }
+
+    internal SettingsCommit? Offering(SettingsPageContext context, Intent edit) => page?.Offering(context, edit);
 
     #endregion
 }

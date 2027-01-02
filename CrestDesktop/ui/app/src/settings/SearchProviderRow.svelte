@@ -92,6 +92,10 @@
 {/if}
 
 <style>
+    .settings-disclosure:dir(rtl) {
+        rotate: 180deg;
+    }
+
     .settings-disclosure.expanded {
         rotate: 90deg;
     }

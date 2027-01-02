@@ -27,9 +27,9 @@ struct BrowserFolderHeader: View {
         .modifier(
             BrowserTabSelectionTarget(
                 tabID: nil, browser: configuration.browser,
-                assignment: configuration.folderRuntimeAssignment.spaceAssignment,
+                assignment: configuration.runtimeAssignment.spaceAssignment,
                 isEnabled: configuration.isAvailableForDisplay
-                    && interaction.editingFolderRequest.wrappedValue != configuration.folderRuntimeAssignment,
+                    && interaction.editingFolderRequest.wrappedValue != configuration.runtimeAssignment,
                 folderID: folder.id)
         )
         .browserFolderDraggable(
@@ -42,7 +42,7 @@ struct BrowserFolderHeader: View {
                 state: sidebarInteraction.sidebarReorderState
             ),
             isEnabled: interaction.editingFolderRequest.wrappedValue
-                != configuration.folderRuntimeAssignment
+                != configuration.runtimeAssignment
                 && configuration.isAvailableForDisplay,
             requiresSelectedSpace: true
         )

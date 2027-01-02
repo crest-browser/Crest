@@ -1,15 +1,34 @@
 import { untrack } from "svelte";
 
-import { CustomizeSetupSpace, type SetupDraftSpace, type SpaceCustomization } from "@crest/contracts";
+import {
+    CustomizeSetupSpace,
+    type SetupDraftSpace,
+    type SetupFlowState,
+    type SpaceCustomization,
+} from "@crest/contracts";
 
-import type { Session } from "../Session";
+import type { SettingsSender } from "../settings/SettingsIntent";
+import type { LookSource } from "../settings/SpaceAppearance/LookEditor.svelte";
 import { SetupRefusal } from "./SetupRefusal";
 
 // #region Types
 
 /** The draft Space a Setup page edits, as `SetupSpaceDraft` holds it. */
+type DraftChoice = Pick<SetupDraftSpace, "spaceId" | "customization">;
+
+export interface DraftSession extends LookSource {
+    readonly coreVersion: number;
+    readonly core: LookSource["core"] &
+        SettingsSender & {
+            readonly state: {
+                readonly setupDraft: { readonly spaces: readonly DraftChoice[] } | null;
+                readonly setupFlow?: SetupFlowState | null;
+            };
+        };
+}
+
 export interface SetupSpace {
-    readonly space: SetupDraftSpace | null;
+    readonly space: DraftChoice | null;
     /** The customization the page shows: the person's newest change, or the draft's. */
     readonly customization: SpaceCustomization | null;
     /** The Space with `change` made to its newest customization. */
@@ -19,7 +38,7 @@ export interface SetupSpace {
 
 /** Which draft Space a page edits, and the session whose core holds the draft. */
 export interface SetupSpaceSource {
-    readonly session: Session;
+    readonly session: DraftSession;
     readonly spaceId: string | null;
 }
 
@@ -45,7 +64,7 @@ export class SetupSpaceDraft implements SetupSpace {
     private sending: number;
 
     /** The draft Space, as the core last published it. */
-    public readonly space: SetupDraftSpace | null;
+    public readonly space: DraftChoice | null;
 
     /** The customization the page shows: the person's newest change, or the draft's. */
     public readonly customization: SpaceCustomization | null;
@@ -92,11 +111,15 @@ export class SetupSpaceDraft implements SetupSpace {
         if (this.frame === null) this.frame = requestAnimationFrame(() => this.send(id));
     }
 
-    private draftSpace(): SetupDraftSpace | null {
+    private draftSpace(): DraftChoice | null {
         const { session } = this.source;
         void session.coreVersion;
         const id = this.source.spaceId;
-        return session.core.state.setupDraft?.spaces.find((each) => each.spaceId === id) ?? null;
+        const { setupDraft, setupFlow } = session.core.state;
+        const draft = setupDraft?.spaces.find((each) => each.spaceId === id);
+        if (draft || !id) return draft ?? null;
+        const incoming = setupFlow?.review?.spaces.find((item) => item.source.id === id);
+        return incoming ? { spaceId: id, customization: incoming.customization } : null;
     }
 
     /** Starts afresh for the Space `id`, answering what sends what is still pending for it when the page moves on. */

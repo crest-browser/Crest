@@ -9,6 +9,12 @@ namespace CrestCore.Application;
 /// page's tab in its unlocked Space, that Space, which the menu's link rows
 /// open in.
 internal sealed class PageContentMenuSubject {
+    #region Types
+
+    internal sealed record SelectionSearch(string Url, string EngineTitle);
+
+    #endregion
+
     #region Variables
 
     /// The app the menu reads.
@@ -43,10 +49,7 @@ internal sealed class PageContentMenuSubject {
 
     /// The search for `Selection` with the Space's engine, when its results
     /// address is one Crest opens from a page; otherwise null.
-    internal SelectionSearchAnswer? Search => Space is { } space && Selection is { } selection
-        && new SelectionSearch(space.WorkspaceId, space.Space.Id, selection).Answer(App) is { Url: not null } search
-            ? search
-            : null;
+    internal SelectionSearch? Search { get; }
 
     /// Whether the link opens in a split with the page's tab, as the session
     /// would take it now; a refusal leaves the row out rather than dimming it.
@@ -85,6 +88,10 @@ internal sealed class PageContentMenuSubject {
         Link = link;
         Selection = selection;
         Space = space;
+        if (space is not null && selection is not null) {
+            var engine = space.Workspace.Searches(space.Space.Id);
+            if (WebAddress(engine.Search(selection.Trim())) is { } url) Search = new(url, engine.Title);
+        }
     }
 
     #endregion

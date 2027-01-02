@@ -17,7 +17,7 @@ import { Timed } from "../animation/Timed";
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { SpecialKey } from "../core/SpecialKey";
 import type { Session } from "../Session";
-import { LinkPreferencesModel } from "../settings/LinkPreferencesModel.svelte";
+import { LinkPreferencesAdoption } from "../settings/LinkPreferencesAdoption.svelte";
 import { PageStills } from "../spaces/PageStills";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import { PageFullscreen } from "./PageFullscreen";
@@ -66,7 +66,7 @@ export class PeekLayerModel {
 
     private readonly layer: PeekLayerProps;
     private readonly surfaces: PeekSurfaces;
-    private readonly links: LinkPreferencesModel;
+    private readonly links: LinkPreferencesAdoption;
     private readonly loads = PageAddressLoads.withinWindow();
     private readonly pageId: string;
     private readonly page: PageState | undefined;
@@ -204,7 +204,7 @@ export class PeekLayerModel {
         this.share = $derived(this.layer.session.appearance.current.peekSize);
         this.readsLight = $derived(this.tint?.textTone.readsLight ?? false);
         this.barTint = $derived(this.tint ? BrandColorStyle.css(this.tint.picked.colors[0]) : undefined);
-        this.links = new LinkPreferencesModel(this.layer);
+        this.links = new LinkPreferencesAdoption(layer.session);
         this.motion = new PeekMotion(
             layer.session.appearance,
             layer.peek,

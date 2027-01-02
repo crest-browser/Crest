@@ -1,7 +1,6 @@
 import { ContentBlockingLevel, SetContentBlockingLevel } from "@crest/contracts";
 
-import type { CoreConnection } from "../../Session";
-import { SettingsIntent } from "../SettingsIntent";
+import { SettingsIntent, type SettingsSender } from "../SettingsIntent";
 
 /** BrowserAdBlockingLevelSection's choice of level, which applies the core's corresponding list defaults. */
 export class AdBlockingLevel {
@@ -21,7 +20,7 @@ export class AdBlockingLevel {
     // #region Constructors
 
     /** Edits the ad blocking level in this session. */
-    public constructor(connection: CoreConnection) {
+    public constructor(connection: { readonly core: SettingsSender }) {
         this.intents = new SettingsIntent(connection);
     }
 

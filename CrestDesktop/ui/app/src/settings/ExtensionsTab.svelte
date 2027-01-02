@@ -3,16 +3,16 @@
 
     import { ExtensionSettingsLabel, type SettingsRow, type SpaceState } from "@crest/contracts";
 
-    import type { Session } from "../Session";
     import { Button, Group, Row } from "./controls";
     import ExtensionCopySheet from "./ExtensionCopySheet.svelte";
     import ExtensionRow from "./ExtensionRow.svelte";
     import { ExtensionTabModel } from "./ExtensionTabModel.svelte";
+    import type { SpaceSettingsCommits } from "./SpaceSettingsCommits.svelte";
 
     /** The live registry surface of a Space's Extensions tab. */
-    let { session, space, row }: { session: Session; space: SpaceState; row: SettingsRow } = $props();
+    let { owner, space, row }: { owner: SpaceSettingsCommits; space: SpaceState; row: SettingsRow } = $props();
     const tab = new ExtensionTabModel(
-        untrack(() => session),
+        untrack(() => owner),
         untrack(() => space),
     );
 </script>

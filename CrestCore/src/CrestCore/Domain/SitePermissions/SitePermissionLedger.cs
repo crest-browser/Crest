@@ -91,7 +91,7 @@ public sealed class SitePermissionLedger {
         var site = Answer(spaces, new SitePermissionKey(origin, permission, Detail: null));
         if (site is { Denies: true } || grants && site is not null) return [];
         var keys = spaces.SelectMany(space => session.TryGetValue(space, out var answers) ? answers.Keys : Enumerable.Empty<SitePermissionKey>())
-            .Concat(persistent.Where(record => spaces.Contains(record.Space)).Select(Key));
+            .Concat(KeptBy(spaces).Select(Key));
         return [.. keys.Where(key => key.Origin == origin && key.Permission == permission && key.Detail is not null)
             .Select(key => key.Detail!).Distinct(StringComparer.Ordinal)
             .Where(detail => Answer(spaces, new SitePermissionKey(origin, permission, detail)) is { } answer && answer.Grants == grants)
@@ -124,11 +124,19 @@ public sealed class SitePermissionLedger {
         return combinations.FirstOrDefault(decision => decision.Grants) ?? SitePermissionDecision.Strongest(devices);
     }
 
-    /// The persistent records that answer for the group `spaces` names, in
-    /// display order: the latest any of them keeps for each choice.
+    /// All records held by this group, before combining duplicate choices or ordering them for display.
+    private IEnumerable<SitePermissionRecord> KeptBy(IReadOnlyList<Guid> spaces) =>
+        persistent.Where(record => spaces.Contains(record.Space));
+
+    /// Whether any record answers for the group, without constructing the ordered list.
+    internal bool HasRecords(IReadOnlyList<Guid> spaces) => KeptBy(spaces).Any();
+
+    /// A single Space already has one record per choice. A group uses the most recent.
+    internal IEnumerable<SitePermissionRecord> ChoicesFor(IReadOnlyList<Guid> spaces) =>
+        spaces.Count == 1 ? KeptBy(spaces) : KeptBy(spaces).GroupBy(Key).Select(kept => kept.MaxBy(record => record.ModifiedAt)!);
+
     public IReadOnlyList<SitePermissionRecord> Records(IReadOnlyList<Guid> spaces) =>
-        [.. persistent.Where(record => spaces.Contains(record.Space)).GroupBy(Key).Select(kept => kept.MaxBy(record => record.ModifiedAt)!)
-            .Order(SitePermissionRecordOrder.Instance)];
+        [.. ChoicesFor(spaces).Order(SitePermissionRecordOrder.Instance)];
 
     #endregion
 

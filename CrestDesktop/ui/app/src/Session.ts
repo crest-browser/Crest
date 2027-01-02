@@ -1,10 +1,18 @@
-import type { DevicePlatform, LaunchWindowPlan, LookTiles, SetupEntry, WidgetLook } from "@crest/contracts";
+import { createSubscriber } from "svelte/reactivity";
+
+import {
+    type DevicePlatform,
+    type LaunchWindowPlan,
+    type LookTiles,
+    PagePhase,
+    type SetupEntry,
+    type WidgetLook,
+} from "@crest/contracts";
 import type { CoreState, ShellUpdateSettings } from "@crest/core-client";
 import type { CrestCore, ShellTransport } from "@crest/core-client";
 
 import type { WindowAppearance } from "./appearance/WindowAppearance.svelte";
 import type { ComparisonGuests } from "./comparison/ComparisonGuests";
-import { CoreVersions } from "./core/CoreVersions";
 import type { HeldAnswer } from "./core/HeldAnswer.svelte";
 import type { DevEngine } from "./dev-engine/DevEngine";
 import type { QuickWindowRequest } from "./quick-window/QuickWindowRequest";
@@ -17,7 +25,14 @@ import type { WindowRole } from "./WindowRole";
 // #region Types
 
 /** What a question to the core goes through: the core, and in Crest's Chromium the shell that hosts it. */
-export interface CoreConnection {
+export interface QueryConnection {
+    readonly core: Pick<CrestCore, "query" | "prepareQuery"> & {
+        readonly state?: Partial<Pick<CoreState, "subscribe">>;
+    };
+    readonly shell?: ShellTransport | null;
+}
+
+export interface CoreConnection extends QueryConnection {
     readonly core: CrestCore;
     /** Crest's Chromium, which embeds each page's own surface. */
     readonly shell: ShellTransport | null;
@@ -73,7 +88,24 @@ export class Session implements CoreConnection {
 
     private readonly source: SessionSource;
     private preparedCatalogs: SessionCatalogs | null = null;
-    private versions?: CoreVersions;
+    private readonly followWindow = this.follow(() => this.core.state.windowVersion);
+    private readonly followTransfers = this.follow(() => this.core.state.downloads);
+    private readonly followMembership = this.follow(() => this.core.state.downloadMembershipVersion);
+    private readonly followEngine = createSubscriber((update) => this.engine?.subscribe(update));
+
+    private readonly pageActivity = this.snapshot("pages", "pageActivityVersion");
+    public readonly searchCatalog = this.snapshot("search");
+    public readonly deletionsEnded = this.snapshot("deletionsEnded");
+    public readonly engines = this.snapshot("engines");
+    public readonly passwordRevision = this.snapshot("passwordRevision");
+    public readonly sidebarVersion = this.snapshot("sidebarVersion");
+    public readonly pages = this.snapshot("pages", "pageVersion");
+    public readonly pageMembership = this.snapshot("pages", "pageMembershipVersion");
+    public readonly sitePermissions = this.snapshot("sitePermissions", "sitePermissionRevision");
+    public readonly shortcuts = this.snapshot("shortcuts");
+    public readonly links = this.snapshot("links");
+    public readonly filterLists = this.snapshot("filterLists");
+    public readonly downloadPreferences = this.snapshot("downloadPreferences");
 
     public readonly core: CrestCore;
     public readonly installedBuild: ShellUpdateSettings | null;
@@ -120,23 +152,33 @@ export class Session implements CoreConnection {
         return this.source.shell;
     }
 
-    /** The core's version, followed after each batch it publishes. */
+    /** The window model revision, independent of transfer progress. */
     public get coreVersion(): number {
-        return this.followed.coreVersion;
+        this.followWindow();
+        return this.core.state.windowVersion;
     }
 
     /** The read model. Derive the records read from its maps, which change in place. */
-    public get state(): CoreState {
-        return this.followed.state;
+    public get state(): Omit<CoreState, "downloads" | "downloadRows"> {
+        this.followWindow();
+        return this.core.state;
+    }
+
+    public get transfers(): Pick<CoreState, "downloads" | "downloadRows"> {
+        this.followTransfers();
+        return this.core.state;
+    }
+
+    /** Only arrivals and removals change download feedback. */
+    public get downloadMembership(): CoreState["downloads"] {
+        this.followMembership();
+        return this.core.state.downloads;
     }
 
     /** The development engine's frames' version, followed as the core's is. */
     public get engineVersion(): number {
-        return this.followed.engineVersion;
-    }
-
-    private get followed(): CoreVersions {
-        return (this.versions ??= new CoreVersions(this));
+        this.followEngine();
+        return this.engine?.version ?? 0;
     }
 
     // #endregion
@@ -164,6 +206,39 @@ export class Session implements CoreConnection {
         this.catalogs = source.catalogs.then((catalogs) => {
             this.preparedCatalogs = catalogs;
             return catalogs;
+        });
+    }
+
+    // #endregion
+
+    // #region Actions - Reading
+
+    public isPageLive(id: string | null): boolean {
+        return id !== null && this.pageActivity().get(id)?.phase === PagePhase.live;
+    }
+
+    public isPageLoading(id: string | null): boolean {
+        return id !== null && this.pageActivity().get(id)?.live.isLoading === true;
+    }
+
+    /** Immutable snapshots track identity. In-place maps track their own revision. */
+    private snapshot<K extends keyof CoreState>(key: K, revision: keyof CoreState = key): () => CoreState[K] {
+        const follow = this.follow(() => this.core.state[revision]);
+        return () => {
+            follow();
+            return this.core.state[key];
+        };
+    }
+
+    private follow<T>(read: () => T): () => void {
+        return createSubscriber((update) => {
+            let previous = read();
+            return this.core.state.subscribe(() => {
+                const current = read();
+                if (current === previous) return;
+                previous = current;
+                update();
+            });
         });
     }
 

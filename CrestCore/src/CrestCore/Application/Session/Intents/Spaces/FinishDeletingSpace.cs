@@ -51,8 +51,8 @@ public sealed record FinishDeletingSpace(Guid WorkspaceId, Guid WindowId, Guid S
         if (deletion is not null && deletion.Erasing.Any(profile => !app.DataDeletions.Erased(profile)))
             throw new Rejected(new SpaceDataNotErased(SpaceId));
         workspace.Handle(this, app.Clock.Now, app.Ids, app.Pages, app.VaultCleanup(workspace, SpaceId));
-        if (deletion?.SuccessorId is { } successor) app.Device.HandOverSitePermissions(SpaceId, successor, changes);
-        app.Device.ForgetSitePermissions(SpaceId, changes);
+        if (deletion?.SuccessorId is { } successor) app.Device.HandOverSitePermissions(SpaceId, successor);
+        app.Device.ForgetSitePermissions(SpaceId);
         app.Device.ForgetLinks(SpaceId, changes);
         app.Device.ForgetAgents(SpaceId, changes);
         app.Device.ForgetDownloads(SpaceId, changes);

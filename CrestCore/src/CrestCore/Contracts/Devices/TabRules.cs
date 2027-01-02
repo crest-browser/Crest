@@ -7,6 +7,10 @@ internal sealed class TabRules {
     /// Whether clicking a saved tab's favicon can return it to its saved URL.
     internal bool SupportsFaviconReturnToSavedUrl { get; }
 
+    /// Whether returning a tab through its menu brings it forward, as a
+    /// direct gesture on its row always does.
+    internal bool ShowsReturnedTab { get; }
+
     /// Whether the page of a Split View the pointer moves over can take the
     /// focus.
     internal bool SupportsSplitFocusFollowingPointer { get; }
@@ -14,6 +18,10 @@ internal sealed class TabRules {
     /// Whether holding a Most Recent Tab shortcut can show the recent tabs to
     /// switch between.
     internal bool SupportsRecentTabSwitcher { get; }
+
+    /// How long the shortcut is held before the recent tabs show, so a quick
+    /// press switches without them.
+    internal TimeSpan RecentTabSwitcherDelay { get; }
 
     /// Whether the core releases explicitly unloaded and archived tab pages
     /// and keeps the state the engine returns for them.
@@ -49,8 +57,10 @@ internal sealed class TabRules {
     /// Sets the rules for one platform.
     internal TabRules(
         bool supportsFaviconReturnToSavedUrl,
+        bool showsReturnedTab,
         bool supportsSplitFocusFollowingPointer,
         bool supportsRecentTabSwitcher,
+        TimeSpan recentTabSwitcherDelay,
         bool managesTabPageResidency,
         bool opensSpacesWithoutLoading,
         bool closesWindowWithLastTab,
@@ -58,8 +68,10 @@ internal sealed class TabRules {
         bool asksToReopenPages,
         bool savesEverySpacesHistory) {
         SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
+        ShowsReturnedTab = showsReturnedTab;
         SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
         SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
+        RecentTabSwitcherDelay = recentTabSwitcherDelay;
         ManagesTabPageResidency = managesTabPageResidency;
         OpensSpacesWithoutLoading = opensSpacesWithoutLoading;
         ClosesWindowWithLastTab = closesWindowWithLastTab;

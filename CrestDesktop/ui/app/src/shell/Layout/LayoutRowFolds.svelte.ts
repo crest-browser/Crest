@@ -1,3 +1,4 @@
+import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { SvelteMap } from "svelte/reactivity";
 
@@ -13,6 +14,7 @@ import {
 import { glyphs } from "@crest/design";
 
 import { FrameAnswer } from "../../core/FrameAnswer.svelte";
+import { LayoutButtonRun } from "./LayoutButtonRun.svelte";
 import { LayoutItems } from "./LayoutItems";
 import type { LayoutPieces } from "./LayoutPieces.svelte";
 import { PieceFlyout } from "./PieceFlyout.svelte";
@@ -37,10 +39,19 @@ export class LayoutRowFolds {
 
     private readonly source: LayoutRowSource;
     private readonly answer: FrameAnswer<PlaceRow>;
-    private asked: PlaceRow | null = null;
+    public readonly run: LayoutButtonRun;
+    private latest: PlaceRow | null = null;
 
     /** How wide each piece last drew in the row, by its identity: nothing for one with nothing to show. */
     private readonly drawn = new SvelteMap<string, number>();
+
+    private readonly observed = new WeakMap<Element, string>();
+    private readonly observer = new ResizeObserver((changes) => {
+        for (const { target } of changes) {
+            const id = this.observed.get(target);
+            if (id && target instanceof HTMLElement) this.drawn.set(id, target.offsetWidth);
+        }
+    });
 
     /** How wide the row stands. */
     public width = $state(0);
@@ -50,6 +61,8 @@ export class LayoutRowFolds {
 
     /** The row's pieces, in order. */
     private readonly all: readonly LayoutPiece[] = $derived.by(() => LayoutItems.pieces(this.source.row.items));
+
+    private readonly measures = $derived.by(() => this.all.map((piece) => this.measureOf(piece)));
 
     private readonly foldedIds: ReadonlySet<string> = $derived.by(
         () => new Set(this.answer.current?.spots.flatMap((spot) => (spot.isFolded ? spot.componentId : []))),
@@ -61,10 +74,7 @@ export class LayoutRowFolds {
     );
 
     /** The folded pieces the popover shows: those with something to do there. */
-    public readonly folded: readonly LayoutPiece[] = $derived.by(() => {
-        const offered = this.source.pieces.layout.described?.offeredInMore ?? [];
-        return this.all.filter((piece) => this.foldedIds.has(piece.id) && offered.includes(piece.id));
-    });
+    public readonly folded: readonly LayoutPiece[] = $derived.by(() => this.answer.current?.more ?? []);
 
     // #endregion
 
@@ -73,22 +83,38 @@ export class LayoutRowFolds {
     public constructor(source: LayoutRowSource) {
         this.source = source;
         this.flyout = new PieceFlyout(() => source.pieces.space.id);
-        this.answer = new FrameAnswer(source.pieces.session, () => this.asked);
-        $effect(() => this.follow(this.question()));
-        $effect(() => () => this.answer.end());
+        this.answer = new FrameAnswer(source.pieces.session, () => this.latest, LayoutRowFolds.holds);
+        const row = this;
+        this.run = new LayoutButtonRun({
+            get all() {
+                return row.all;
+            },
+            get pieces() {
+                return source.pieces;
+            },
+        });
+        $effect(() => {
+            this.latest = this.question();
+            untrack(() => this.answer.ask());
+        });
+        $effect(() => {
+            const all = this.all;
+            // Keep the last width of a folded piece until it leaves the row.
+            untrack(() => {
+                for (const id of this.drawn.keys()) {
+                    if (!all.some((piece) => piece.id === id)) this.drawn.delete(id);
+                }
+            });
+        });
+        $effect(() => () => {
+            this.answer.end();
+            this.observer.disconnect();
+        });
     }
 
     // #endregion
 
     // #region Actions - Folding
-
-    /** Asks what `next` folds, unless only the width moved, within what the last answer holds for. */
-    private follow(next: PlaceRow | null): void {
-        const placement = this.answer.current;
-        if (!next || (placement && LayoutRowFolds.holds(placement, this.asked, next))) return;
-        this.asked = next;
-        this.answer.ask();
-    }
 
     private question(): PlaceRow | null {
         const { row, pieces } = this.source;
@@ -101,7 +127,8 @@ export class LayoutRowFolds {
             folds: true,
             moreWidth: glyphs.toolbar.size,
             keptInView: described.keptInView,
-            measures: this.all.map((piece) => this.measureOf(piece)),
+            measures: this.measures,
+            hiddenButtons: this.run.hidden,
             keepsInReach: false,
         });
     }
@@ -127,23 +154,34 @@ export class LayoutRowFolds {
     /** Reads how wide `piece` draws while it stands in the row. */
     public measuring(piece: LayoutPiece): Attachment<HTMLElement> {
         return (element) => {
-            const observer = new ResizeObserver(() => this.drawn.set(piece.id, element.offsetWidth));
-            observer.observe(element);
-            return () => observer.disconnect();
+            this.observed.set(element, piece.id);
+            this.observer.observe(element);
+            return () => {
+                this.observer.unobserve(element);
+                this.observed.delete(element);
+            };
         };
     }
 
-    private static holds(placement: LayoutRowPlacement, asked: PlaceRow | null, next: PlaceRow): boolean {
-        const { leastWidth, mostWidth } = placement.hold;
+    private static holds(placement: LayoutRowPlacement, asked: PlaceRow, next: PlaceRow): boolean {
+        if (
+            asked.row !== next.row ||
+            asked.keptInView !== next.keptInView ||
+            asked.hiddenButtons !== next.hiddenButtons
+        )
+            return false;
+        if (
+            asked.width !== next.width &&
+            (next.width <= placement.hold.leastWidth || next.width >= placement.hold.mostWidth)
+        )
+            return false;
         return (
-            asked?.row === next.row &&
-            asked.keptInView === next.keptInView &&
-            next.width > leastWidth &&
-            next.width < mostWidth &&
-            next.measures.every(({ least, full, grows }, index) => {
-                const kept = asked.measures[index];
-                return kept?.least === least && kept.full === full && kept.grows === grows;
-            })
+            asked.measures === next.measures ||
+            (asked.measures.length === next.measures.length &&
+                next.measures.every(({ least, full, grows }, index) => {
+                    const kept = asked.measures[index];
+                    return kept?.least === least && kept.full === full && kept.grows === grows;
+                }))
         );
     }
 

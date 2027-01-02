@@ -1,21 +1,22 @@
-import { type BrandColor, SetAppearanceAccent, SettingsLabel, type SpaceState } from "@crest/contracts";
+import { type BrandColor, SetAppearanceAccent, SettingsLabel } from "@crest/contracts";
 
 import { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-import type { Session } from "../Session";
+import type { SettingsSender } from "./SettingsIntent";
 
-/**
- * Whether tabs and the address field follow each Space's accent, and the
- * color they wear instead, as the Mac's `BrowserAppearanceAccentRow`: the
- * switch lets the accent follow the Space or takes the Space's own as the
- * custom one, and the color well picks another, showing the Space's accent
- * while it is hidden so the switch never moves it. Both send the core's
- * `SetAppearanceAccent`, which gives tabs and the address field one color.
- */
+// #region Types
+
+interface AccentSource {
+    readonly core: SettingsSender;
+    readonly appearance: { readonly customAccent: BrandColor | null };
+}
+
+// #endregion
+
 export class AppearanceAccent {
     // #region Variables
 
-    private readonly session: Session;
-    private readonly spaceOf: () => SpaceState;
+    private readonly session: AccentSource;
+    private readonly spaceOf: () => BrandColor;
 
     /** What assistive technologies call the color well, in the core's words. */
     public readonly wellLabel = SettingsLabel.customAccent.text;
@@ -31,14 +32,14 @@ export class AppearanceAccent {
     }
 
     private get spaceAccent(): BrandColor {
-        return this.spaceOf().settings.paint.primary;
+        return this.spaceOf();
     }
 
     // #endregion
 
     // #region Constructors
 
-    public constructor(session: Session, spaceOf: () => SpaceState) {
+    public constructor(session: AccentSource, spaceOf: () => BrandColor) {
         this.session = session;
         this.spaceOf = spaceOf;
     }

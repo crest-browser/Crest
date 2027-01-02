@@ -36,7 +36,7 @@ struct BrowserLibraryViewPicker: View {
         }
         .animation(SpacePagerSettlement.standardAnimation.unlessReducingMotion(reduceMotion), value: surface)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Library")
+        .accessibilityLabel(Text(BrowserUtilitySurface.library.title))
     }
 
     // MARK: - Actions - Drawing
@@ -73,10 +73,10 @@ struct BrowserLibraryViewPicker: View {
         } label: {
             Group {
                 if showsTitle {
-                    Text(title(of: view))
+                    Text(view.libraryViewTitle)
                 } else {
                     Image(systemName: view.systemImage)
-                        .accessibilityLabel(Text(title(of: view)))
+                        .accessibilityLabel(Text(view.libraryViewTitle))
                 }
             }
             .font(.callout)
@@ -94,7 +94,7 @@ struct BrowserLibraryViewPicker: View {
         // The Library's own keys close it whichever view it shows, so All
         // names none.
         .commandHelp(
-            isSelected || view == .library ? nil : view.command, titled: String(localized: title(of: view))
+            isSelected || view.gathersLists ? nil : view.command, titled: String(localized: view.libraryViewTitle)
         )
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("library-view-\(view.name)")
@@ -109,12 +109,6 @@ struct BrowserLibraryViewPicker: View {
                     appearance: BrowserDeviceAppearanceStore.shared.tabs, accent: accent, isPinned: false,
                     isSelected: true, isHovering: false,
                     cornerRadius: style.cornerRadius(forHeight: style.segmentHeight)))
-    }
-
-    /// The Library itself reads "All" beside its lists, as the core names
-    /// it.
-    private func title(of view: BrowserUtilitySurface) -> LocalizedStringResource {
-        view.libraryViewTitle
     }
 }
 

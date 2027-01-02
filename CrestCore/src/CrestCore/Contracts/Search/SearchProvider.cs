@@ -45,8 +45,9 @@ public sealed record SearchProvider(string Name, string Title, SearchProviderKin
     /// placeholder, so a query that spells a placeholder stays text.
     public string Search(string query) => new SearchTemplate(SearchTemplate).Render(query);
 
-    /// The suggestions address for `query`, or null when the provider offers none.
-    public string? Suggest(string query) => SuggestionTemplate is { } template ? new SearchTemplate(template).Render(query) : null;
+    /// The suggestions address, unless unavailable or the edit should stay local.
+    public string? Suggest(string query) => SuggestionTemplate is { } template && AddressResolution.AllowsSuggestions(query)
+        ? new SearchTemplate(template).Render(query) : null;
 
     /// Whether `word`, as typed, is one of the provider's shortcuts, which
     /// names it exactly enough to win Tab over a completion. Case never matters.

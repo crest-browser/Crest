@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 
 #if DEBUG
@@ -46,11 +45,7 @@ import Foundation
             detectedPayload: BrowserDetectedImportPayload(
                 application: .arc,
                 profiles: []
-            ),
-            icon: NSImage(
-                systemSymbolName: "safari.fill",
-                accessibilityDescription: "Preview browser"
-            ) ?? NSImage(size: NSSize(width: 54, height: 54))
+            )
         )
 
         private static let requestID = UUID(

@@ -53,7 +53,7 @@ internal sealed class ContentFilter : IDisposable {
     /// and the `ignore-previous-rules` exceptions that must follow them in
     /// every compiled list they are split into, since an exception in one list
     /// never reaches another.
-    public sealed record ContentRules(IReadOnlyList<ReadOnlyMemory<byte>> Rules, IReadOnlyList<ReadOnlyMemory<byte>> Exceptions);
+    public sealed record ContentRules(List<ReadOnlyMemory<byte>> Rules, List<ReadOnlyMemory<byte>> Exceptions);
 
     /// What a page hides by the filter's site rules: selectors to hide, the
     /// generic selectors those rules exempt, whether the site turns generic
@@ -91,17 +91,17 @@ internal sealed class ContentFilter : IDisposable {
     /// `resources`, the scriptlets and redirect resources as adblock-rust's
     /// JSON. Without resources, a filter that blocks only to serve a
     /// replacement resource is left out, so its request is allowed.
-    public static ContentFilter Compile(IReadOnlyList<string> lists, string? resources = null) => Compile(lists, [], resources);
+    public static ContentFilter Compile(IReadOnlyList<string> lists, byte[]? resources = null) => Compile(lists, [], resources);
 
     /// Compiles the lists Crest chose, `chosen`, and the ones the person added
     /// or wrote, `added`, with `resources`. Only the chosen lists may run the
     /// scriptlets uBlock keeps for trusted lists.
-    public static unsafe ContentFilter Compile(IReadOnlyList<string> chosen, IReadOnlyList<string> added, string? resources) {
+    public static unsafe ContentFilter Compile(IReadOnlyList<string> chosen, IReadOnlyList<string> added, byte[]? resources) {
         ArgumentNullException.ThrowIfNull(chosen);
         ArgumentNullException.ThrowIfNull(added);
         RequireCompatibleLibrary();
         FilterHandle handle = null!;
-        Lend([.. chosen.Concat(added).Select(Encoding.UTF8.GetBytes)], (texts, count) => LendText(resources ?? "", resourceText => {
+        Lend([.. chosen.Concat(added).Select(Encoding.UTF8.GetBytes)], (texts, count) => LendText(resources ?? [], resourceText => {
             Require(crest_content_filter_build_with_resources(texts, count, (nuint)chosen.Count, resourceText, out handle),
                 "compile its lists");
             return 0;
@@ -113,14 +113,14 @@ internal sealed class ContentFilter : IDisposable {
     /// not keep, or null when this library cannot read it, such as one a
     /// previous version saved. Only pass what the core itself saved: the
     /// library trusts its own version's data.
-    public static unsafe ContentFilter? Load(ReadOnlySpan<byte> saved, string? resources = null) {
+    public static unsafe ContentFilter? Load(ReadOnlySpan<byte> saved, byte[]? resources = null) {
         RequireCompatibleLibrary();
         FilterHandle handle;
         int status;
         fixed (byte* bytes = saved) {
             byte* lent = bytes;
             nuint length = (nuint)saved.Length;
-            (status, handle) = LendText(resources ?? "", resourceText => {
+            (status, handle) = LendText(resources ?? [], resourceText => {
                 int result = crest_content_filter_load_with_resources(lent, length, resourceText, out var loaded);
                 return (result, loaded);
             });
@@ -212,7 +212,7 @@ internal sealed class ContentFilter : IDisposable {
     public unsafe PageResources ResourcesFor(string url) {
         ArgumentNullException.ThrowIfNull(url);
         if (pageResourcesCache.TryGetValue(url, out var cached)) return cached;
-        var json = LendText(url, text => {
+        var json = LendText(Encoding.UTF8.GetBytes(url), text => {
             Allocation buffer = default;
             Require(crest_content_filter_page_resources(Handle, text, &buffer), "describe a page");
             return Take(ref buffer);

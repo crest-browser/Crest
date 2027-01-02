@@ -12,11 +12,11 @@ extension PrepareToClosePages: CloseRequest {
     var quits: Bool { false }
 }
 
-extension CloseRecentTab: CloseRequest {
+extension PrepareToCloseWindows: CloseRequest {
     var quits: Bool { false }
 }
 
-extension PrepareToCloseWindows: CloseRequest {
+extension ConfirmQuit: CloseRequest {
     var quits: Bool { false }
 }
 

@@ -31,7 +31,7 @@ public sealed record SelectionPreview(Guid WorkspaceId, Guid SpaceId, IReadOnlyL
         var resolved = BrowserTabCollection.Restore(space).Preview(tabIds, folderIds);
         var positions = space.Sidebar.Positions();
         int Place(Guid id) => positions.GetValueOrDefault(id, int.MaxValue);
-        SelectedRoot[] roots = [.. resolved.Roots.Select(root => new SelectedRoot(root.Id, root.Kind))];
+        CarryRowId[] roots = [.. resolved.Roots.Select(root => new CarryRowId(root.Kind, root.Id))];
         SelectedTab[] members = [.. resolved.Members.OrderBy(tab => Place(tab.Id))
             .Select(tab => new SelectedTab(tab.Id, tab.Placement, tab.FolderId, tab.SplitGroupId))];
         var selection = new TabSelection([.. roots.Where(root => !root.Kind.OpensList).Select(root => root.Id)],

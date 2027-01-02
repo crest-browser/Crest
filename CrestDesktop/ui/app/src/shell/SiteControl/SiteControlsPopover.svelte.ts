@@ -1,11 +1,13 @@
 import { untrack } from "svelte";
 
 import {
+    BrowserCommand,
     type CommandContext,
     type CopiedLink,
     type ExtensionAction,
     PageExtensions,
     type SiteConnectionReading,
+    type SiteControlLabel,
     SiteControls,
     type SiteControlsContent,
     ToastNotice,
@@ -22,13 +24,19 @@ import { WindowPrompts } from "../prompts/WindowPrompts.svelte";
 import { WindowCommands } from "../WindowCommands";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
 import { SiteCertificate, type SiteCertificateSource } from "./SiteCertificate.svelte";
-import { type QrCodeRequest, SiteControlsRequests } from "./SiteControlsRequests.svelte";
 
 // #region Types
 
+/** Where a command opens Site Controls. A QR code keeps the link the core prepared. */
+interface SiteControlsOpening {
+    readonly button?: BrowserCommand;
+    readonly destination?: SiteControlLabel;
+    readonly link?: CopiedLink;
+}
+
 /** The page and focus the address field currently presents. */
 export interface SiteControlsPopoverSource extends SiteCertificateSource {
-    readonly canOpen: boolean;
+    readonly hasSiteTrigger: boolean;
 }
 
 // #endregion
@@ -68,14 +76,11 @@ export class SiteControlsPopover {
     /** The prepared first frame, only present while the popover is open. */
     public prepared: PreparedAnswer<SiteControls> | null;
 
-    /** The link the panel shows as a QR code in place of its controls, or null on its first page. */
-    private qr = $state.raw<QrCodeRequest | null>(null);
-
-    public get qrLink(): CopiedLink | null {
-        void this.session.coreVersion;
-        const qr = this.qr;
-        return qr && new AcceptedSiteAction(this.session.core, qr.target).isCurrent ? qr.link : null;
-    }
+    /** A command stays with its document, even while the engine prepares the panel. */
+    private openingFor = $state.raw<AcceptedSiteAction | null>(null);
+    private button = $state.raw(BrowserCommand.showSiteControls);
+    public destination: SiteControlLabel | null = null;
+    public qrLink = $state.raw<CopiedLink | null>(null);
 
     /** The permission request waiting on the address field's page, which the panel shows under its header. */
     public get waiting(): WaitingPermission | null {
@@ -108,22 +113,20 @@ export class SiteControlsPopover {
         this.certificate = new SiteCertificate(session, source);
         $effect(() => {
             void this.pageId;
-            void this.source.canOpen;
+            void this.source.hasSiteTrigger;
             untrack(() => this.close());
         });
         $effect(() => {
             const request = this.waiting?.promptId ?? null;
             // The palette covers the window, so a request waits until it closes.
             const isCovered = WindowCommands.of(session)?.palette.isOpen ?? false;
-            const canOpen = this.source.canOpen;
+            const canOpen = this.source.hasSiteTrigger;
             untrack(() => this.follow(isCovered ? null : request, canOpen));
         });
-        const requests = SiteControlsRequests.of(session);
         $effect(() => {
-            void requests.qrCode;
-            const pageId = this.pageId;
-            const canOpen = this.source.canOpen;
-            untrack(() => this.openQrCode(requests, pageId, canOpen));
+            if (!this.openingFor) return;
+            void session.coreVersion;
+            if (!this.openingFor.isCurrent) untrack(() => this.close());
         });
     }
 
@@ -157,11 +160,12 @@ export class SiteControlsPopover {
 
     /** Opens after a coherent core answer or closes the surface this gesture saw. */
     private toggle(request: string | null): void {
+        if (this.button !== BrowserCommand.showSiteControls) this.close();
         if (this.prepared || this.opening) {
             this.dismiss(request);
             return;
         }
-        if (!this.source.canOpen) return;
+        if (!this.pageId) return;
         void this.prepare(++this.generation);
     }
 
@@ -182,23 +186,34 @@ export class SiteControlsPopover {
         void this.prepare(++this.generation);
     }
 
-    /**
-     * Takes a QR code the window was asked to show for this page, opening
-     * Site Controls on it as the Mac's `takeSiteControlsRequest(for:)` does.
-     */
-    private openQrCode(requests: SiteControlsRequests, pageId: string | null, canOpen: boolean): void {
-        if (!pageId || !canOpen) return;
-        const qr = requests.takeQrCode(pageId);
-        if (!qr || !new AcceptedSiteAction(this.session.core, qr.target).isCurrent) return;
-        this.qr = qr;
-        this.openedForRequest = false;
-        if (this.prepared || this.opening) return;
+    /** Opens the requested destination on this window's shown, unlocked page, as BrowserChromeState.requestSiteControls does. */
+    public present(pageId: string, opening: SiteControlsOpening = {}): void {
+        const page = this.source.page;
+        if (page?.id !== pageId || (!opening.button && !this.source.hasSiteTrigger)) return;
+        const target = AcceptedSiteAction.targetFor(page);
+        if (!target || target.windowId !== this.session.windowId) return;
+        const document = new AcceptedSiteAction(this.session.core, target);
+        if (!document.isCurrent) return;
+        if (opening.button === this.button && (this.prepared || this.opening)) {
+            this.dismiss(null);
+            return;
+        }
+        this.close();
+        this.openingFor = document;
+        this.button = opening.button ?? BrowserCommand.showSiteControls;
+        this.destination = opening.destination ?? null;
+        this.qrLink = opening.link ?? null;
         void this.prepare(++this.generation);
+    }
+
+    /** Only the button this presentation belongs to draws the panel. */
+    public showsFrom(command: BrowserCommand): boolean {
+        return this.button === command && this.prepared !== null;
     }
 
     /** Goes back from the QR code to the panel's controls. */
     public showControls(): void {
-        this.qr = null;
+        this.qrLink = null;
     }
 
     /** The request drawn in the current panel, if one has reached the screen. */
@@ -216,7 +231,7 @@ export class SiteControlsPopover {
         }
         const waiting = this.waiting;
         if (waiting && waiting.promptId !== request) return;
-        if (this.source.canOpen && waiting && this.session.core.state.prompts.has(waiting.promptId)) waiting.dismiss();
+        if (waiting && this.session.core.state.prompts.has(waiting.promptId)) waiting.dismiss();
         this.close();
     }
 
@@ -239,7 +254,11 @@ export class SiteControlsPopover {
     public clickAway(event: PointerEvent, menuOpen: boolean): void {
         const target = event.target;
         if (!event.isPrimary || event.button !== 0 || menuOpen || !(target instanceof Element)) return;
-        if (target.closest(".site-control-panel, .site-control-trigger, .current-tabs-clear, .space-header-actions"))
+        if (
+            target.closest(
+                ".site-control-panel, .site-control-trigger, .site-controls-piece, .current-tabs-clear, .space-header-actions",
+            )
+        )
             return;
         if (
             target.closest(
@@ -273,7 +292,7 @@ export class SiteControlsPopover {
                     this.generation === generation &&
                     hit &&
                     target.contains(hit) &&
-                    !hit.closest(".site-control-panel, .site-control-trigger")
+                    !hit.closest(".site-control-panel, .site-control-trigger, .site-controls-piece")
                 )
                     this.dismiss(request);
             },
@@ -288,7 +307,10 @@ export class SiteControlsPopover {
         this.openedForRequest = false;
         this.prepared = null;
         this.preparedExtensions = [];
-        this.qr = null;
+        this.openingFor = null;
+        this.button = BrowserCommand.showSiteControls;
+        this.destination = null;
+        this.qrLink = null;
     }
 
     /** The address field's page as the window's existing page commands see it. */
@@ -312,7 +334,7 @@ export class SiteControlsPopover {
     public canShow(content: SiteControlsContent): boolean {
         void this.session.coreVersion;
         return (
-            this.source.canOpen &&
+            (!this.openingFor || this.openingFor.isCurrent) &&
             content.target.pageId === this.pageId &&
             new AcceptedSiteAction(this.session.core, content.target).isCurrent
         );
@@ -350,7 +372,7 @@ export class SiteControlsPopover {
         } finally {
             if (this.generation === generation) {
                 this.opening = false;
-                if (!this.prepared) this.qr = null;
+                if (!this.prepared) this.close();
             }
         }
     }

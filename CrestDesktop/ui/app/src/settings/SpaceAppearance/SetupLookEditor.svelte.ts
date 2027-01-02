@@ -9,9 +9,8 @@ import {
 } from "@crest/contracts";
 
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
-import type { Session } from "../../Session";
 import type { SetupSpace } from "../../setup/SetupSpaceDraft.svelte";
-import { LookEditor } from "./LookEditor.svelte";
+import { LookEditor, type LookSource } from "./LookEditor.svelte";
 import { PacedSend } from "./PacedSend.svelte";
 import { SpaceWellFill } from "./SpaceWellFill";
 
@@ -51,7 +50,7 @@ export class SetupLookEditor extends LookEditor {
     // #region Constructors
 
     /** The look of the draft Space `setup` follows, whose edits `session`'s core makes. */
-    public constructor(session: Session, setup: { readonly current: SetupSpace }) {
+    public constructor(session: LookSource, setup: { readonly current: SetupSpace }) {
         super(session);
         this.setup = setup;
         this.painted = new CoreAnswer(session, () => LookPaint({ look: this.look }));

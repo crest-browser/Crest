@@ -12,12 +12,10 @@ struct MobileLayoutLibraryButton: View {
         if form == .menu {
             MobileLayoutButton(command: .toggleLibrary, form: form, context: context)
         } else {
-            let profileID = context.browser.shownSpace?.profileID
-            let downloads = profileID.map { context.pages.downloadCenter.items(for: $0) } ?? []
             MobileSpaceLibraryButton(
-                browser: context.browser, isOpen: context.libraryIsOpen, downloads: downloads,
-                newDownloads: profileID.map { context.pages.downloadCenter.unacknowledgedItems(for: $0) } ?? [],
-                badgeColor: downloads.badgeTint(otherwise: context.accent), toggle: context.toggleLibrary,
+                browser: context.browser, isOpen: context.libraryIsOpen,
+                badge: context.browser.shownSpace.flatMap { context.pages.downloadCenter.badge(for: $0.profileID) },
+                accent: context.accent, toggle: context.toggleLibrary,
                 recordFrame: context.model.navigation.utilityPresentation.recordTriggerFrame,
                 ending: MobileLayoutMenuEnding(context: context)
             )

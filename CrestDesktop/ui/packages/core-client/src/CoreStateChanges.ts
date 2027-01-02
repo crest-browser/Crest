@@ -13,7 +13,9 @@ import {
     type DownloadApprovalAsked,
     type DownloadDestinationAsked,
     type DownloadPreferencesChanged,
+    type DownloadsAcknowledged,
     type DownloadsRemoved,
+    type DownloadState,
     type DownloadUpdated,
     type EnginesChanged,
     type ExtensionInstallAsked,
@@ -24,7 +26,10 @@ import {
     type HistoryChanged,
     type HistoryEntryState,
     type InstalledExtensionsChanged,
+    type LibraryDraftChanged,
     type LinkPreferencesChanged,
+    type MediaSessionsChanged,
+    type MenuReplied,
     type OfferedWindowAdopted,
     type PageChanged,
     type PageOpened,
@@ -41,6 +46,7 @@ import {
     type SetupFinished,
     type SetupFlowChanged,
     type SharedPinsChanged,
+    type ShortcutQuestionAsked,
     type ShortcutsChanged,
     type SidebarChanged,
     type SidebarList,
@@ -76,7 +82,8 @@ import type { CoreState } from "./CoreState";
 // #region Types
 
 interface ChangeApplication {
-    updatesReadModel: boolean;
+    updatesWindow: boolean;
+    downloads?: DownloadState[];
 }
 
 // #endregion
@@ -106,16 +113,17 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Applies the batch in order and answers whether it updated the read model. */
     public applyBatch(changes: readonly Change[]): boolean {
-        const application = { updatesReadModel: true };
+        const application: ChangeApplication = { updatesWindow: true };
         let updated = false;
         for (let index = 0; index < changes.length; index++) {
             const change = changes[index];
             if (change === undefined) continue;
-            application.updatesReadModel = true;
+            application.updatesWindow = true;
             performChange(change, this, application);
-            updated ||= application.updatesReadModel;
+            updated ||= application.updatesWindow;
         }
-        return updated;
+        if (updated) this.state.windowVersion++;
+        return updated || application.downloads !== undefined;
     }
 
     /**
@@ -159,11 +167,15 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Records an opened workspace session. */
     public workspaceOpened(change: WorkspaceOpened): void {
+        this.state.passwordRevision++;
+        this.state.sidebarVersion++;
         this.state.openSession(change.workspaceId, change.kind, change.session);
     }
 
     /** Removes a closed workspace from the read model. */
     public workspaceClosed(change: WorkspaceClosed): void {
+        this.state.passwordRevision++;
+        this.state.sidebarVersion++;
         this.state.workspaces.delete(change.workspaceId);
     }
 
@@ -181,30 +193,30 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Records the groups a workspace's Spaces now form. */
     public spaceGroupsChanged(change: SpaceGroupsChanged): void {
+        this.state.passwordRevision++;
         const workspace = this.state.workspaces.get(change.workspaceId);
         if (workspace) this.state.workspaces.set(change.workspaceId, { ...workspace, spaceGroups: change.groups });
     }
 
-    /**
-     * Removes the `removed` Spaces and places each `added` Space, whole, after
-     * the Spaces that stay, unless the change names the order. A Space named in
-     * both arrives again whole and leaves its old place.
-     */
+    /** Takes the core's order and updates the session of each retained Space that changed groups. */
     public spacesChanged(change: SpacesChanged): void {
+        this.state.passwordRevision++;
+        this.state.sidebarVersion++;
         const workspace = this.state.workspaces.get(change.workspaceId);
         if (!workspace) return;
         const spaces = new Map(workspace.spaces);
         for (const id of change.removed) spaces.delete(id);
         for (const space of change.added) spaces.set(space.id, space);
-        const arriving = change.added.map((space) => space.id);
-        const leaving = new Set([...change.removed, ...arriving]);
-        const staying = workspace.order.filter((id) => !leaving.has(id));
-        const order = (change.order ?? [...staying, ...arriving]).filter((id) => spaces.has(id));
-        this.state.workspaces.set(change.workspaceId, { ...workspace, spaces, order });
+        for (const { spaceId, ...update } of change.memberships) {
+            const space = spaces.get(spaceId);
+            if (space) spaces.set(spaceId, { ...space, ...update });
+        }
+        this.state.workspaces.set(change.workspaceId, { ...workspace, spaces, order: change.order });
     }
 
     /** Replaces a Space's settings snapshot. */
     public spaceSettingsChanged(change: SpaceSettingsChanged): void {
+        this.state.passwordRevision++;
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
             ...space,
             settings: change.settings,
@@ -213,6 +225,8 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Takes whether this process may not show a Space, and whether this device is deleting it. */
     public spaceAvailabilityChanged(change: SpaceAvailabilityChanged): void {
+        this.state.passwordRevision++;
+        this.state.sidebarVersion++;
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
             ...space,
             isLocked: change.isLocked,
@@ -230,10 +244,22 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Reconciles a Space's tabs against updated, removed, and reordered entries. */
     public tabsChanged(change: TabsChanged): void {
-        this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
-            ...space,
-            tabs: this.reconcile<TabState>(space.tabs, change.updated, change.removed, change.order),
-        }));
+        this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => {
+            const tabs = this.reconcile<TabState>(space.tabs, change.updated, change.removed, change.order);
+            if (
+                tabs.length !== space.tabs.length ||
+                tabs.some((tab, i) => {
+                    const old = space.tabs[i];
+                    return (
+                        tab.id !== old?.id ||
+                        tab.placement !== old.placement ||
+                        (tab.nativeContent === null) !== (old.nativeContent === null)
+                    );
+                })
+            )
+                this.state.sidebarVersion++;
+            return { ...space, tabs };
+        });
     }
 
     /** Reconciles a Space's folders against updated, removed, and reordered entries. */
@@ -304,12 +330,18 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Records a Space's latest lock and authentication status. */
     public spaceLockChanged(change: SpaceLockChanged): void {
+        this.state.passwordRevision++;
         this.state.spaceAccess.set(change.spaceId, change);
     }
 
     // #endregion
 
     // #region Actions - Windows and Pages
+
+    /** Only the window that opened this Library view reads its answer. */
+    public libraryDraftChanged(_change: LibraryDraftChanged, application: ChangeApplication): void {
+        application.updatesWindow = false;
+    }
 
     /** Replaces a window's state snapshot. */
     public windowChanged(change: WindowChanged): void {
@@ -321,9 +353,15 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.windows.delete(change.windowId);
     }
 
+    /** Kept by the window that holds the tabs, which follows the change itself. */
+    public heldRecentTabsChanged(): void {}
+
     /** Records a newly opened page. */
     public pageOpened(change: PageOpened): void {
         this.state.pages.set(change.page.id, change.page);
+        this.state.pageVersion++;
+        this.state.pageMembershipVersion++;
+        this.state.pageActivityVersion++;
     }
 
     public pagePreferencesChanged(change: PagePreferencesChanged): void {
@@ -335,14 +373,29 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     }
 
     /** Replaces a page's state snapshot. */
-    public pageChanged(change: PageChanged): void {
-        this.state.pages.set(change.page.id, change.page);
-        if (change.page.tabId !== null) this.state.adoptedWindows.delete(change.page.id);
+    public pageChanged({ page }: PageChanged): void {
+        const previous = this.state.pages.get(page.id);
+        this.state.pages.set(page.id, page);
+        this.state.pageVersion++;
+        if (
+            !previous ||
+            previous.tabId !== page.tabId ||
+            previous.workspaceId !== page.workspaceId ||
+            previous.windowId !== page.windowId ||
+            previous.phase.holdsEnginePage !== page.phase.holdsEnginePage
+        )
+            this.state.pageMembershipVersion++;
+        if (!previous || previous.phase !== page.phase || previous.live.isLoading !== page.live.isLoading)
+            this.state.pageActivityVersion++;
+        if (page.tabId !== null) this.state.adoptedWindows.delete(page.id);
     }
 
     /** Removes a closed page from the read model. */
     public pageRemoved(change: PageRemoved): void {
         this.state.pages.delete(change.pageId);
+        this.state.pageVersion++;
+        this.state.pageMembershipVersion++;
+        this.state.pageActivityVersion++;
         this.state.adoptedWindows.delete(change.pageId);
         this.state.closedTransientPages.delete(change.pageId);
         this.state.closedTransientWindows.delete(change.pageId);
@@ -389,9 +442,14 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.promotedTransientPages.set(change.pageId, change);
     }
 
+    /** Only the menu that sent the choice consumes its answer. */
+    public menuReplied(_change: MenuReplied, application: ChangeApplication): void {
+        application.updatesWindow = false;
+    }
+
     /** Queues a window platform action to run once the current batch finishes applying. */
     public platformActionRequested(change: PlatformActionRequested, application: ChangeApplication): void {
-        application.updatesReadModel = false;
+        application.updatesWindow = false;
         this.state.platformActions.request(change);
     }
 
@@ -421,21 +479,36 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.downloadDestinationPrompts.delete(change.promptId);
     }
 
-    /** Inserts or replaces a download in the core's ordered list, and keeps what its row shows. */
-    public downloadUpdated(change: DownloadUpdated): void {
+    public downloadsAcknowledged(_change: DownloadsAcknowledged, application: ChangeApplication): void {
+        application.updatesWindow = false;
+    }
+
+    /** Copy the ordered list once per batch. */
+    public downloadUpdated(change: DownloadUpdated, application: ChangeApplication): void {
+        application.updatesWindow = false;
         const updated = change.row.download;
-        const index = this.state.downloads.findIndex((download) => download.id === updated.id);
-        const downloads = [...this.state.downloads];
+        const downloads = (application.downloads ??= [...this.state.downloads]);
+        const index =
+            downloads[change.position]?.id === updated.id
+                ? change.position
+                : this.state.downloadRows.has(updated.id)
+                  ? downloads.findIndex((download) => download.id === updated.id)
+                  : -1;
         if (index >= 0) downloads[index] = updated;
-        else downloads.splice(Math.min(Math.max(change.position, 0), downloads.length), 0, updated);
+        else {
+            downloads.splice(Math.min(Math.max(change.position, 0), downloads.length), 0, updated);
+            this.state.downloadMembershipVersion++;
+        }
         this.state.downloads = downloads;
         this.state.downloadRows.set(updated.id, change.row);
     }
 
-    /** Removes finished or cleared downloads by identifier. */
-    public downloadsRemoved(change: DownloadsRemoved): void {
+    public downloadsRemoved(change: DownloadsRemoved, application: ChangeApplication): void {
+        application.updatesWindow = false;
         const removed = new Set(change.downloadIds);
-        this.state.downloads = this.state.downloads.filter((download) => !removed.has(download.id));
+        application.downloads = this.state.downloads.filter((download) => !removed.has(download.id));
+        this.state.downloads = application.downloads;
+        this.state.downloadMembershipVersion++;
         for (const id of removed) this.state.downloadRows.delete(id);
     }
 
@@ -457,6 +530,9 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public enginesChanged(change: EnginesChanged): void {
         this.state.engines = change.roster;
     }
+
+    /** Only the ShortcutsModel that sent the edit presents this question. */
+    public shortcutQuestionAsked(_change: ShortcutQuestionAsked): void {}
 
     /** Replaces the device's keyboard shortcuts snapshot. */
     public shortcutsChanged(change: ShortcutsChanged): void {
@@ -488,10 +564,10 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public appPreferencesChanged(change: AppPreferencesChanged): void {
         const workspace = this.state.workspaces.get(change.workspaceId);
         if (workspace) {
-            this.state.workspaces.set(change.workspaceId, {
-                ...workspace,
-                appPreferences: change.preferences ?? AppPreferencesStatics.default,
-            });
+            const appPreferences = change.preferences ?? AppPreferencesStatics.default;
+            if (workspace.appPreferences.unloadedSavedTabsStay !== appPreferences.unloadedSavedTabsStay)
+                this.state.sidebarVersion++;
+            this.state.workspaces.set(change.workspaceId, { ...workspace, appPreferences });
         }
     }
 
@@ -538,7 +614,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** The bar of iPhone and iPad, which the desktop shell does not draw. */
     public barLayoutChanged(_change: BarLayoutChanged, application: ChangeApplication): void {
-        application.updatesReadModel = false;
+        application.updatesWindow = false;
     }
 
     /** Replaces the window layout of this device, and what its history holds. */
@@ -547,9 +623,9 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.layoutHistory = change.history;
     }
 
-    /** Replaces the list of sites with ad blocking turned off. */
-    public siteContentBlockingChanged(change: SiteContentBlockingChanged): void {
-        this.state.blockingSites = change.sites;
+    /** Only an open Settings list follows the changed sites. */
+    public siteContentBlockingChanged(_change: SiteContentBlockingChanged, application: ChangeApplication): void {
+        application.updatesWindow = false;
     }
 
     /** Replaces the order of extensions among Site Controls' tiles. */
@@ -596,10 +672,15 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public cloudTransportChanged(): void {}
     public contentRuleListsChanged(): void {}
     public downloadStarted(): void {}
+    public passwordsChanged(): void {
+        this.state.passwordRevision++;
+    }
+
     public elementsUnblocked(): void {}
     public enginePreferencesChanged(): void {}
-    /** The window still keeps its pages' media sessions itself. */
-    public mediaSessionsChanged(): void {}
+    public mediaSessionsChanged(change: MediaSessionsChanged): void {
+        this.state.mediaSessions = new Map(change.sessions.map((session) => [session.pageId, session]));
+    }
     public navigationRecorded(): void {}
     /** The Mac says once that an extension handles passwords; the desktop interface does not say it. */
     public noticeDue(): void {}
@@ -610,6 +691,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public protectedMediaOffered(): void {}
     /** The window hears this through `CoreState.subscribe` and posts a notice for its shown page. */
     public protectedMediaUnplayable(): void {}
+    public quitConfirmationAsked(): void {}
     public quitWithDownloadsAsked(): void {}
     /** The Mac opens What's New on crestbrowser.com; Windows has no release page yet. */
     public releaseNotesDue(): void {}
@@ -622,8 +704,15 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public syncJournalChanged(): void {}
     public syncRecordsSkipped(): void {}
     public syncStagingFailed(): void {}
+    /** The requesting window takes the tab identity from its own reply. */
+    public nativeTabShown(): void {}
+    /** The lift that placed the rows consumes its own receipt. */
+    public sidebarLiftPlaced(): void {}
     public tabCopied(): void {}
+    // Windows and Linux release and reopen their engine pages inside the core.
+    public tabPageLoadRequested(): void {}
     public tabPagePutAway(): void {}
+    public tabPagesUnloadRequested(): void {}
     /** Windows never hears it: its core releases closed tabs' pages itself. */
     public tabPagesDismissed(): void {}
     public tabSavedImageChanged(): void {}

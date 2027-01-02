@@ -40,11 +40,9 @@ protocol BrowserPageOwner: AnyObject, BrowserSpaceDataDeleting {
     func prepareRelock(of space: SpaceModel)
     /// Releases platform-owned caches under memory pressure.
     func relievePlatformMemoryPressure(_ level: MemoryPressureLevel)
-    /// Loads the page of `tab` in `space` in the background, without
-    /// presenting it, unless it has one.
-    func loadPage(for tab: TabStateModel, in space: SpaceModel)
-    /// Whether another window still presents the same resident page.
-    func isPresentedElsewhere(_ tabID: UUID) -> Bool
+    /// Attaches and retains the native view of a page the core opened for a tab.
+    func installPage(_ opened: Engines.OpenedPage, for tab: BrowserPageTab, in space: SpaceModel)
+        -> BrowserPlatformPage?
     /// Takes away the window's Peeks over the tab in its unloading Space.
     func releasePeeks(over tab: BrowserTabRuntimeAssignment)
     /// Lets go of the Peeks' pages no longer asked for.
@@ -103,24 +101,42 @@ extension BrowserPageOwner {
     /// stay, and loads those it loads again after a launch.
     func followPutAwayPages() {
         browser.core.follow(TabPagePutAway.self, owner: self) { [weak self] in self?.pagePutAway($0) }
+        browser.core.follow(TabPagesUnloadRequested.self, owner: self) { [weak self] in self?.unloadTabs($0) }
+        browser.core.follow(TabPageLoadRequested.self, owner: self) { [weak self] in self?.loadTab($0) }
         browser.core.follow(PlatformActionRequested.self, owner: self) { [weak self] requested in
             guard let self, let windowID = requested.windowID, browser.isOpen(as: windowID) else { return }
-            if case .unloadHostTabs(let unloading) = requested.action { unloadTabs(unloading) }
-            if case .loadHostTab(let loading) = requested.action { loadTab(loading) }
+            if !browser.hasActionPerformer, case .returnHostTabToSavedAddress(let returned) = requested.action,
+                presentsReturnedTab(returned)
+            {
+                select(at: .now)
+            }
         }
     }
 
-    private func unloadTabs(_ unloading: UnloadHostTabs) {
-        guard let space = browser.spaceModel(unloading.spaceID) else { return }
+    /// Whether the window presents the tab the core returned to its saved
+    /// address, provided this is still the same profile.
+    func presentsReturnedTab(_ returned: ReturnHostTabToSavedAddress) -> Bool {
+        guard let space = browser.spaceModel(returned.spaceID), space.profileID == returned.profileID,
+            space.shownTab(returned.tabID) != nil
+        else { return false }
+        return !space.isLocked && !browser.isDeleting(space.id) && browser.selectedSpaceID == space.id
+            && browser.shownTab?.id == returned.tabID
+    }
+
+    private func unloadTabs(_ unloading: TabPagesUnloadRequested) {
+        guard browser.isOpen(as: unloading.windowID), unloading.workspaceID == browser.window.workspaceID,
+            let space = browser.spaceModel(unloading.spaceID)
+        else { return }
         let assignment = BrowserSpaceRuntimeAssignment(space: space)
         for tabID in unloading.tabIDs { unloadPage(for: tabID, matching: assignment) }
     }
 
-    private func loadTab(_ loading: LoadHostTab) {
-        guard let space = browser.spaceModel(loading.spaceID), let tab = space.shownTab(loading.tabID),
+    private func loadTab(_ loading: TabPageLoadRequested) {
+        guard browser.isOpen(as: loading.windowID), loading.workspaceID == browser.window.workspaceID,
+            let space = browser.spaceModel(loading.spaceID), let tab = space.shownTab(loading.tabID),
             host.page(for: tab.id) == nil
         else { return }
-        loadPage(for: tab, in: space)
+        _ = backgroundPage(for: tab, in: space)
     }
 
     private func pagePutAway(_ putAway: TabPagePutAway) {
@@ -128,7 +144,7 @@ extension BrowserPageOwner {
             let space = browser.spaceModel(putAway.spaceID)
         else { return }
         let tab = BrowserTabRuntimeAssignment(tabID: putAway.tabID, in: BrowserSpaceRuntimeAssignment(space: space))
-        if !isPresentedElsewhere(tab.tabID) {
+        if putAway.releasesPage {
             _ = host.closeDurablePage(tab, discardState: !putAway.keepsState)
         }
         releasePeeks(over: tab)
@@ -197,7 +213,7 @@ extension BrowserPageOwner {
     /// Releases the pages of tabs the window's workspace no longer holds and
     /// keeps the rest current.
     func reconcile() {
-        host.reconcile(workspace: browser.workspaceModel, images: browser.core.state.favicons)
+        host.reconcile(in: browser)
     }
 
     /// Gives every page its Space's password preference.
@@ -336,8 +352,6 @@ extension BrowserPageOwner {
 
     func relievePlatformMemoryPressure(_ level: MemoryPressureLevel) {}
 
-    func isPresentedElsewhere(_ tabID: UUID) -> Bool { false }
-
     func releasePeeks(over tab: BrowserTabRuntimeAssignment) {}
 
     /// Releases what memory pressure takes back that the core does not
@@ -384,15 +398,6 @@ extension BrowserPageOwner {
 extension BrowserPageOwner {
     var canGoBack: Bool { activePage?.live.canGoBack == true }
     var canGoForward: Bool { activePage?.live.canGoForward == true }
-
-    var pageZoomLabel: String {
-        (activePage?.pageZoom ?? 1).pageZoomPercentage
-    }
-
-    /// Gives every page the host keeps the new default zoom.
-    func defaultPageZoomDidChange(to zoom: CGFloat) {
-        host.defaultPageZoomDidChange(to: zoom)
-    }
 
     // MARK: - Media sessions
 

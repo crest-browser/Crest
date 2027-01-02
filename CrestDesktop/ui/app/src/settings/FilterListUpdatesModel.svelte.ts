@@ -1,8 +1,7 @@
-import { type FilterLists, RefreshFilterLists, SettingsLabel } from "@crest/contracts";
+import { RefreshFilterLists, SettingsLabel } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import { FilterListUpdater } from "../FilterListUpdater";
-import type { Session } from "../Session";
+import type { FilterSettingsSource } from "./FilterListsModel";
 
 // #region Types
 
@@ -35,11 +34,15 @@ export class FilterListUpdatesModel {
 
     // #region Variables
 
-    private readonly session: Session;
+    private readonly session: FilterSettingsSource;
     private minutes = $state(0);
 
     /** Whether a manual filter list refresh is currently running. */
-    public isUpdating = $state(false);
+    private requested = $state(false);
+
+    public get isUpdating(): boolean {
+        return this.requested || this.session.updating === true;
+    }
 
     /** Button title for checking filter list updates now. */
     public readonly updateNowTitle = SettingsLabel.filterListUpdateNow.text;
@@ -52,26 +55,24 @@ export class FilterListUpdatesModel {
         return latest ? this.formatRelative(latest) : SettingsLabel.filterListNotYetUpdated.text;
     }
 
-    private get filterLists(): FilterLists | null {
-        return this.session.state.filterLists;
-    }
-
-    private get lastUpdate(): Date | null {
+    private readonly filterLists = $derived.by(() => this.session.filterLists());
+    private readonly lastUpdate = $derived.by(() => {
         const current = this.filterLists;
         if (!current) return null;
-        const dates = [
-            ...current.lists.filter((state) => state.isOn).map((state) => state.updatedAt),
-            ...current.customLists.filter((state) => state.list.isOn).map((state) => state.updatedAt),
-        ].filter((date): date is Date => date !== null);
-        return dates.length > 0 ? new Date(Math.max(...dates.map((date) => date.getTime()))) : null;
-    }
+        let latest: Date | null = null;
+        for (const { isOn, updatedAt } of current.lists)
+            if (isOn && updatedAt && (!latest || updatedAt > latest)) latest = updatedAt;
+        for (const { list, updatedAt } of current.customLists)
+            if (list.isOn && updatedAt && (!latest || updatedAt > latest)) latest = updatedAt;
+        return latest;
+    });
 
     // #endregion
 
     // #region Constructors
 
     /** Creates the filter list updates model for `session` and keeps its relative timestamp ticking while mounted. */
-    public constructor(session: Session) {
+    public constructor(session: FilterSettingsSource) {
         this.session = session;
         $effect(() => {
             const timer = setInterval(() => {
@@ -87,23 +88,21 @@ export class FilterListUpdatesModel {
 
     /** Asks the core to refresh filter lists and runs the platform updater. */
     public async updateNow(): Promise<void> {
+        if (this.isUpdating) return;
+        this.requested = true;
         try {
             await this.session.core.send(RefreshFilterLists());
+            await this.session.checkUpdates?.();
         } catch (error: unknown) {
-            if (error instanceof CoreRejection) return;
-            throw error;
-        }
-        this.isUpdating = true;
-        try {
-            await FilterListUpdater.current?.check();
+            if (!(error instanceof CoreRejection)) throw error;
         } finally {
-            this.isUpdating = false;
+            this.requested = false;
         }
     }
 
     private formatRelative(date: Date): string {
         const seconds = (date.getTime() - Date.now()) / 1000;
-        const format = new Intl.RelativeTimeFormat(navigator.language, { numeric: "auto" });
+        const format = new Intl.RelativeTimeFormat(document.documentElement.lang || undefined, { numeric: "auto" });
         for (const entry of FilterListUpdatesModel.relativeUnits) {
             if (Math.abs(seconds) >= entry.seconds) {
                 return format.format(Math.round(seconds / entry.seconds), entry.unit);

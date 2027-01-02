@@ -20,7 +20,7 @@
     aria-valuemin={0}
     aria-valuemax={100}
     aria-valuenow={slider.percent}
-    aria-valuetext={`${slider.percent}%`}
+    aria-valuetext={slider.readout}
     onkeydown={(event) => slider.key(event)}
     onpointerdown={(event) => slider.press(event)}
     onpointermove={(event) => slider.drag(event)}

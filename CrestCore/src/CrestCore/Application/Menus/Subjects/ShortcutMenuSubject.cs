@@ -18,14 +18,8 @@ internal sealed class ShortcutMenuSubject {
     /// Whether anything about the row is the person's choice.
     internal bool IsCustomized => Bindings.Any(binding => binding.IsCustomized);
 
-    /// Leaves the whole row without keys.
-    internal ShortcutIntent Clearing =>
-        Command.Selects is { } target ? new UnassignNumberedShortcuts(target) : new UnassignShortcut(Command);
-
-    /// Puts the whole row back on its defaults, refused while another command
-    /// has those keys.
-    internal ShortcutIntent Resetting =>
-        Command.Selects is { } target ? new ResetNumberedShortcuts(target, TakesKeys: false) : new ResetShortcut(Command);
+    /// An edit from the row itself affects all of its numbers.
+    internal ShortcutSubject WholeRow => new(Command, AllNumbers: Command.Selects is not null);
 
     #endregion
 

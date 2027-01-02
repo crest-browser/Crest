@@ -12,6 +12,182 @@ using static CrestCore.Tests.SessionFixtures;
 namespace CrestCore.Tests;
 
 public sealed class PaletteMatchesTests {
+    #region Actions - Private addresses
+
+    [Theory]
+    [InlineData("user:secret@printer", "https://user:secret@printer")]
+    [InlineData("user:secret@example.org", "https://user:secret@example.org")]
+    [InlineData("https://user:secret@printer", "https://user:secret@printer")]
+    [InlineData("user:secret@", null)]
+    [InlineData("user:pa/ss@host", null)]
+    [InlineData("user:pa?ss@host", null)]
+    [InlineData("user:pa#ss@host", null)]
+    [InlineData("https://user:secret@printer:bad", null)]
+    [InlineData("site:https://user:secret@host", null)]
+    [InlineData("site:user:pa/ss@host", null)]
+    [InlineData("intitle:user:pa/ss@host", null)]
+    [InlineData("SITE:site:user:pa/ss@host", null)]
+    [InlineData("site:example.com/user:secret@host", null)]
+    [InlineData("site:https:/user:secret@host", null)]
+    [InlineData("site:user:2024/secret@host", null)]
+    [InlineData("https:///user:secret@example.com", null)]
+    [InlineData("https:/user:secret@example.com", null)]
+    [InlineData("https//user:secret@example.com", null)]
+    [InlineData("https;//user:secret@example.com", null)]
+    [InlineData("//user:secret@example.com", null)]
+    [InlineData("\u200Ehttps://user:secret@host", null)]
+    [InlineData("\uFEFFhttps://user:secret@example.com", null)]
+    [InlineData("\u201Chttps://user:secret@host\u201D", null)]
+    public void PasswordsNeverBecomeSearchesOrSuggestions(string input, string? expected) {
+        var (session, space) = PaletteSession([]);
+        session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
+        using var device = new TestDevice(session);
+        var window = device.Open(space);
+        var question = Asking(device, window, input);
+        var frame = device.Query(question);
+        Assert.Null(frame.SuggestionAddress);
+        if (expected is null) {
+            Assert.Empty(Ranked(frame));
+        } else {
+            var pick = Assert.Single(Ranked(frame));
+            Assert.Null(Assert.IsType<PaletteCommitMove>(pick.Primary.Move).Commit.Remember);
+            var row = pick.Row;
+            Assert.Equal(PaletteRowKind.OpenAddress, row.Kind);
+            Assert.Equal(expected, row.Address);
+            Assert.Null(row.HttpFallback);
+        }
+    }
+
+    /// A password goes out unencrypted only to this device or its own network.
+    [Theory]
+    [InlineData("admin:pw@localhost:3000", "http://admin:pw@localhost:3000", null)]
+    [InlineData("admin:pw@nas.local", "http://admin:pw@nas.local", null)]
+    [InlineData("admin:pw@192.168.1.1", "https://admin:pw@192.168.1.1", "http://admin:pw@192.168.1.1")]
+    [InlineData("admin:pw@[fe80::1]", "http://admin:pw@[fe80::1]", null)]
+    [InlineData("admin:pw@[2001:db8::1]", "https://admin:pw@[2001:db8::1]", null)]
+    [InlineData("admin:pw@203.0.113.7", "https://admin:pw@203.0.113.7", null)]
+    [InlineData("admin:pw@example.org", "https://admin:pw@example.org", null)]
+    [InlineData("admin:p.w@printer", "https://admin:p.w@printer", null)]
+    [InlineData("admin:pw@printer/a.b", "https://admin:pw@printer/a.b", null)]
+    [InlineData("printer:pw@printer", "https://printer:pw@printer", null)]
+    [InlineData("admin:pw@example.", "https://admin:pw@example.", null)]
+    public void ALoginKeepsHttpOnlyForALocalAddress(string input, string address, string? fallback) {
+        var (session, space) = PaletteSession([]);
+        session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
+        using var device = new TestDevice(session);
+        var frame = device.Query(Asking(device, device.Open(space), input));
+        var row = Assert.Single(Ranked(frame)).Row;
+        Assert.Equal((PaletteRowKind.OpenAddress, address, fallback), (row.Kind, row.Address, row.HttpFallback));
+        Assert.Null(frame.SuggestionAddress);
+    }
+
+    [Theory]
+    [InlineData("site:medium.com/@username")]
+    [InlineData("npm:@types/node")]
+    [InlineData("npm:@types/node@18")]
+    public void WordsWithAnAtSignButNoPasswordSearchWithoutSuggestions(string text) {
+        var (session, space) = PaletteSession([]);
+        session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
+        using var device = new TestDevice(session);
+        var frame = device.Query(Asking(device, device.Open(space), text));
+        Assert.Equal(PaletteRowKind.Search, Ranked(frame)[0].Row.Kind);
+        Assert.Null(frame.SuggestionAddress);
+    }
+
+    /// The palette reads text of any length before it refuses what is too long.
+    [Fact]
+    public void AVeryLongChainOfSearchOperatorsIsRead() {
+        string text = string.Concat(Enumerable.Repeat("site:", 40_000)) + "a/@";
+        var (session, space) = PaletteSession([]);
+        using var device = new TestDevice(session);
+        Assert.Null(device.Query(Asking(device, device.Open(space), text)).SuggestionAddress);
+    }
+
+    [Fact]
+    public void OnlyEligibleEditsReachTheDefaultOrSelectedSuggestionProvider() {
+        var (session, space) = PaletteSession([]);
+        session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
+        using var device = new TestDevice(session);
+        var window = device.Open(space);
+        var question = Asking(device, window, "ordinary query");
+        var provider = Assert.IsType<PaletteNarrowMove>(device.Query(question with { Text = "g" }).Tab.WithoutCompletion);
+        foreach (var input in new[] { question, question with { Narrowing = new PaletteProviderFilter(provider.Provider!.Name) } }) {
+            foreach (string text in new[] {
+                "24/7", "AC/DC", "what is example.com?", "node.js?", "john:", "john: list", "john@example", "192.168.", "10.0", "10:",
+                "printer.local", "example.com", "https://", "site:google", "why does user:", "what is https://example.com/private"
+            }) {
+                Assert.True(device.Query(input with { Text = text }).SuggestionAddress is not null, text);
+            }
+            foreach (string text in new[] {
+                "john:p", "first_last:sec", "https://user:sec", "user:secret@printer", "john@example.com",
+                "john:1", "ssh john:123456", "10:30", "16:9", "meeting 10:30 @office", "how to configure localhost:8080",
+                "192.168.1.1", "[::1]", "localhost:8080", "https://example.com", "example.com/private",
+                "file:///Users/alex/My Documents", "check (https://user:pass@host)",
+                "debug https://example.com?token=secret", "open example.com/path#token", "why does user:p", "why does user:pass@host fail",
+                "site:https://user:p", "site:user:p", "find site:user:p",
+                "find //user:p", "find https://site:p", "find x/user:pass@host", "find https:///user:pass@host", "find user:pass@host/https://example.com"
+            }) {
+                Assert.True(device.Query(input with { Text = text }).SuggestionAddress is null, text);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("from:boss@company.com")]
+    [InlineData("cc:team@example.com")]
+    [InlineData("custom:value@example.com")]
+    [InlineData("user:secret@printer")]
+    public void SelectingAProviderAllowsExplicitSearchWithoutSendingSensitiveSuggestions(string text) {
+        var (session, space) = PaletteSession([]);
+        session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
+        using var device = new TestDevice(session);
+        var question = Asking(device, device.Open(space), "g");
+        var provider = Assert.IsType<PaletteNarrowMove>(device.Query(question).Tab.WithoutCompletion).Provider!;
+        var frame = device.Query(question with { Text = text, Narrowing = new PaletteProviderFilter(provider.Name) });
+        Assert.Null(frame.SuggestionAddress);
+        var pick = Assert.Single(Ranked(frame));
+        Assert.Equal(PaletteRowKind.Search, pick.Row.Kind);
+        var move = Assert.IsType<PaletteCommitMove>(pick.Primary.Move);
+        device.Send(move.Commit);
+        Assert.Equal(provider.Search(text), device.Authority.Current.ViewedSpace(space)!.Tabs.Single().Url);
+    }
+
+    [Fact]
+    public void PickingALocalMatchDoesNotLearnAnEmbeddedPassword() {
+        const string text = "check (https://user:pass@host)";
+        var shown = Guid.NewGuid();
+        var target = Guid.NewGuid();
+        var (session, space) = PaletteSession([
+            OpenTab(shown, "Home", "https://home.example/"),
+            OpenTab(target, text, "https://example.org/")]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space, (space, shown));
+        CommitPalettePick Pick(string input) {
+            var frame = device.Query(Asking(device, window, input));
+            var choice = Assert.Single(Ranked(frame), pick => pick.Row.TabId == target);
+            return Assert.IsType<PaletteCommitMove>(choice.Primary.Move).Commit;
+        }
+        Assert.NotNull(Pick("check").Remember);
+        Assert.Null(Pick(text).Remember);
+    }
+
+    [Theory]
+    [InlineData("note:call bob@noon")]
+    [InlineData("TODO:email alex@example.com")]
+    [InlineData("why does user:pass@host fail")]
+    [InlineData("check (https://user:pass@host)")]
+    public void SentencesWithAColonAndAtSignCanStillBeSearched(string text) {
+        var (session, space) = PaletteSession([]);
+        session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
+        using var device = new TestDevice(session);
+        var question = Asking(device, device.Open(space), text);
+        var frame = device.Query(question);
+        Assert.Equal(PaletteRowKind.Search, Ranked(frame)[0].Row.Kind);
+        Assert.Null(frame.SuggestionAddress);
+    }
+
+    #endregion
+
     #region Actions - Typed palette
 
     /// The ranker still leads with its best match. Tab uses a shortcut before a suffix
@@ -29,14 +205,15 @@ public sealed class PaletteMatchesTests {
         var exact = device.Query(Matching(origin, "yt"));
         Assert.NotNull(exact.Continuation);
         Assert.IsType<PaletteTabTarget>(Assert.IsType<PaletteCommitMove>(Ranked(exact)[0].Primary.Move).Commit.Target);
-        Assert.IsType<PaletteProviderMove>(exact.Tab.WithCompletion);
-        Assert.IsType<PaletteProviderMove>(exact.Tab.WithoutCompletion);
+        Assert.NotNull(Assert.IsType<PaletteNarrowMove>(exact.Tab.WithCompletion).Provider);
+        Assert.NotNull(Assert.IsType<PaletteNarrowMove>(exact.Tab.WithoutCompletion).Provider);
         Assert.IsType<PaletteNextMove>(exact.Tab.AwayFromEnd);
 
         var prefix = device.Query(Matching(origin, "y"));
         Assert.IsType<PaletteAcceptMove>(prefix.Tab.WithCompletion);
-        Assert.IsType<PaletteProviderMove>(prefix.Tab.WithoutCompletion);
-        Assert.IsType<PaletteScopeMove>(device.Query(Matching(origin, "@history")).Tab.WithoutCompletion);
+        Assert.NotNull(Assert.IsType<PaletteNarrowMove>(prefix.Tab.WithoutCompletion).Provider);
+        var history = device.Query(Matching(origin, "@history"));
+        Assert.Equal(PaletteScope.History, Assert.IsType<PaletteNarrowMove>(history.Tab.WithoutCompletion).Scope);
 
         var preferences = AppPreferences.Default with { Palette = PalettePreferences.Default with { SearchesSitesWithTab = false } };
         device.Send(new SetAppPreferences(device.Workspace, preferences));
@@ -44,8 +221,37 @@ public sealed class PaletteMatchesTests {
         Assert.NotEmpty(tabOff.ProviderChips);
         Assert.IsType<PaletteAcceptMove>(tabOff.Tab.WithCompletion);
         Assert.IsType<PaletteNextMove>(tabOff.Tab.WithoutCompletion);
-        var entry = Assert.IsType<PaletteProviderMove>(device.Query(Matching(origin, "$yt cats")).Entry);
-        Assert.Equal("cats", entry.Text);
+        var entry = device.Query(Matching(origin, "$yt cats"));
+        Assert.Equal(BuiltInSearchProvider.YouTube, entry.Search?.Provider?.BuiltIn);
+        Assert.Equal("cats", entry.EnteredText);
+    }
+
+    /// Keyboard movement wraps through both rows and sections. Return before the list opens
+    /// is limited to the field's address, even when a clipboard offer leads the results.
+    [Fact]
+    public void PaletteKeyboardDestinationsBelongToTheDisplayedFrame() {
+        var (session, space, shown) = RankingSpace();
+        using var device = new TestDevice(session, platform: DevicePlatform.Desktop);
+        var window = device.Open(space, (space, shown));
+        device.Send(new SetPaletteSourceOffered(device.Workspace, PaletteSource.PasteAndGo, true));
+        var question = Asking(device, window, "") with { Pasteboard = "https://clipboard.example/" };
+
+        var resting = device.Query(question);
+        var rows = Ranked(resting);
+        Assert.Contains(rows, row => row.Row.Kind == PaletteRowKind.PasteAndGo);
+        Assert.Null(resting.LocationIndex);
+        Assert.True(resting.Groups.Count > 1);
+        Assert.Equal(rows.Count - 1, rows[0].Previous);
+        Assert.Equal(0, rows[^1].Next);
+        Assert.Equal(resting.Groups[^1].Rows[0].Index, rows[0].PreviousSection);
+        Assert.Equal(0, rows[^1].NextSection);
+        Assert.Equal(resting.Groups[1].Rows[0].Index, rows[0].NextSection);
+
+        var typed = device.Query(question with { Text = "https://typed.example/" });
+        Assert.NotNull(typed.LocationIndex);
+        var location = Ranked(typed)[typed.LocationIndex.Value];
+        Assert.Equal("https://typed.example/", location.Row.Address);
+        Assert.Null(location.EditableAddress);
     }
 
     /// A provider chip retains its action when the Space trigger is on and Tab does not enter it.
@@ -69,7 +275,7 @@ public sealed class PaletteMatchesTests {
         Assert.Equal(BuiltInSearchProvider.YouTube, chip.Provider.BuiltIn);
         Assert.Equal("Search YouTube", chip.Title);
         Assert.Equal(chip.Provider, chip.Enter.Provider);
-        Assert.Empty(chip.Enter.Text);
+        Assert.Equal(new PaletteProviderFilter(chip.Provider.Name), chip.Enter.Narrowing);
         Assert.IsType<PaletteNextMove>(frame.Tab.WithoutCompletion);
     }
 
@@ -81,23 +287,19 @@ public sealed class PaletteMatchesTests {
         var window = device.Open(space);
         var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.NewTab);
         var providerOffer = device.Query(Matching(origin, "yt"));
-        var provider = Assert.IsType<PaletteProviderMove>(providerOffer.Tab.WithoutCompletion);
-        Assert.Equal(BuiltInSearchProvider.YouTube, provider.Provider.BuiltIn);
+        var provider = Assert.IsType<PaletteNarrowMove>(providerOffer.Tab.WithoutCompletion);
+        Assert.Equal(BuiltInSearchProvider.YouTube, provider.Provider?.BuiltIn);
         Assert.Equal(provider, Assert.Single(providerOffer.ProviderChips).Enter);
-        Assert.Equal("Search YouTube…", provider.Field.Placeholder);
-        Assert.Equal("Stop searching YouTube", provider.Field.LeaveSearchLabel);
-        Assert.Equal(provider.Field, device.Query(Matching(origin, "") with {
-            Narrowing = new PaletteProviderFilter(provider.Provider.Name)
-        }).Field);
+        Assert.Equal("Search YouTube…", provider.Placeholder);
+        Assert.Equal("Stop searching YouTube", provider.LeaveSearchLabel);
+        Assert.Equal(provider, device.Query(Matching(origin, "") with { Narrowing = provider.Narrowing }).Search);
 
-        var scope = Assert.IsType<PaletteScopeMove>(device.Query(Matching(origin, "@history")).Tab.WithoutCompletion);
+        var scope = Assert.IsType<PaletteNarrowMove>(device.Query(Matching(origin, "@history")).Tab.WithoutCompletion);
         Assert.Equal(PaletteScope.History, scope.Scope);
-        Assert.Equal("Search History…", scope.Field.Placeholder);
-        Assert.Equal("Show all results", scope.Field.LeaveSearchTitle);
-        Assert.Equal("Stop searching History", scope.Field.LeaveSearchLabel);
-        Assert.Equal(scope.Field, device.Query(Matching(origin, "") with {
-            Narrowing = new PaletteScopeFilter(scope.Scope)
-        }).Field);
+        Assert.Equal("Search History…", scope.Placeholder);
+        Assert.Equal("Show all results", scope.LeaveSearchTitle);
+        Assert.Equal("Stop searching History", scope.LeaveSearchLabel);
+        Assert.Equal(scope, device.Query(Matching(origin, "") with { Narrowing = scope.Narrowing }).Search);
     }
 
     [Fact]
@@ -106,9 +308,9 @@ public sealed class PaletteMatchesTests {
         using var device = new TestDevice(session);
         var window = device.Open(space);
         var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.NewTab);
-        var tab = Assert.IsType<PaletteProviderMove>(device.Query(Matching(origin, "g")).Tab.WithoutCompletion);
-        Assert.Equal(BuiltInSearchProvider.Google, tab.Provider.BuiltIn);
-        var entered = Matching(origin, tab.Text) with { Narrowing = new PaletteProviderFilter(tab.Provider.Name) };
+        var tab = Assert.IsType<PaletteNarrowMove>(device.Query(Matching(origin, "g")).Tab.WithoutCompletion);
+        Assert.Equal(BuiltInSearchProvider.Google, tab.Provider?.BuiltIn);
+        var entered = Matching(origin, "") with { Narrowing = tab.Narrowing };
 
         var home = device.Query(entered);
         var move = Assert.IsType<PaletteCommitMove>(Assert.Single(Ranked(home)).Primary.Move);
@@ -147,11 +349,11 @@ public sealed class PaletteMatchesTests {
         var destination = Assert.Single(Found("commandes de recherche"), row => row.Row.SettingsPage == SettingsDestination.Search.Name);
         Assert.Equal(SettingsDestination.Search, Assert.IsType<PaletteSettingsMove>(destination.Primary.Move).Destination);
 
-        IReadOnlyList<CommandMatch> Shortcuts(string text) => device.Query(new FindShortcuts(text, ShortcutFilter.Everything)).Matches;
+        IReadOnlyList<CommandMatch> Shortcuts(string text) => device.Query(new ReadShortcutSettings(text, ShortcutFilter.Everything, Keys: null, Keeping: null)).Matches.Matches;
         Assert.Contains(new CommandMatch(BrowserCommand.ClearOtherTabs, "Nettoyage"), Shortcuts("nettoyage"));
         Assert.Equal([BrowserCommand.SelectTab3], Shortcuts("select tab 3").Select(match => match.Command));
         Assert.Equal([BrowserCommand.ShowHistory], Shortcuts("commande y").Select(match => match.Command));
-        Assert.Equal([FixedShortcut.Quit], device.Query(new FindShortcuts("quitter", ShortcutFilter.SetBySystem)).Fixed);
+        Assert.Equal([FixedShortcut.Quit], device.Query(new ReadShortcutSettings("quitter", ShortcutFilter.SetBySystem, Keys: null, Keeping: null)).Matches.Fixed);
     }
 
     /// A section's name lists the whole section among the shortcuts, without
@@ -159,7 +361,7 @@ public sealed class PaletteMatchesTests {
     [Fact]
     public void AShortcutIsFoundByItsSectionAndByAKeysShortForm() {
         using var app = new CrestApp();
-        IReadOnlyList<CommandMatch> Listed(string text) => app.Query(new FindShortcuts(text, ShortcutFilter.Everything)).Matches;
+        IReadOnlyList<CommandMatch> Listed(string text) => app.Query(new ReadShortcutSettings(text, ShortcutFilter.Everything, Keys: null, Keeping: null)).Matches.Matches;
         var offered = Listed("").Select(match => match.Command).ToList();
         foreach (var section in new[] { CommandSection.Library, CommandSection.CopyAndShare, CommandSection.Privacy }) {
             var found = Listed(section.Title.ToLowerInvariant()).Where(match => match.Command.Section == section).ToList();
@@ -178,7 +380,7 @@ public sealed class PaletteMatchesTests {
         IEnumerable<BrowserCommand> Offered(string text) =>
             app.Query(new OfferLayoutActions(layout, text)).Sections.SelectMany(section => section.Actions).Select(offer => offer.Command);
         IEnumerable<BrowserCommand> Listed(string text) =>
-            app.Query(new FindShortcuts(text, ShortcutFilter.Everything)).Matches.Select(match => match.Command);
+            app.Query(new ReadShortcutSettings(text, ShortcutFilter.Everything, Keys: null, Keeping: null)).Matches.Matches.Select(match => match.Command);
         foreach (var found in new[] { Offered("histor"), Listed("histor") }) Assert.Equal([BrowserCommand.ShowHistory], found);
         foreach (var found in new[] { Offered("htlbr"), Listed("htlbr") }) Assert.Contains(BrowserCommand.ToggleTranslationToolbar, found);
         // The best found leads, whatever its section's place.
@@ -259,7 +461,7 @@ public sealed class PaletteMatchesTests {
                 Assert.Contains(space.ArchivedTabs, entry => entry.Tab.Id == tab);
             } else {
                 Assert.Contains(space.Tabs, entry => entry.Id == tab);
-                Assert.Contains(new ToggleUtility(UtilitySurface.History), PlatformActionsIn(changes));
+                Assert.Contains(new SetLibraryView(UtilitySurface.History, IsOpen: true), PlatformActionsIn(changes));
             }
             app.Send(intent);
             return app.Device.MemoryOf(spaceId);
@@ -287,6 +489,9 @@ public sealed class PaletteMatchesTests {
         var row = Assert.Single(Ranked(device.Query(question)), row => row.Row.SubjectId == to);
         var move = Assert.IsType<PaletteSpaceMove>(row.Primary.Move);
         var before = row.Row.Reason;
+        var quick = origin with { TabId = null, Surface = PaletteSurface.Detached };
+        var handoff = Assert.Single(Ranked(device.Query(Matching(quick, "Destination"))), item => item.Row.SubjectId == to);
+        Assert.Equal(to, Assert.IsType<PaletteNativeSpaceMove>(handoff.Primary.Move).SpaceId);
 
         device.Send(move.Commit);
 
@@ -766,6 +971,13 @@ public sealed class PaletteMatchesTests {
         var archivedRow = Assert.Single(Ranked(device.Query(Matching(origin, "Archived Match"))),
             row => row.Row.Kind == PaletteRowKind.ArchivedTab);
         Assert.Equal("https://archived.example/old", archivedRow.EditableAddress);
+
+        var quick = origin with { TabId = null, Surface = PaletteSurface.Detached };
+        var tab = Assert.Single(Ranked(device.Query(Matching(quick, "Guide"))), row => row.Row.Kind == PaletteRowKind.SavedTab);
+        var archive = Assert.Single(Ranked(device.Query(Matching(quick, "Archived Match"))),
+            row => row.Row.Kind == PaletteRowKind.ArchivedTab);
+        Assert.Equal(savedRow.Row.TabId, Assert.IsType<PaletteNativeTabMove>(tab.Primary.Move).TabId);
+        Assert.Equal(toArchive, Assert.IsType<PaletteNativeArchiveMove>(archive.Primary.Move).TabId);
 
         var searchRows = Ranked(device.Query(Matching(origin, "plain query")));
         Assert.Contains(searchRows, row => row.Row.Kind == PaletteRowKind.Search && row.EditableAddress is null);

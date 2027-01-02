@@ -21,11 +21,13 @@ public sealed class UtilityLabel {
     /// An archived tab's row, naming the tab it restores, as `BrowserUtilityListRow` labels it.
     public static readonly UtilityLabel RestoreTab = new(name: "restoreTab", text: "Restore %@");
 
+    /// A tab in All, naming both records the row represents.
+    public static readonly UtilityLabel RestoreTabInHistory = new(name: "restoreTabInHistory", text: "Restore %@, also in History");
+
     /// A history row, naming the page it opens, as `BrowserUtilityListRow` labels it.
     public static readonly UtilityLabel OpenHistoryEntry = new(name: "openHistoryEntry", text: "Open %@");
 
-    /// A history row's host and visit count, as the Mac's
-    /// `BrowserUtilityPresentation.historyVisits(host:count:)`.
+    /// A history row's host and visit count.
     public static readonly UtilityLabel HistoryVisits = new(name: "historyVisits", text: "%@ · %lld visits");
 
     /// The status of a transfer its engine paused.
@@ -50,8 +52,7 @@ public sealed class UtilityLabel {
     /// A transfer's rate as the accessibility summary speaks it.
     public static readonly UtilityLabel TransferRateSpoken = new(name: "transferRateSpoken", text: "%@ per second");
 
-    /// How many downloads a Space has, as the Mac's
-    /// `BrowserUtilityPresentation.downloadCount(_:)`.
+    /// How many downloads a Space has.
     public static readonly UtilityLabel DownloadsCount = new(name: "downloadsCount", text: "%lld downloads");
 
     /// How many downloads finished unseen.
@@ -67,12 +68,10 @@ public sealed class UtilityLabel {
     /// The Common Lists button's state while its lists are closed.
     public static readonly UtilityLabel Collapsed = new(name: "collapsed", text: "Collapsed");
 
-    /// The state of the fan's destination for the list on show, as the Mac's
-    /// `BrowserUtilityPresentation.selected`.
+    /// The state of the fan's destination for the list on show.
     public static readonly UtilityLabel Selected = new(name: "selected", text: "Selected");
 
-    /// The state of the fan's other destinations, as the Mac's
-    /// `BrowserUtilityPresentation.notSelected`.
+    /// The state of the fan's other destinations.
     public static readonly UtilityLabel NotSelected = new(name: "notSelected", text: "Not selected");
 
     public static IReadOnlyList<UtilityLabel> All { get; } = [
@@ -95,7 +94,8 @@ public sealed class UtilityLabel {
         Expanded,
         Collapsed,
         Selected,
-        NotSelected
+        NotSelected,
+        RestoreTabInHistory
     ];
 
     #endregion

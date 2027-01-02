@@ -2,6 +2,12 @@ namespace CrestCore.Contracts;
 
 /// A landing in the Space `SpaceId`, through its tile in the Space switcher.
 public sealed record CarryOnSpace(Guid SpaceId) : CarryTarget {
+    #region Variables
+
+    internal override Guid? TargetedSpaceId => SpaceId;
+
+    #endregion
+
     #region Actions - Landing
 
     internal override bool IsOffered(CarryLift lift) => lift.Targets.SpaceIds.Contains(SpaceId);

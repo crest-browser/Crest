@@ -174,7 +174,6 @@
                         navigation={model.navigation}
                         space={model.space}
                         question={model.question}
-                        prepared={model.navigation.preparedPage}
                     />
                 {/if}
             </div>

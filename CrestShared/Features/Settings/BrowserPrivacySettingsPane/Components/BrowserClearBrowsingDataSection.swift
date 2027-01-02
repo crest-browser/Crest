@@ -1,19 +1,13 @@
 import SwiftUI
 
-/// Clearing what a Space browsed within a time range: its history, the sites'
-/// cookies and storage, and the cache, chosen by category. Other Spaces,
-/// passwords, extensions, downloads and permissions stay.
+/// The categories and range the person selects before the core asks what to clear.
 struct BrowserClearBrowsingDataSection: View {
-    let browser: BrowserStore
-    let space: SpaceModel
-    /// Lists the Space's sites again once their data may have gone.
-    let didClear: () -> Void
+    let data: BrowserSpaceBrowsingData
 
     @State private var range = BrowsingDataRange.lastHour
     @State private var categories = Set(BrowsingDataCategory.all)
-    @State private var confirmsClear = false
-    @State private var isClearing = false
-    @State private var outcome: Outcome?
+    @State private var confirmation: BrowserSettingsConfirmation?
+    @State private var outcome: SettingsClearingOutcome?
 
     var body: some View {
         Section("Clear browsing data") {
@@ -31,34 +25,26 @@ struct BrowserClearBrowsingDataSection: View {
                 }
             }
             HStack {
-                Label(outcome?.title ?? "Cleared", systemImage: outcome?.symbol ?? "checkmark")
+                Label((outcome ?? .cleared).text, systemImage: (outcome ?? .cleared).symbol)
                     .font(CrestTypography.metadata)
                     .foregroundStyle(CrestColor.textSecondary)
                     .opacity(outcome == nil ? 0 : 1)
                     .accessibilityHidden(outcome == nil)
                 Spacer()
-                Button("Clear…", role: .destructive) { confirmsClear = true }
-                    .disabled(categories.isEmpty || isClearing)
+                Button("Clear…", role: .destructive) {
+                    let change = data.clearing(range: range, categories: categories)
+                    confirmation = BrowserSettingsConfirmation(change) { request in
+                        guard let cleared = await data.clear(request) else { return }
+                        outcome = SettingsClearingOutcome.all.first { $0.isComplete == cleared }
+                    }
+                }
+                .disabled(categories.isEmpty || data.isRemoving)
             }
             .crestFormRowButtons()
         }
-        .confirmationDialog(
-            "Clear browsing data in “\(space.settings.name)”?", isPresented: $confirmsClear, titleVisibility: .visible
-        ) {
-            Button("Clear", role: .destructive) {
-                Task { await clear() }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("\(Text(range.title)): \(chosenTitles). Other Spaces aren’t affected.")
-        }
+        .browserSettingsConfirmation($confirmation, titleVisibility: .visible)
         .onChange(of: range) { outcome = nil }
         .onChange(of: categories) { outcome = nil }
-    }
-
-    private var chosenTitles: String {
-        BrowsingDataCategory.all.filter(categories.contains).map { String(localized: $0.title) }
-            .formatted(.list(type: .and))
     }
 
     private func chosen(_ category: BrowsingDataCategory) -> Binding<Bool> {
@@ -67,35 +53,5 @@ struct BrowserClearBrowsingDataSection: View {
         } set: { isOn in
             if isOn { categories.insert(category) } else { categories.remove(category) }
         }
-    }
-
-    /// Clears the chosen categories: the core clears the Space's history, and
-    /// every engine what it keeps for the Space's profile.
-    private func clear() async {
-        let chosen = BrowsingDataCategory.all.filter(categories.contains)
-        guard !chosen.isEmpty, !isClearing else { return }
-        isClearing = true
-        var cleared = true
-        if chosen.contains(where: \.clearsHistory) {
-            cleared = browser.clearHistory(in: space.id, range: range)
-        }
-        let erased = await browser.core.deleteData(
-            DeleteBrowsingData(
-                requestID: UUID(), profileID: space.profileID, ephemeral: browser.isPrivateBrowsing, range: range,
-                categories: chosen))
-        outcome = cleared && erased ? .cleared : .failed
-        isClearing = false
-        didClear()
-    }
-}
-
-extension BrowserClearBrowsingDataSection {
-    /// How the last clear went, which the section shows beside its button.
-    fileprivate struct Outcome {
-        static let cleared = Outcome(title: "Cleared", symbol: "checkmark")
-        static let failed = Outcome(title: "Couldn’t clear everything", symbol: "exclamationmark.triangle")
-
-        let title: LocalizedStringResource
-        let symbol: String
     }
 }

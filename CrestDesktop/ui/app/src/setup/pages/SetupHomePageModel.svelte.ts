@@ -1,46 +1,63 @@
-import { type FilterLists, type SearchCatalogChanged, type SearchProvider, SetDefaultSearch } from "@crest/contracts";
+import { ChooseDefaultSearch, type FilterLists, type SearchCatalogChanged } from "@crest/contracts";
 
 import type { Session } from "../../Session";
+import { DefaultBrowserCheck, type DefaultBrowserStatus } from "../../settings/DefaultBrowserCheck.svelte";
+import type { SettingsSender } from "../../settings/SettingsIntent";
 
-/**
- * BrowserSetupHomePage: what makes Crest home, each choice taking effect at
- * once, as in Settings: the default browser, the search engine and the level
- * ad blocking blocks at.
- */
+// #region Types
+
+export interface HomeChoices {
+    readonly core: SettingsSender;
+    readonly check: DefaultBrowserStatus;
+    readonly catalog: Pick<SearchCatalogChanged, "default" | "defaultChoices"> | null;
+    readonly lists: Pick<FilterLists, "level" | "isCustomized"> | null;
+}
+
+// #endregion
+
+/** Setup's last step uses the same choices and edits as Settings. */
 export class SetupHomePageModel {
     // #region Variables
 
-    private readonly session: Session;
-
-    /** The search providers, as the core last published them, or null before it has. */
-    public readonly catalog: SearchCatalogChanged | null;
-
-    /** The filter lists, as the core last published them, or null before it has. */
-    public readonly lists: FilterLists | null;
-
-    /** The providers the person may make the default, as the core offers them. */
-    public readonly choices: readonly SearchProvider[];
+    public readonly core: SettingsSender;
+    public readonly check: DefaultBrowserStatus;
+    public readonly catalog: HomeChoices["catalog"];
+    public readonly lists: HomeChoices["lists"];
 
     // #endregion
 
     // #region Constructors
 
-    /** Reads and changes `session`'s search and ad blocking. */
-    public constructor(session: Session) {
-        this.session = session;
-        this.catalog = $derived.by(() => (session.coreVersion, session.core.state.search));
-        this.lists = $derived.by(() => (session.coreVersion, session.core.state.filterLists));
-        this.choices = $derived(this.catalog?.defaultChoices ?? []);
+    public constructor(source: HomeChoices) {
+        this.core = source.core;
+        this.check = source.check;
+        this.catalog = $derived(source.catalog);
+        this.lists = $derived(source.lists);
+    }
+
+    // #endregion
+
+    // #region Actions - Opening
+
+    public static inWindow(session: Session): SetupHomePageModel {
+        return new SetupHomePageModel({
+            core: session.core,
+            check: DefaultBrowserCheck.of(session),
+            get catalog() {
+                return session.searchCatalog();
+            },
+            get lists() {
+                return session.filterLists();
+            },
+        });
     }
 
     // #endregion
 
     // #region Actions - Search
 
-    /** Makes the provider named `name` the default, when it is one the person may choose. */
     public chooseSearch(name: string): void {
-        const provider = this.choices.find((each) => each.name === name);
-        if (provider) void this.session.core.send(SetDefaultSearch({ provider })).catch(() => undefined);
+        void this.core.send(ChooseDefaultSearch({ providerName: name })).catch(() => undefined);
     }
 
     // #endregion

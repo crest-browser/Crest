@@ -44,7 +44,7 @@ public static class NativeSyncEvaluator {
             tombstone is null ? null : Date(tombstone, SyncJournalRecord.Key.DeletedAt), payload is null ? null : type.ActivatedAt(payload));
     }
 
-    internal static void ValidateRecord(JsonObject record) => _ = Stamp(new(record));
+    internal static SyncRecordStamp ValidateRecord(JsonObject record) => Stamp(new(record));
 
     // Wire identities are UUID values, independent of the writer's letter case.
     // Keep ordinary strings (including UUID-looking titles) case-sensitive.

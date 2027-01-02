@@ -7,6 +7,11 @@ extension CloseReady: RequestAnswer {
     @MainActor func apply(to state: CoreState) {}
 }
 
+extension QuitConfirmationAsked: FollowedChange {
+    /// Only the shell that received the Quit command presents its sheet.
+    @MainActor func apply(to state: CoreState) {}
+}
+
 extension ClosePageAsked {
     /// A close that starts waiting on a page's question changes no model:
     /// the Apple apps present that question from the prompt itself. It sits

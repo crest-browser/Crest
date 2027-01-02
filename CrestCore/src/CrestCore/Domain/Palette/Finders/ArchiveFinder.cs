@@ -7,7 +7,7 @@ namespace CrestCore.Domain;
 internal sealed class ArchiveFinder : PaletteFinder {
     #region Variables
 
-    protected override IReadOnlyList<PaletteSignal> Signals => [PaletteSignal.Match];
+    protected override IReadOnlyList<PaletteSignal> Signals { get; } = [PaletteSignal.Match];
 
     protected override int Bias => -100;
 

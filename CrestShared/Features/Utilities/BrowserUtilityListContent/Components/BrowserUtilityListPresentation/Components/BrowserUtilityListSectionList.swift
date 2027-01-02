@@ -29,9 +29,6 @@ struct BrowserUtilityListSectionList: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
     @Environment(\.accessibilitySwitchControlEnabled) private var isSwitchControlEnabled
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var displayWindow: (identity: ListViewportIdentity?, limit: Int) = (
-        nil, BrowserUtilityListWindow.initialLimit
-    )
 
     private var viewportIdentity: ListViewportIdentity {
         ListViewportIdentity(surface: surface, spaceID: assignment.spaceID)
@@ -43,7 +40,7 @@ struct BrowserUtilityListSectionList: View {
                 return false
             }
             return !sections.contains { section in
-                section.hasDownloads && section.items.contains(where: \.isActivelyDownloading)
+                section.isActivelyDownloading
             }
         }
     #endif
@@ -72,12 +69,8 @@ struct BrowserUtilityListSectionList: View {
 
     private var nativeList: some View {
         let identity = viewportIdentity
-        let currentLimit =
-            displayWindow.identity == identity ? displayWindow.limit : BrowserUtilityListWindow.initialLimit
-        let effectiveLimit = isVoiceOverEnabled || isSwitchControlEnabled ? Int.max : currentLimit
-        let windowed = BrowserUtilityListWindow.slice(sections, limit: effectiveLimit)
         return List {
-            ForEach(windowed.sections) { section in
+            ForEach(sections) { section in
                 Section {
                     // The day's heading is a row of its own rather than the
                     // section's header, so it keeps the rows' insets instead
@@ -95,23 +88,6 @@ struct BrowserUtilityListSectionList: View {
                     }
                 }
                 .listSectionSeparator(.hidden)
-            }
-            if windowed.hasMore {
-                placed(
-                    Color.clear
-                        .frame(height: 1)
-                        .accessibilityHidden(true)
-                        .onAppear {
-                            var transaction = Transaction()
-                            transaction.disablesAnimations = true
-                            withTransaction(transaction) {
-                                let base =
-                                    displayWindow.identity == identity
-                                    ? displayWindow.limit : BrowserUtilityListWindow.initialLimit
-                                displayWindow = (identity, base + BrowserUtilityListWindow.pageSize)
-                            }
-                        }
-                )
             }
         }
         .listStyle(.plain)
@@ -179,6 +155,12 @@ struct BrowserUtilityListSectionList: View {
             var viewportHeight: CGFloat = 820
         }
 
+        private struct ReadingPosition: Equatable {
+            let offset: CGFloat
+            let item: BrowserUtilityListItemID?
+            let top: CGFloat
+        }
+
         private struct QuantizedGeometry: Equatable {
             let quantizedMinY: CGFloat
             let quantizedHeight: CGFloat
@@ -195,6 +177,7 @@ struct BrowserUtilityListSectionList: View {
             let visibleRows = Int(ceil(viewportHeight / rowHeight))
             let poolSize = max(minimumPoolSize, visibleRows + overscanRows * 2)
             let firstVisible = timeline.firstIndex(at: activeMinY)
+            let anchor = position(in: timeline, at: firstVisible, offset: activeMinY)
             let startIndex = max(0, firstVisible - overscanRows)
             let endIndex = min(timeline.totalCount, startIndex + poolSize)
 
@@ -248,6 +231,13 @@ struct BrowserUtilityListSectionList: View {
                     }
                 }
             }
+            .onChange(of: anchor) { old, new in
+                // A change of rows under a stationary viewport, not a scroll.
+                guard old.offset == new.offset, old.offset > 0, let item = old.item, item != new.item,
+                    let top = timeline.top(of: item)
+                else { return }
+                scrollPosition.scrollTo(y: max(0, old.offset + top - old.top))
+            }
             .onChange(of: identity) { _, nextIdentity in
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
@@ -261,6 +251,17 @@ struct BrowserUtilityListSectionList: View {
                 }
             }
             .modifier(BrowserPlatformUtilityScrollStyle())
+        }
+
+        private func position(in timeline: BrowserUtilityListTimeline, at index: Int, offset: CGFloat)
+            -> ReadingPosition
+        {
+            for i in index...(index + 1) {
+                if let row = timeline.entry(at: i), case .item(let item) = row.entry {
+                    return ReadingPosition(offset: offset, item: item.id, top: row.y)
+                }
+            }
+            return ReadingPosition(offset: offset, item: nil, top: 0)
         }
 
         /// Assigns each flat index to `flatIndex % poolSize` so scrolling by

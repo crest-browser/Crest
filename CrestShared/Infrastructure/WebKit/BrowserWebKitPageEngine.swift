@@ -185,6 +185,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     }
 
     func load(_ request: URLRequest) {
+        enginePage?.contentRuleSession.cancelPendingNavigation()
         retireHistoryTraversal()
         reloadsAfterRestore = false
         enginePage?.host?.navigationRequested(to: request.url)
@@ -238,6 +239,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     }
 
     func stopLoading() {
+        enginePage?.contentRuleSession.cancelPendingNavigation()
         historyTraversal?.stopRequested = true
         historyTraversal?.retryAfterStop = nil
         let provisional = historyTraversal.flatMap { $0.isProvisional ? $0.step : nil }

@@ -15,7 +15,6 @@ struct BrowserSettingsSpacePage: View {
     /// Settings, where it stays.
     var close: (() -> Void)?
 
-    @State private var downloads = BrowserSpaceDownloadSettingsModel()
     @State private var pendingDeletion: BrowserSpaceDeletionRequest?
     @State private var pendingGroupChange: BrowserSpaceGroupChange?
     @State private var showsArtworkCredits = false
@@ -46,7 +45,6 @@ struct BrowserSettingsSpacePage: View {
                 tabPicker
                 tabContent
                     .environment(\.browserSettingsScrollKey, "space-\(space.id)-\(tab.name)")
-                    .id(tab)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -121,10 +119,7 @@ struct BrowserSettingsSpacePage: View {
         BrowserSpaceSettingsTab.provided(in: browser.core.state)
     }
 
-    /// The tab shown: the one last chosen, while this device offers it.
-    private var tab: BrowserSpaceSettingsTab {
-        tabs.contains(tabState.spaceTab) ? tabState.spaceTab : .appearance
-    }
+    private var tab: BrowserSpaceSettingsTab { tabState.spaceTab }
 
     private var tabPicker: some View {
         Picker("Page", selection: Binding(get: { tab }, set: { tabState.spaceTab = $0 })) {
@@ -145,15 +140,28 @@ struct BrowserSettingsSpacePage: View {
         switch tab {
         case .appearance:
             BrowserSpaceEditorView(browser: browser, space: space)
-        case .browsing:
-            browsingPane
-        case .privacy:
-            BrowserPrivacySettingsPane(
-                browser: browser,
-                spaceAccess: spaceAccess,
-                permissionCenter: pages.permissionCenter,
-                fixedSpaceID: space.id
-            )
+        case .browsing, .privacy:
+            // One view, so the room is the page's and deletion stays under it at its own height.
+            VStack(spacing: 0) {
+                if browser.isDeleting(space.id) {
+                    Spacer(minLength: 0)
+                } else {
+                    BrowserDesktopSpaceSettingsPage(
+                        browser: browser, space: space, access: spaceAccess, permissions: pages.permissionCenter,
+                        tab: tabState
+                    )
+                    .id(BrowserSpaceRuntimeAssignment(space: space))
+                }
+                if tab == .browsing {
+                    Form {
+                        BrowserSpaceDeletionSection(browser: browser, spaceID: space.id, dataDeleter: dataDeleter)
+                    }
+                    .formStyle(.columns)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: BrowserSettingsLayout.formColumnWidth - 40, alignment: .leading)
+                    .padding(BrowserSettingsLayout.formMinimumInset)
+                }
+            }
         case .extensions:
             BrowserEngineExtensionSettingsPane(browser: browser, spaceAccess: spaceAccess, spaceID: space.id)
         default:
@@ -161,28 +169,6 @@ struct BrowserSettingsSpacePage: View {
         }
     }
 
-    /// The Space's browsing, downloads and deletion, with its download
-    /// settings read fresh whenever the Space changes.
-    private var browsingPane: some View {
-        BrowserSettingsPane(.spaces) {
-            BrowserSettingsCorePage(
-                destination: .spaces, core: browser.core,
-                question: SettingsSpaceTabContent(
-                    tab: .browsing, workspaceID: browser.profileSettingsBrowser.family.workspaceID,
-                    spaceID: space.id, systemFeatures: []
-                ),
-                surfaces: BrowserSettingsSurfaceViews(
-                    browser: browser, space: space,
-                    downloadSettings: downloads.settings(for: space)
-                ),
-                openDestination: { tabState.navigation.selection = .destination($0) },
-                wrapsForm: false
-            )
-            .id(space.id)
-            BrowserSpaceDeletionSection(browser: browser, spaceID: space.id, dataDeleter: dataDeleter)
-        }
-        .task(id: space.id) { downloads.refresh(for: space.id) }
-    }
 }
 
 /// Who drew the crest artwork.

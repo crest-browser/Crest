@@ -2,7 +2,7 @@ import SwiftUI
 
 struct BrowserCommandPaletteResultRow: View, Equatable {
     let model: BrowserCommandPaletteModel
-    let item: BrowserCommandPaletteItem
+    let item: PaletteRankedRow
     var isSelected = false
     var selectedOpening: PaletteOpening = .here
     /// The row names its kind at its end, as the blended layout shows it.

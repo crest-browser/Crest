@@ -102,8 +102,6 @@ final class MobileSiteControls: SiteControlsPlatform {
 
     // MARK: - Actions - Page
 
-    func space(_ id: UUID) -> SpaceModel? { browser.spaceModel(id) }
-
     func toggleDesktopSite() {
         pages.togglePreferredContentMode()
     }

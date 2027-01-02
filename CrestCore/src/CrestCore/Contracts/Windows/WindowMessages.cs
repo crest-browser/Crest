@@ -26,10 +26,16 @@ public sealed record RecentTabList(IReadOnlyList<RecentTabItem> Items);
 /// One thing to switch to: a tab, or the tabs of a split, which are one item,
 /// in Space `SpaceId`. `TabIds` are its tabs in the order they show side by
 /// side, and `FocusedTabId` is the one to show, the one of a split used last.
-public sealed record RecentTabItem(Guid SpaceId, IReadOnlyList<Guid> TabIds, Guid FocusedTabId);
+public sealed record RecentTabItem(Guid SpaceId, IReadOnlyList<Guid> TabIds, Guid FocusedTabId) {
+    #region Actions - Equality
 
-/// The tab "Split With Next Tab" would add, or null when it would add none.
-public sealed record SplitJoinCandidateTab(Guid? TabId);
+    public bool Equals(RecentTabItem? other) => other is not null && SpaceId == other.SpaceId && FocusedTabId == other.FocusedTabId
+        && TabIds.SequenceEqual(other.TabIds);
+
+    public override int GetHashCode() => HashCode.Combine(SpaceId, FocusedTabId);
+
+    #endregion
+}
 
 /// The tabs a swipe reaches back and on from the tab a window shows, each null
 /// past that end.
@@ -82,6 +88,27 @@ public sealed record WindowChanged(WindowState Window) : Change;
 
 /// A window is no longer open.
 public sealed record WindowClosed(Guid WindowId) : Change;
+
+/// What a window shows of the recent tabs it holds while the person holds a
+/// Most Recent Tab shortcut there changed, or it let go of them when `Held` is
+/// null.
+public sealed record HeldRecentTabsChanged(Guid WindowId, HeldRecentTabs? Held) : Change;
+
+/// The recent tabs a window holds: its items in the order they had when the
+/// hold began, the index of the highlighted one, whether they are on screen
+/// yet, whether a page answers if the highlighted one may close, whose question
+/// may take the keyboard, and the modifiers whose release ends the hold.
+public sealed record HeldRecentTabs(IReadOnlyList<RecentTabItem> Items, int Highlighted, bool IsShown, bool IsClosing,
+    ShortcutModifiers Modifiers) {
+    #region Actions - Equality
+
+    public bool Equals(HeldRecentTabs? other) => other is not null && Highlighted == other.Highlighted && IsShown == other.IsShown
+        && IsClosing == other.IsClosing && Modifiers == other.Modifiers && Items.SequenceEqual(other.Items);
+
+    public override int GetHashCode() => HashCode.Combine(Items.Count, Highlighted, IsShown, IsClosing, Modifiers);
+
+    #endregion
+}
 
 /// This launch follows an update to the release `Version`, whose notes the
 /// window that took them opens.

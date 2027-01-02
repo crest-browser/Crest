@@ -105,7 +105,11 @@ public sealed class SidebarDropTests {
         using (var device = new TestDevice(f.Session.DeepClone())) {
             var window = device.Open(f.Space, (f.Space, f.C1));
             var count = device.Authority.Current.Spaces[0].Tabs.Count;
-            device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, Picking(f.C1), new SidebarTabSide(f.S2, Index: null)));
+            var plan = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space,
+                device.Authority.Current.Spaces[0].ProfileId, new CarriedTab(f.C1)));
+            var placed = Assert.Single(device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, plan.Picks.Selection,
+                new SidebarTabSide(f.S2, Index: null), plan.Source, Picking: true)).OfType<SidebarLiftPlaced>());
+            Assert.True(placed.Selection.Picked.Select(row => row.Id).ToHashSet().SetEquals([f.S2, f.C1]));
             var space = device.Authority.Current.Spaces[0];
             var split = space.Tabs.Single(tab => tab.Id == f.S2).SplitGroupId;
             Assert.NotNull(split);
@@ -115,10 +119,15 @@ public sealed class SidebarDropTests {
         }
         using (var device = new TestDevice(f.Session.DeepClone())) {
             var window = device.Open(f.Space, (f.Space, f.C1));
-            device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, Picking(f.C2), new SidebarTabCentre(f.S2)));
+            var plan = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space,
+                device.Authority.Current.Spaces[0].ProfileId, new CarriedTab(f.C2)));
+            var placed = Assert.Single(device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, plan.Picks.Selection,
+                new SidebarTabCentre(f.S2), plan.Source)).OfType<SidebarLiftPlaced>());
             var space = device.Authority.Current.Spaces[0];
             var folder = space.Tabs.Single(tab => tab.Id == f.S2).FolderId;
             Assert.NotNull(folder);
+            Assert.Equal([new CarryRowId(SidebarRowKind.Folder, folder.Value)], placed.Rows);
+            Assert.Equal([new CarryRowId(SidebarRowKind.Tab, f.C2)], placed.Selection.Picked);
             Assert.Equal(TabPlacement.Saved, space.Folders.Single(made => made.Id == folder).Location);
             Assert.Equal([f.S2, f.C2], space.Tabs.Where(tab => tab.FolderId == folder).Select(tab => tab.Id));
             Assert.All(space.Tabs.Where(tab => tab.FolderId == folder), tab => Assert.Equal(TabPlacement.Saved, tab.Placement));
@@ -165,17 +174,29 @@ public sealed class SidebarDropTests {
         using var device = new TestDevice(f.Session);
         var window = device.Open(f.Space, (f.Space, f.C5));
 
-        var mixedFolder = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, PressedRowId: f.Open,
-            TabIds: [f.P2, f.P1], FolderIds: [f.Open]));
+        var profile = device.Authority.Current.Spaces[0].ProfileId;
+        var folder = new CarryRowId(SidebarRowKind.Folder, f.Open);
+        var first = new CarryRowId(SidebarRowKind.Tab, f.P1);
+        var mixedFolder = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, profile, new CarriedTab(f.C3),
+            new([new(SidebarRowKind.Tab, f.P2), first, folder, new(SidebarRowKind.Tab, f.C3)], first, folder, true, [first])));
+        var released = Assert.IsType<SidebarSelection>(mixedFolder.AfterRelease);
+        Assert.Equal(new CarryRowId(SidebarRowKind.Tab, f.C3), released.Anchor);
+        Assert.Equal(folder, released.Focus);
+        Assert.Null(released.RangeBase);
+        Assert.Equal([folder, released.Anchor!], released.Picked);
+        Assert.Equal(new CarriedFolder(f.Open), mixedFolder.Source?.Item);
+        Assert.Equal([folder], mixedFolder.Rows);
         Assert.Equal([f.P1, f.P2], mixedFolder.ReleasedPinIds);
-        Assert.Equal([new SelectedRoot(f.Open, SidebarRowKind.Folder)], mixedFolder.Picks.Roots);
+        Assert.Equal([folder], mixedFolder.Picks.Roots);
         Assert.Equal([f.C3], mixedFolder.Picks.Members.Select(tab => tab.Id));
         Assert.Equal([f.Open], mixedFolder.Picks.FolderIds);
         Assert.Null(mixedFolder.Targets.Refusal);
         Assert.Equal([f.Second, f.Third], mixedFolder.Targets.SpaceIds);
 
-        var pressedPin = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, PressedRowId: f.P1,
-            TabIds: [f.P1], FolderIds: [f.Open]));
+        var pressedPin = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, profile, new CarriedTab(f.P1),
+            new([first, folder], folder, first, true, null)));
+        Assert.Equal([folder], pressedPin.AfterRelease?.Picked);
+        Assert.Null(pressedPin.Source);
         Assert.Equal([f.P1], pressedPin.ReleasedPinIds);
         Assert.Equal([f.C3], pressedPin.Picks.Members.Select(tab => tab.Id));
         Assert.IsType<PinnedTabsDragAlone>(pressedPin.Targets.Refusal);
@@ -184,8 +205,7 @@ public sealed class SidebarDropTests {
         Assert.Null(pressedPin.Targets.Split);
         Assert.Empty(pressedPin.Targets.FolderAroundTabIds);
 
-        var alone = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, PressedRowId: f.P1,
-            TabIds: [f.P1], FolderIds: []));
+        var alone = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, profile, new CarriedTab(f.P1)));
         Assert.Empty(alone.ReleasedPinIds);
         Assert.Equal([f.P1], alone.Picks.Selection.MemberTabIds);
         Assert.Null(alone.Targets.Refusal);
@@ -321,7 +341,8 @@ public sealed class SidebarDropTests {
         // Locked Space refuses both preparation and placement without changing the session.
         device.Send(new SetSpaceAccess(device.Workspace, f.Space, SpaceAccessPolicy.DeviceOwnerAuthentication));
         var locked = device.Authority.Current;
-        var prepared = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, f.C1, [f.C1], []));
+        var prepared = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space,
+            device.Authority.Current.Spaces[0].ProfileId, new CarriedTab(f.C1)));
         Assert.IsType<SpaceLocked>(prepared.Targets.Refusal);
         Assert.Empty(prepared.Picks.Members);
         Assert.Empty(prepared.ReleasedPinIds);
@@ -338,58 +359,59 @@ public sealed class SidebarDropTests {
         var f = new OrderSpace();
         using var device = new TestDevice(f.Session);
         var window = device.Open(f.Space, (f.Space, f.C1));
-        PreparedSidebarLift Ask(Guid pressed, Guid[] tabs, Guid[] folders) =>
-            device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, pressed, tabs, folders));
+        var lift = new PrepareSidebarLift(device.Workspace, window, f.Space, device.Authority.Current.Spaces[0].ProfileId,
+            new CarriedTab(f.C5));
+        PreparedSidebarLift Ask() => device.Query(lift);
 
         // 1. SidebarChanged + TabsChanged: moving C2 into Open removes it from top-level FolderAroundTabIds.
-        var baseline = Ask(f.C5, [f.C5], []);
+        var baseline = Ask();
         Assert.Contains(f.C2, baseline.Targets.FolderAroundTabIds);
         var moved = device.Send(new MoveTab(device.Workspace, f.Space, f.C2, TabPlacement.Current, f.Open, null, false));
         Assert.Contains(moved, change => change is SidebarChanged);
         Assert.Contains(moved, change => change is TabsChanged);
-        Assert.DoesNotContain(f.C2, Ask(f.C5, [f.C5], []).Targets.FolderAroundTabIds);
+        Assert.DoesNotContain(f.C2, Ask().Targets.FolderAroundTabIds);
 
         // 2. FoldersChanged: creating a folder adds a list target.
-        int listsBefore = Ask(f.C5, [f.C5], []).Targets.Lists.Count;
+        int listsBefore = Ask().Targets.Lists.Count;
         var foldered = device.Send(new CreateFolder(device.Workspace, f.Space, Guid.NewGuid(), TabPlacement.Current, null,
             "Extra", FolderState.DefaultColor, FolderState.DefaultSymbol, [f.C1], false));
         Assert.Contains(foldered, change => change is FoldersChanged);
-        Assert.Equal(listsBefore + 1, Ask(f.C5, [f.C5], []).Targets.Lists.Count);
+        Assert.Equal(listsBefore + 1, Ask().Targets.Lists.Count);
 
         // 3. SpacesChanged: reordering Spaces changes Targets.SpaceIds order.
         var reordered = device.Send(new ReorderSpaces(device.Workspace, [f.Space, f.Third, f.Second]));
         Assert.Contains(reordered, change => change is SpacesChanged);
-        Assert.Equal([f.Third, f.Second], Ask(f.C5, [f.C5], []).Targets.SpaceIds);
+        Assert.Equal([f.Third, f.Second], Ask().Targets.SpaceIds);
 
         // 4. WorkspaceChanged: marking a Space pending deletion removes it from Targets.SpaceIds.
         var deleting = device.Send(new BeginDeletingSpace(device.Workspace, window, f.Third, Guid.NewGuid()));
         Assert.Contains(deleting, change => change is WorkspaceChanged);
-        Assert.Equal([f.Second], Ask(f.C5, [f.C5], []).Targets.SpaceIds);
+        Assert.Equal([f.Second], Ask().Targets.SpaceIds);
 
         // 5. SpaceSettingsChanged: requiring authentication locks the Space and refuses the lift.
         var guarded = device.Send(new SetSpaceAccess(device.Workspace, f.Space, SpaceAccessPolicy.DeviceOwnerAuthentication));
         Assert.Contains(guarded, change => change is SpaceSettingsChanged);
-        Assert.IsType<SpaceLocked>(Ask(f.C5, [f.C5], []).Targets.Refusal);
+        Assert.IsType<SpaceLocked>(Ask().Targets.Refusal);
 
         // 6. SpaceLockChanged: unlocking the Space restores lift targets.
         var request = Guid.NewGuid();
         var began = device.Send(new BeginUnlockingSpace(device.Workspace, f.Space, request));
         var unlocked = device.Send(new FinishUnlockingSpace(f.Space, request, Authenticated: true));
         Assert.Contains(began.Concat(unlocked), change => change is SpaceLockChanged);
-        Assert.Null(Ask(f.C5, [f.C5], []).Targets.Refusal);
+        Assert.Null(Ask().Targets.Refusal);
 
         // 7. WindowChanged: showing another tab changes Targets.Split.TabId, and showing another Space refuses with SelectionChanged.
         var shownTab = device.Send(new ShowTab(window, f.Space, f.C2));
         Assert.Contains(shownTab, change => change is WindowChanged);
-        Assert.Equal(f.C2, Ask(f.C5, [f.C5], []).Targets.Split!.TabId);
+        Assert.Equal(f.C2, Ask().Targets.Split!.TabId);
         var shownSpace = device.Send(new ShowSpace(window, f.Second));
         Assert.Contains(shownSpace, change => change is WindowChanged);
-        Assert.IsType<SelectionChanged>(Ask(f.C5, [f.C5], []).Targets.Refusal);
+        Assert.IsType<SelectionChanged>(Ask().Targets.Refusal);
 
         // 8. WindowClosed: closing the window refuses the query with WindowNotOpen.
         var closedWindow = device.Send(new CloseWindow(window));
         Assert.Contains(closedWindow, change => change is WindowClosed);
-        Assert.IsType<WindowNotOpen>(Assert.Throws<Rejected>(() => Ask(f.C5, [f.C5], [])).Rejection);
+        Assert.IsType<WindowNotOpen>(Assert.Throws<Rejected>(() => Ask()).Rejection);
 
         // 9. WorkspaceClosed: closing the workspace refuses the query with UnknownWorkspace even from an open window.
         var otherWorkspace = device.Attach(new OrderSpace().Session);
@@ -397,7 +419,7 @@ public sealed class SidebarDropTests {
         var closedWorkspace = device.Send(new CloseWorkspace(device.Workspace));
         Assert.Contains(closedWorkspace, change => change is WorkspaceClosed);
         Assert.IsType<UnknownWorkspace>(Assert.Throws<Rejected>(() =>
-            device.Query(new PrepareSidebarLift(device.Workspace, otherWindow, f.Space, f.C5, [f.C5], []))).Rejection);
+            device.Query(lift with { WindowId = otherWindow })).Rejection);
     }
 
     /// While a window shows the Space manager it presents every Space: a lift
@@ -424,8 +446,10 @@ public sealed class SidebarDropTests {
 
         device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, Picking(f.C2),
             new SidebarListGap(TabPlacement.Current, null, f.SecondTab, f.Second)));
-        device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, new([], [f.Open], [f.C3]),
-            new SidebarListGap(TabPlacement.Current, null, f.ThirdTab, f.Third)));
+        var plan = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space,
+            device.Authority.Current.Spaces[0].ProfileId, new CarriedFolder(f.Open)));
+        var placed = Assert.Single(device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, plan.Picks.Selection,
+            new SidebarListGap(TabPlacement.Current, null, f.ThirdTab, f.Third), plan.Source)).OfType<SidebarLiftPlaced>());
         device.Send(new PlaceSidebarLift(device.Workspace, window, f.Second, Picking(f.SecondTab),
             new SidebarListGap(TabPlacement.Pinned, null, f.P2, f.Space)));
 
@@ -433,6 +457,9 @@ public sealed class SidebarDropTests {
         Assert.Equal([f.C2], spaces[1].Tabs.Select(tab => tab.Id));
         Assert.Equal([f.P1, f.SecondTab, f.P2], spaces[0].Tabs.Where(tab => tab.Placement == TabPlacement.Pinned).Select(tab => tab.Id));
         var moved = Assert.Single(spaces[2].Folders);
+        Assert.Equal([new CarryRowId(SidebarRowKind.Folder, moved.Id)], placed.Rows);
+        Assert.Equal(SidebarSelection.None, placed.Selection);
+        Assert.Equal((f.Third, spaces[2].ProfileId), (placed.SpaceId, placed.ProfileId));
         Assert.Equal([moved.Id, f.ThirdTab], spaces[2].Sidebar.Lists.Single(list => list.Section == TabPlacement.Current
             && list.FolderId is null).Rows.Select(row => row.Id));
         Assert.Equal(moved.Id, spaces[2].Tabs.Single(tab => tab.Id == f.C3).FolderId);

@@ -185,7 +185,7 @@ internal sealed class TabReopening {
                 return;
             }
         } else {
-            turn.Changes.Publish(new PlatformActionRequested(windowId, new LoadHostTab(tab.SpaceId, tab.TabId)));
+            turn.Changes.Publish(new TabPageLoadRequested(workspaceId, windowId, tab.SpaceId, tab.TabId));
         }
         loading[tab] = new(turn.App.After(LoadLimit, later => {
             Finish(tab);

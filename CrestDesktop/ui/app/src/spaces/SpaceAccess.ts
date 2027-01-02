@@ -66,8 +66,13 @@ export class SpaceAccess {
 
     /** Whether this process may not show the Space, as the core now holds it. A view can keep an older copy. */
     public isLocked(core: CrestCore, space: SpaceState): boolean {
-        const held = [...core.state.workspaces.values()].flatMap((workspace) => workspace.spaces.get(space.id) ?? []);
-        return (held.length > 0 ? held : [space]).some((current) => current.isLocked);
+        let found = false;
+        for (const workspace of core.state.workspaces.values()) {
+            const current = workspace.spaces.get(space.id);
+            if (current?.isLocked) return true;
+            if (current) found = true;
+        }
+        return !found && space.isLocked;
     }
 
     /** Whether the core is waiting for owner verification, optionally for this Space. */

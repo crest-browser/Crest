@@ -12,6 +12,7 @@ struct BrowserPlatformTabPromotionSourceModifier: ViewModifier {
     var usesNativeNavigationTransition = false
     var isEnabled = true
     var outset: CGFloat = 0
+    var cornerRadius: CGFloat = 0
 
     func body(content: Content) -> some View {
         content

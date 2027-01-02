@@ -28,12 +28,6 @@ struct BrowserSidebarSplitGroupRowConfiguration {
     /// pointer needs no room for.
     let fitsOneRow: Bool
 
-    var spaceID: UUID { assignment.spaceID }
-    var profileID: UUID { assignment.profileID }
-    var browser: BrowserStore { context.browser }
-    var spaceAccess: BrowserSpaceAccessController { context.spaceAccess }
-    var capabilities: BrowserInteractionCapabilities { context.capabilities }
-
     var metrics: BrowserSidebarSplitGroupRowMetrics {
         capabilities.splitGroupRowMetrics
     }
@@ -143,24 +137,6 @@ struct BrowserSidebarSplitGroupRowConfiguration {
         )
     }
 
-    /// Inactive pages retain their normal control appearance while commands
-    /// remain guarded by the live selected Space below.
-    var isAvailableForDisplay: Bool {
-        guard let spacePresentation else { return isCurrentAndUnlocked }
-        return spacePresentation.isAvailable(matching: assignment) && holdsMembers
-    }
-
-    /// Every mutation this row offers is refused unless the window shows the
-    /// Space the row was drawn for, unlocked, and the Space still holds the
-    /// group.
-    var isCurrentAndUnlocked: Bool {
-        context.isCurrent(assignment) && holdsMembers
-    }
-
-    private var holdsMembers: Bool {
-        members.contains { context.space.tabs.contains($0.id) }
-    }
-
     // MARK: - Initializers
 
     init(
@@ -219,17 +195,20 @@ struct BrowserSidebarSplitGroupRowInteractionContext {
     let isRenaming: Bool
     let draftTitle: Binding<String>
     let isChoosingIcon: Binding<Bool>
+    let isChoosingColor: Binding<Bool>
     let tint: Binding<BrandColor>
     /// Lists the split's tabs under its header, or puts them back into one
     /// row.
     let toggleCollapse: () -> Void
     let closeSplit: @MainActor () -> Void
     let beginRenaming: () -> Void
-    let beginChangingIcon: () -> Void
-    let beginChangingTint: () -> Void
     let setEmojiIcon: (String) -> Void
     let resetIcon: () -> Void
     let commitTitle: () -> Void
     let cancelTitleEditing: () -> Void
     let resetTint: () -> Void
+}
+
+extension BrowserSidebarSplitGroupRowConfiguration: BrowserSidebarRowConfiguration {
+    var isInSpace: Bool { members.contains { context.space.tabs.contains($0.id) } }
 }

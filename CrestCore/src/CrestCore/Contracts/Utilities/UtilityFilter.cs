@@ -11,6 +11,8 @@ namespace CrestCore.Contracts;
 public sealed class UtilityFilter {
     #region Static Variables
 
+    /// The original unfiltered choice keeps its wire tag. A list with no
+    /// chips now includes everything.
     public static readonly UtilityFilter Everything = new(name: "all", title: "All", symbol: "line.3.horizontal.decrease",
         passes: (_, _) => true);
 
@@ -51,8 +53,6 @@ public sealed class UtilityFilter {
 
     internal static IReadOnlyList<UtilityFilter> Archive { get; } =
         [ArchiveClosed, ArchiveAutomatic, ArchiveSynced, ArchiveQuickWindow];
-
-    internal static IReadOnlyList<UtilityFilter> Recent { get; } = [RecentToday, RecentPastWeek, RecentPastMonth];
 
     internal static IReadOnlyList<UtilityFilter> Downloads { get; } =
         [DownloadsInProgress, DownloadsFinished, DownloadsNeedsAttention];
@@ -106,9 +106,15 @@ public sealed class UtilityFilter {
     /// Whether the list includes `entry` under `calendar`.
     internal bool Includes(UtilityEntry entry, UtilityCalendar calendar) => passes(entry, calendar);
 
-    /// When `entry` grows too old for this filter, or null when age alone
-    /// never takes it out, as for a filter midnight ends.
-    internal DateTimeOffset? Expiry(UtilityEntry entry, UtilityCalendar calendar) => expiry?.Invoke(entry, calendar);
+    /// A rolling filter brings the next refresh forward when a record grows
+    /// too old before then. Other filters need no scan.
+    internal DateTimeOffset RefreshBy(DateTimeOffset next, IReadOnlyList<UtilityEntry> entries, UtilityCalendar calendar) {
+        if (expiry is null) return next;
+        foreach (var entry in entries) {
+            if (expiry(entry, calendar) is { } at && at > calendar.Now && at < next) next = at;
+        }
+        return next;
+    }
 
     private static UtilityFilter ForArchive(ArchiveFilterGroup group) => new(
         name: $"archive.{group.Name}",

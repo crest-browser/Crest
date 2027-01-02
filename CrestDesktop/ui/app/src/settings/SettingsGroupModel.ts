@@ -3,7 +3,7 @@ import { motion } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
 import type { SettingsControlView } from "./SettingsControlView";
-import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+import type { SettingsPageModel } from "./SettingsPageModel";
 
 // #region Types
 
@@ -15,14 +15,7 @@ export interface SettingsGroupRow {
 
 // #endregion
 
-/**
- * One group of a Settings page the core describes, as the Mac's grouped form
- * draws a section: its heading, its rows, each by the component its control
- * takes, the note under it, which is the core's, or else the line a row
- * drawn by hand adds there, as the default browser's status does, and the one
- * Reset on its header, as the Mac's `CrestSettingsGroup`, which keeps its
- * place on a titled header and shows while the core answers one.
- */
+/** The core supplies the section. A host can add a live status below its rows. */
 export class SettingsGroupModel {
     // #region Static Variables
 
@@ -48,11 +41,12 @@ export class SettingsGroupModel {
 
     /** The note under the group, where it has one. */
     public get footer(): string | undefined {
-        return (
-            this.section.footer ??
-            this.rows.map((entry) => entry.view.footnote?.text).find((text) => text !== undefined && text !== null) ??
-            undefined
-        );
+        if (this.section.footer !== null) return this.section.footer;
+        for (const { view } of this.rows) {
+            const text = view.footnote?.();
+            if (text != null) return text;
+        }
+        return undefined;
     }
 
     /** Whether every row of the group is disabled by the core, so the whole group waits. */
@@ -106,7 +100,7 @@ export class SettingsGroupModel {
 
     /** Puts back every row of the group that moved, as its Reset commits. */
     public reset(): void {
-        if (this.section.reset) this.page.commit(this.section.reset);
+        if (this.section.reset) this.page.commits.commit(this.section.reset);
     }
 
     // #endregion

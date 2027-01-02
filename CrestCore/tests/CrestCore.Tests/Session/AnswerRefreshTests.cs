@@ -5,6 +5,7 @@ using CrestCore.Contracts;
 using Xunit;
 
 using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SetupFixtures;
 
 namespace CrestCore.Tests;
 
@@ -41,11 +42,15 @@ public sealed class AnswerRefreshTests {
         Assert.Equal(typeof(RefreshedByAttribute).Assembly.GetTypes().Where(type => type.IsDefined(typeof(RefreshedByAttribute))).ToHashSet(),
             held.Select(answer => answer.Question).ToHashSet());
 
+        Send(new StartSetup(workspace, SetupEntry.FirstRun), new AddSetupSpace(Guid.NewGuid()),
+            new OfferImportSources([ImportSource.Arc]), new SelectImportSource(ImportSource.Arc),
+            new ReviewImport(ImportSource.Arc, ReadSpaces(ImportedSpace("Reading", ImportedTab("https://news.example/"))), []));
+
         var origin = new SiteOrigin("https", "news.example", 443);
         Send(new SetSpaceIdentity(workspace, space, "Renamed", settings.Symbol, settings.Accent),
             new SetSpaceBranding(workspace, space, SpaceHouse.Dragon.Look),
             new SetSpaceRecordRetention(workspace, space, DataRetentionCategory.Archive, DataRetention.OneYear),
-            new SetSpaceDownloads(new SpaceDownloadPreferences(space, AsksWhereToSave: true, Folder: null)),
+            new SetSpaceAsksWhereToSave(space, true),
             new DecideSitePermission(space, origin, SitePermission.Camera, null, SitePermissionDecision.DenyPersistently),
             new SetAppearanceNumber(AppearanceNumber.DarkSpaceDimming, 0.6),
             new SetAppearanceSwitch(AppearanceSwitch.AllowsFloatingSidebar, false),
@@ -67,11 +72,13 @@ public sealed class AnswerRefreshTests {
             new SetFilterList(FilterList.EasyListItaly, true), new SetCustomFilters("||news.example^$removeparam=id"),
             new SetSiteContentBlocking(space, origin, false));
 
+        var visit = device.Send(new ShowWindowLibrary(window, space, profile, UtilitySurface.Downloads))
+            .OfType<LibraryDraftChanged>().Single().Draft.Visit;
         var download = Guid.NewGuid();
         Send(new BeginDownload(download, profile, "Notes.txt", device.Clock.Now, IsAcknowledged: false),
             new SetDownloadDestination(download, Path.Combine(Path.GetTempPath(), "Notes.txt"), "Notes.txt"),
             new RecordDownloadTransfer(download, new DownloadTelemetry(400, 1000, 100, 6, IsPaused: false), 0.4),
-            new AcknowledgeDownloads(profile), new CancelDownload(download, "Canceled."), new RemoveDownload(download));
+            new AcknowledgeDownloads(visit), new CancelDownload(download, "Canceled."), new RemoveDownload(download));
 
         var (second, folder) = (Guid.NewGuid(), Guid.NewGuid());
         Send(new TogglePin(workspace, space, tab), new TogglePin(workspace, space, tab), Opening(second, "https://essays.example/", shows: false), new RenameTab(workspace, space, second, "Elsewhere"),
@@ -130,11 +137,15 @@ public sealed class AnswerRefreshTests {
             device.Hold(new CommandReadings(ContextFor(window) with { PageFacts = new CommandPageFacts(HasDocument: true) })),
             device.Hold(new DimmedSpaces(workspace)),
             device.Hold(new DownloadBadge(profile)),
-            device.Hold(new FindShortcuts("unassigned", ShortcutFilter.Everything)),
+            device.Hold(new BlockingSiteSettings("")),
+            device.Hold(new NextFilterCheck()),
             device.Hold(new PreparedCopiedLink("https://news.example/?utm_source=mail&id=7", "News")),
-            device.Hold(new PrepareSidebarLift(workspace, window, space, tab, [tab], [])),
+            device.Hold(new PrepareSidebarLift(workspace, window, space, profile, new CarriedTab(tab))),
+            device.Hold(new ReadShortcutSettings("", ShortcutFilter.Changed, Keys: null, Keeping: null)),
             device.Hold(new SettingsCatalog()),
             device.Hold(new SiteControls(window, page, HasCertificate: false)),
+            device.Hold(new SetupImportList(workspace)),
+            device.Hold(new SetupSpaceList(workspace)),
             device.Hold(new TaskbarDownloads()),
             device.Hold(new WaitingQuestions()),
             device.Hold(new WebsiteDataRemoval(workspace, space, Guid.NewGuid())),
@@ -142,8 +153,9 @@ public sealed class AnswerRefreshTests {
             device.Hold(new WorkspaceAllowsProtectedExport(workspace)),
             .. new[] { "", "e" }.Select(text => device.Hold(new PaletteMatches(new(window, space, tab, page, PaletteSurface.Location), text,
                 new PaletteUnfiltered(), AllowsCompletion: true, Pasteboard: null, Remote: null))),
-            .. UtilitySurface.All.Select(surface => device.Hold(new UtilityList(workspace, space, surface, UtilityFilter.Everything, "",
-                now, midnight, midnight.AddDays(1), UtcOffsetMinutes: 0))),
+            device.Hold(new LibraryFilterOptions(workspace, space, UtilitySurface.Library, LibraryField.Website, "", false, null)),
+            .. UtilitySurface.All.Select(surface => device.Hold(new UtilityList(workspace, space, surface,
+                now, midnight, midnight.AddDays(1), UtcOffsetMinutes: 0, Visit: null))),
             .. new[] { SettingsDestination.General, SettingsDestination.Tabs, SettingsDestination.Search, SettingsDestination.LookAndFeel,
                 SettingsDestination.Links, SettingsDestination.Shortcuts, SettingsDestination.Privacy, SettingsDestination.AdBlocking,
                 SettingsDestination.Advanced, SettingsDestination.FeatureFlags, SettingsDestination.MoreCustomization }

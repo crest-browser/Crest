@@ -18,6 +18,7 @@ import { ShortcutKeys } from "../core/ShortcutKeys";
 import type { Session } from "../Session";
 import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
+import { WindowMenuReplies } from "../shell/ContextMenu/WindowMenuReplies";
 import { HeldModifiers } from "../shell/HeldModifiers.svelte";
 import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { SidebarCommandContext } from "../shell/Sidebar/SidebarCommandContext";
@@ -183,7 +184,11 @@ export class PracticeWindowModel {
         );
         this.sidebar.keysActHere = false;
         const context = new SidebarCommandContext(this.session, this.sidebar);
-        this.menus = new SidebarMenus(this.session, this.sidebar, new CoreMenuPresenter(this.session, context, layer));
+        this.menus = new SidebarMenus(
+            this.session,
+            this.sidebar,
+            new CoreMenuPresenter(this.session, context, layer, new WindowMenuReplies(this.session, this.sidebar)),
+        );
         const performer = new PracticeActionPerformer(this.sidebar, new WindowClipboard(this.session.shell));
         $effect(() =>
             this.session.core.state.platformActions.attach(this.session.windowId, performer, PracticeWindowModel.focus),

@@ -1,11 +1,83 @@
 <script lang="ts">
-    import type { SettingsRow } from "@crest/contracts";
+    import { LinkRouteLabel, type SettingsRow, SpaceWell } from "@crest/contracts";
 
-    import type { LinkRoutes } from "./LinkRoutes";
-    import LinkRoutingSection from "./LinkRoutingSection.svelte";
+    import SymbolIcon from "../SymbolIcon.svelte";
+    import { Button, Picker, Row, Toggle } from "./controls";
+    import { LinkRoutingModel } from "./LinkRoutingModel.svelte";
+    import type { SettingsPageModel } from "./SettingsPageModel";
 
-    /** Links' routes, which the core leaves to the platform (`SettingsSurface.linkRoutes`), inside the Routing group. */
-    let { routes }: { row: SettingsRow; routes: LinkRoutes } = $props();
+    let { page, routeID }: { row: SettingsRow; page: SettingsPageModel; routeID: () => string } = $props();
+    const routes = $derived(page.content?.routing);
+    const routing = $derived(routes && new LinkRoutingModel(routes, page.commits, routeID));
+    const uid = $props.id();
 </script>
 
-<LinkRoutingSection {routes} />
+{#if routing}
+    {#each routing.current as route, index (route.id)}
+        <Toggle
+            title={LinkRouteLabel.enableRoute.text}
+            checked={route.isEnabled}
+            onChange={(isEnabled) => routing.edit(route.id, { isEnabled })}
+        />
+        <Picker
+            title={LinkRouteLabel.url.text}
+            value={route.match}
+            choices={LinkRoutingModel.matches}
+            onChange={(match) => routing.edit(route.id, { match })}
+        />
+        <Row title={SpaceWell.pattern.title} htmlFor={uid + "-pattern-" + route.id}>
+            <input
+                id={uid + "-pattern-" + route.id}
+                class="settings-route-pattern"
+                type="text"
+                value={route.pattern}
+                onchange={(event) => routing.edit(route.id, { pattern: event.currentTarget.value })}
+                onkeydown={(event) => routing.finishPattern(event)}
+            />
+        </Row>
+        <Picker
+            title={LinkRouteLabel.openInSpace.text}
+            value={route.destinationSpaceId}
+            choices={routing.destinations}
+            onChange={(destinationSpaceId) => routing.edit(route.id, { destinationSpaceId })}
+        />
+        <Toggle
+            title={LinkRouteLabel.includeInternalLinks.text}
+            checked={route.includesInternalLinks}
+            onChange={(includesInternalLinks) => routing.edit(route.id, { includesInternalLinks })}
+        />
+        <Row title={LinkRouteLabel.routeActions.text}>
+            <button
+                class="settings-icon-button"
+                aria-label={LinkRouteLabel.moveRouteUp.text}
+                disabled={!routing.canMoveUp(index)}
+                onclick={() => routing.move(route.id, -1)}
+            >
+                <SymbolIcon name="arrow.up" size={14} />
+            </button>
+            <button
+                class="settings-icon-button"
+                aria-label={LinkRouteLabel.moveRouteDown.text}
+                disabled={!routing.canMoveDown(index)}
+                onclick={() => routing.move(route.id, 1)}
+            >
+                <SymbolIcon name="arrow.down" size={14} />
+            </button>
+            <button
+                class="settings-icon-button"
+                aria-label={LinkRouteLabel.deleteRoute.text}
+                onclick={() => routing.remove(route.id)}
+            >
+                <SymbolIcon name="trash" size={14} />
+            </button>
+        </Row>
+    {:else}
+        <Row title={LinkRouteLabel.noRoutes.text} />
+    {/each}
+    <div class="settings-row">
+        <Button onClick={() => routing.add()}>
+            <SymbolIcon name="plus" size={13} />
+            {LinkRouteLabel.newRoute.text}
+        </Button>
+    </div>
+{/if}

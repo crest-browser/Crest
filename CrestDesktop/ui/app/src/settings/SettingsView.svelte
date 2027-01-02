@@ -83,13 +83,13 @@
                 {#if model.overWindow.length > 0}
                     <div class="settings-nav-gap"></div>
                     <div class="settings-nav-list" role="list">
-                        {#each model.overWindow as row (row.id)}
+                        {#each model.overWindow as row (row.identifier)}
                             <div role="listitem" class="settings-nav-item">
                                 <button
                                     type="button"
                                     class="settings-nav-row"
-                                    data-testid={row.id}
-                                    onclick={() => row.open()}
+                                    data-testid={row.identifier}
+                                    onclick={() => model.source.commands.run(row.command)}
                                     {@attach CommandTooltip.of(() => ({ command: row.command, title: row.help }))}
                                 >
                                     <span class="settings-nav-symbol settings-over-window-symbol">
@@ -178,7 +178,6 @@
                                 navigation={model.navigation}
                                 space={source.shownSpace}
                                 question={model.question}
-                                prepared={model.navigation.preparedPage}
                             />
                         </div>
                     </div>

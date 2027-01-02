@@ -43,16 +43,18 @@ final class BrowserContentBlockingTests: XCTestCase {
             )
 
             let space = try XCTUnwrap(SessionState.Seed.preview.spaces.first)
-            let browser = BrowserStore.hostingPages(.preview)
+            let provider = StubContentRuleListProvider(generations: [[crestRuleList]])
+            let browser = BrowserStore.hostingPages(.preview, core: .hostingPages(contentRuleLists: provider))
             // A popup shares its opener's user content controller, so it holds
             // rule lists Crest did not install.
             let opener = try XCTUnwrap(
                 browser.openWebKitPage(in: space.id, for: try XCTUnwrap(space.tabs.first).id))
             defer { opener.core.release(keepingState: false) }
+            await opener.webKit.binding?.contentRules.prepare()
             let configuration = BrowserPageConfiguration.make(
                 forProfile: space.profileID,
                 websiteDataStore: .nonPersistent(),
-                contentRuleList: crestRuleList
+                contentRuleLists: [crestRuleList]
             )
             configuration.userContentController.add(extensionRuleList)
             let page = try XCTUnwrap(
@@ -69,8 +71,7 @@ final class BrowserContentBlockingTests: XCTestCase {
                         permissionCenter: BrowserSitePermissionCenter(),
                         spaceID: space.id,
                         profileID: space.profileID,
-                        spaceName: space.settings.name,
-                        contentRuleList: crestRuleList
+                        spaceName: space.settings.name
                     )
                 })
             defer { page.release(keepingState: false) }
@@ -194,6 +195,25 @@ final class BrowserContentBlockingTests: XCTestCase {
         // The update did not compile.
         XCTAssertNotNil(rules.errorDescription)
         XCTAssertEqual(rules.ruleLists(for: .balanced), [inForce])
+    }
+
+    func testAPageWaitsForTheFirstRulesOnlyAMoment() async throws {
+        let store = try isolatedRuleListStore()
+        defer { store.remove() }
+        let list = try await BrowserContentRuleListCompiler.compile(
+            identifier: "com.pauldavis.crest.tests.late.\(UUID().uuidString)",
+            source: blockingRuleSource(matching: "tracker\\.js$"),
+            store: store.store
+        )
+        let provider = StubContentRuleListProvider(generations: [[list]], delay: .milliseconds(500))
+        let rules = WebKitContentRules(provider: provider)
+
+        await rules.prepare(within: .milliseconds(20))
+        XCTAssertTrue(rules.isAwaitingFirstLists)
+
+        // The compile the page stopped waiting for still ends.
+        await rules.prepare()
+        XCTAssertEqual(rules.ruleLists(for: .balanced), [list])
     }
 
     private func isolatedRuleListStore() throws -> IsolatedRuleListStore {
@@ -360,15 +380,18 @@ private struct TrackerDocuments {
 @MainActor
 private final class StubContentRuleListProvider: BrowserContentRuleListProviding {
     private let generations: [[WKContentRuleList]?]
+    private let delay: Duration
     private var requestCount = 0
 
-    init(generations: [[WKContentRuleList]?]) {
+    init(generations: [[WKContentRuleList]?], delay: Duration = .zero) {
         precondition(!generations.isEmpty)
         self.generations = generations
+        self.delay = delay
     }
 
     func balancedRuleLists() async throws -> [WKContentRuleList] {
         defer { requestCount += 1 }
+        if delay > .zero { try await Task.sleep(for: delay) }
         guard let generation = generations[min(requestCount, generations.count - 1)] else {
             throw BrowserContentBlockingError.compilationFailed
         }

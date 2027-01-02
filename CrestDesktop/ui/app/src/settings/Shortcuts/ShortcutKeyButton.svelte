@@ -1,19 +1,18 @@
 <script lang="ts">
-    import { SettingsLabel, TextFormat } from "@crest/contracts";
+    import { SettingsLabel, type ShortcutSettingsRow, TextFormat } from "@crest/contracts";
 
     import { ShortcutKeys } from "../../core/ShortcutKeys";
     import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import KeyCaps from "../../keys/KeyCaps.svelte";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import type { ShortcutSettingsRow } from "./ShortcutSettingsRow";
     import type { ShortcutsModel } from "./ShortcutsModel.svelte";
 
     /** The one button that is a row's keys: pressing it waits for new ones in its place. */
     let { row, model }: { row: ShortcutSettingsRow; model: ShortcutsModel } = $props();
 
     const recording = $derived(model.recording?.rowId === row.id ? model.recording : null);
-    const prompt = $derived(recording ? model.promptOf(row, recording) : null);
+    const prompt = $derived(recording?.prompt);
     const label = $derived(TextFormat.shared.format(SettingsLabel.shortcutForCommand.text, [row.title]));
     const unspelled = $derived((row.differs ? SettingsLabel.numbersDiffer : SettingsLabel.noShortcut).text);
     const value = $derived(prompt ?? (ShortcutKeys.spokenText(row.caps) || unspelled));
