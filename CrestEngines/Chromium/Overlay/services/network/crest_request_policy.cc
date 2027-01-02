@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "base/logging.h"
+#include "build/build_config.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "net/url_request/url_request.h"
@@ -157,6 +158,11 @@ bool BlocksRequest(const net::URLRequest& request, const GURL& url) {
   if (std::ranges::contains(kDirected, annotation, &Annotation::hash_value)) {
     return false;
   }
+#if BUILDFLAG(IS_MAC)
+  if (annotation == Annotation("fedcm").hash_value && url.SchemeIs("https")) {
+    return false;
+  }
+#endif
   for (const Service& service : kServices) {
     if (service.annotation.hash_value == annotation && Matches(host, service.host)) {
       return false;

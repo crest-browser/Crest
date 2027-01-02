@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "fedcm-active-dialog",
+      "category": "new",
+      "message": "Added support for signing in with FedCM on websites that offer it. Thanks to Alex Bondarevskyi (@Alex-Bond).",
+      "platforms": ["mac"]
+    }
+  ]
+}

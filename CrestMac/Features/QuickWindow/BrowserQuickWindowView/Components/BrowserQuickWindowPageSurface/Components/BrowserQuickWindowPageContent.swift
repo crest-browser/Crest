@@ -13,7 +13,7 @@ struct BrowserQuickWindowPageContent: View {
                     page: page,
                     browser: model.browser,
                     pages: pages,
-                    isQuickWindowPage: true
+                    isInSinglePageWindow: true
                 )
                 .environment(\.spaceChromeAccent, model.spaceModel?.settings.paint.primary.color)
             } else if model.window.lease?.wasReleasedForMemoryPressure == true {

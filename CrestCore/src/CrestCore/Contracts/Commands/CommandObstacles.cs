@@ -85,6 +85,17 @@ public sealed record UnavailableInQuickWindow : Rejection {
     #endregion
 }
 
+/// A provider popup has no tabs or editable location.
+public sealed record UnavailableInPopupWindow : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "This doesn’t work in a popup window.";
+
+    #endregion
+}
+
 /// An extension's popup has the keyboard, which keeps its own keys.
 public sealed record UnavailableInExtensionPopup : Rejection {
     #region Variables

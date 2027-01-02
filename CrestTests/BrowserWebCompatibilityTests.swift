@@ -234,11 +234,11 @@ final class BrowserWebCompatibilityTests: XCTestCase {
         // The window closed, but its pool, whose view had installed a way to
         // open Quick Windows, is still alive when the window opens again.
         let closed = openWindow()
-        closed.pages.popupWindowPresenter = { quickWindows.open($0) }
+        closed.pages.quickWindowPresenter = { quickWindows.open($0) }
         closed.pages.releaseWindowPresentation()
         closed.browser.close()
         let window = openWindow()
-        window.pages.popupWindowPresenter = { quickWindows.open($0) }
+        window.pages.quickWindowPresenter = { quickWindows.open($0) }
         quickWindows.registry.register(window.pages, browser: window.browser, for: windowID)
 
         do {

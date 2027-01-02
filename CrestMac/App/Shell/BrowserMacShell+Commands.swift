@@ -61,8 +61,7 @@ extension BrowserMacShell {
         // inspector's keys pressed in its own window close it, as they do
         // where it is docked, unless they are keys its fields edit with. Keys
         // still held from bringing it forward leave it open.
-        let context = windows.activeContext
-        guard context != nil || windows.isQuickWindowKey else {
+        guard let actions = windows.pageActions(showing: NSApp.keyWindow) else {
             guard let command = application.shortcuts.command(for: event, isEnabled: { $0 == .showWebInspector }),
                 !application.shortcuts.yieldsToTextEditing(command), windows.isInspectorWindowKey
             else { return false }
@@ -89,7 +88,6 @@ extension BrowserMacShell {
         // extension's binding in the Space of the page in front: a key Quick
         // Window's page, a Peek, or the active tab. It goes ahead of the page,
         // as an extension's shortcut expects.
-        let actions = windows.keyActions
         guard actions.passesUnclaimedKeys, let page = actions.commandPage else { return false }
         return engineHost.handleUnclaimedShortcut(event, page: page)
     }

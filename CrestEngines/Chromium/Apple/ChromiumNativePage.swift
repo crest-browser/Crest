@@ -30,6 +30,7 @@
         /// Crest's own drag of a link out of the page.
         weak var linkDrag: BrowserLinkDragController?
         private var host: (any CrestMacShell)? { engine?.host }
+        var isIdentityProviderPopup: Bool { host?.isFedCmPopup(pageID) == true }
         private var created = false
         /// Whether the engine shows the page now, as this page last asked it
         /// to, so a surface that joins its window and its host at once, or a

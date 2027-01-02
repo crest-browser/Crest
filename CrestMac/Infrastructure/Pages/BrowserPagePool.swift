@@ -9,9 +9,8 @@ import os
 final class BrowserPagePool: BrowserPageOwner {
     // MARK: - Static Variables
 
-    /// How long a window a page asked for waits for its Quick Window to take
-    /// its page before the page goes.
-    private static let popupWindowWait: Duration = .seconds(30)
+    /// How long the host keeps a popup page for a Quick Window to adopt.
+    private static let quickWindowAdoptionTimeout: Duration = .seconds(30)
     @ObservationIgnored private static let lifecycleSignposter = DiagnosticLog.webKitLifecycle.signposter
 
     // MARK: - Variables
@@ -86,10 +85,10 @@ final class BrowserPagePool: BrowserPageOwner {
     @ObservationIgnored private let workspaceKind: WorkspaceKind
     @ObservationIgnored let usesEphemeralWebsiteDataStores: Bool
     @ObservationIgnored private let dialogPresenter: BrowserDialogPresenter
-    /// Opens a Quick Window over this pool's window for a window a page asked for.
-    /// The window's presentation installs it. Without one, such a page has
-    /// nowhere to show and goes.
-    @ObservationIgnored var popupWindowPresenter: ((BrowserQuickWindowRequest) -> Void)?
+    /// Opens a Quick Window for page and extension popups.
+    @ObservationIgnored var quickWindowPresenter: ((BrowserQuickWindowRequest) -> Void)?
+    /// Shows a browser-controlled popup over the requesting view.
+    @ObservationIgnored var popupWindowPresenter: ((BrowserTransientPageLease, URL, NSView?) -> Void)?
     /// The window's transient browsing, which its pages open Peeks through and
     /// which says what Peeks it shows. Nil where nothing shows a Peek.
     @ObservationIgnored private weak var transientBrowsing: BrowserTransientBrowsingCoordinator?
@@ -742,27 +741,31 @@ final class BrowserPagePool: BrowserPageOwner {
         parked.release(keepingState: false)
     }
 
-    /// Hosts the page the core adopted for a window a page asked for, when
-    /// this pool routes that page now, and opens the Quick Window that shows
-    /// it over this window, which takes the page from the host every window
-    /// over the workspace shares. The page answers its navigations from now
-    /// on. The core names the opener's window, but a page another window shows
-    /// is routed there, and a pool left over from a window that closed under
-    /// the same identity routes nothing, so neither hosts it. A page no Quick
-    /// Window takes goes.
+    /// Only the pool currently routing the opener can adopt its new page.
+    /// A provider popup takes the page immediately. Ordinary web popups wait
+    /// in the shared host until their Quick Window takes them.
     private func popupWindowAdopted(_ adopted: OfferedWindowAdopted) {
         guard adopted.workspaceID == browser.window.workspaceID, routesPopupWindow(of: adopted) else { return }
         guard let opened = browser.core.engines.host(adopted.pageID) else { return }
-        guard let space = browser.spaceModel(adopted.spaceID), let present = popupWindowPresenter,
+        guard let space = browser.spaceModel(adopted.spaceID),
             let url = URL(address: adopted.url),
-            let page = makePage(space: space, presentation: .quickWindow, opened: opened)
+            let page = makePage(space: space, opened: opened)
         else {
-            DiagnosticLog.popups.notice("No Quick Window can show popup page \(adopted.pageID) over window \(windowID)")
+            DiagnosticLog.popups.notice("Cannot host popup page \(adopted.pageID) over window \(windowID)")
             opened.page.release(keepingState: false)
             return
         }
         page.markOpenedAsPopup()
-        guard host.keepPopupWindowPage(page) else {
+        if page.engineAdapter.isIdentityProviderPopup {
+            guard let present = popupWindowPresenter else {
+                page.release(keepingState: false)
+                return
+            }
+            let source = host.livePages.first { $0.corePage.id == adopted.sourcePageID }?.nativeView
+            present(adoptedPageLease(page, url: url, rebuild: { nil }, onUserActivity: {}), url, source)
+            return
+        }
+        guard let present = quickWindowPresenter, host.keepPopupWindowPage(page) else {
             page.release(keepingState: false)
             return
         }
@@ -771,7 +774,7 @@ final class BrowserPagePool: BrowserPageOwner {
                 url: url, spaceAssignment: BrowserSpaceRuntimeAssignment(space: space), targetWindowID: windowID,
                 openedPageID: adopted.pageID))
         Task { @MainActor [weak host] in
-            try? await Task.sleep(for: Self.popupWindowWait)
+            try? await Task.sleep(for: Self.quickWindowAdoptionTimeout)
             guard let page = host?.takePopupWindowPage(adopted.pageID) else { return }
             DiagnosticLog.popups.notice("No Quick Window took popup page \(adopted.pageID); it goes")
             page.release(keepingState: false)
@@ -805,11 +808,18 @@ final class BrowserPagePool: BrowserPageOwner {
             page.release(keepingState: false)
             return nil
         }
+        return adoptedPageLease(
+            page, url: url, rebuild: { [weak self] in self?.makePage(space: space, presentation: .quickWindow) },
+            onUserActivity: onUserActivity)
+    }
+
+    private func adoptedPageLease(
+        _ page: BrowserPage, url: URL, rebuild: @escaping () -> BrowserPage?, onUserActivity: @escaping () -> Void
+    ) -> BrowserTransientPageLease {
         let lease = BrowserTransientPageLease(
             page: page, url: url, contentBlockingPolicy: browser.core.state.contentBlockingPolicy,
             balancedContentRuleLists: contentBlocking.balancedRuleLists ?? [],
-            rebuild: { [weak self] in self?.makePage(space: space, presentation: .quickWindow) },
-            userActivity: onUserActivity, loadsURL: false)
+            rebuild: rebuild, userActivity: onUserActivity, loadsURL: false)
         host.keep(lease)
         return lease
     }

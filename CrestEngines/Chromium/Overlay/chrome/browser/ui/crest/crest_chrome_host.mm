@@ -839,6 +839,9 @@ using CrestChromiumUIStart = void (*)(id<CrestMacShell> shell, const crest_engin
                                       const crest_engine_pages_t* pages);
 
 @implementation CrestChromiumMacShell
+- (BOOL)isFedCmPopup:(NSUUID*)pageID {
+  return crest::IsFedCmPopup(PageContents(pageID));
+}
 - (NSView*)viewForPage:(NSUUID*)pageID {
   CHECK(NSThread.isMainThread);
   content::WebContents* contents = PageContents(pageID);

@@ -1,0 +1,363 @@
+# Crest: button-initiated FedCM on macOS. Chromium
+# keeps the account chooser, consent, input protection and provider popup.
+# AppKit supplies the parent for the modal. Passive prompts still need a
+# Chrome toolbar anchor and must not enter this path.
+--- a/content/public/browser/webid/federated_identity_api_permission_context_delegate.h
++++ b/content/public/browser/webid/federated_identity_api_permission_context_delegate.h
+@@ -35,6 +35,12 @@
+   virtual PermissionStatus GetApiPermissionStatus(
+       const url::Origin& relying_party_embedder) = 0;
+ 
++  // An embedder can support the button dialog without a passive prompt.
++  virtual PermissionStatus GetActiveApiPermissionStatus(
++      const url::Origin& relying_party_embedder) {
++    return GetApiPermissionStatus(relying_party_embedder);
++  }
++
+   // Records that the FedCM prompt was explicitly dismissed and places the
+   // permission under embargo for the passed-in |relying_party_embedder|.
+   virtual void RecordDismissAndEmbargo(
+--- a/content/browser/webid/request_handler.cc
++++ b/content/browser/webid/request_handler.cc
+@@ -327,7 +327,7 @@
+   FederatedApiPermissionStatus permission_status = GetApiPermissionStatus();
+ 
+   // A click lifts embargo and site settings, but not FedCM being unavailable,
+-  // as it is in Crest, which has no account chooser to show.
++  // including a presentation mode the embedder cannot show.
+   if (permission_status == FederatedApiPermissionStatus::BLOCKED_VARIATIONS ||
+       !CanBypassPermissionStatusCheck(req_->rp_mode(),
+                                       req_->mediation_requirement())) {
+@@ -2383,6 +2383,10 @@
+ 
+ FederatedApiPermissionStatus RequestHandler::GetApiPermissionStatus() {
+   CHECK(api_permission_delegate(), base::NotFatalUntil::M163);
++  if (req_ && req_->rp_mode() == RpMode::kActive) {
++    return api_permission_delegate()->GetActiveApiPermissionStatus(
++        GetEmbeddingOrigin());
++  }
+   return api_permission_delegate()->GetApiPermissionStatus(
+       GetEmbeddingOrigin());
+ }
+--- a/chrome/browser/webid/federated_identity_api_permission_context.h
++++ b/chrome/browser/webid/federated_identity_api_permission_context.h
+@@ -43,6 +43,8 @@
+   // content::FederatedIdentityApiPermissionContextDelegate:
+   content::FederatedIdentityApiPermissionContextDelegate::PermissionStatus
+   GetApiPermissionStatus(const url::Origin& relying_party_embedder) override;
++  PermissionStatus GetActiveApiPermissionStatus(
++      const url::Origin& relying_party_embedder) override;
+   void RecordDismissAndEmbargo(
+       const url::Origin& relying_party_embedder) override;
+   void RemoveEmbargoAndResetCounts(
+--- a/chrome/browser/webid/federated_identity_api_permission_context.cc
++++ b/chrome/browser/webid/federated_identity_api_permission_context.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/webid/federated_identity_api_permission_context.h"
+ 
+ #include "base/command_line.h"
++#include "build/build_config.h"
+ #include "chrome/browser/browser_features.h"
+ #include "chrome/browser/content_settings/cookie_settings_factory.h"
+ #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+@@ -37,14 +38,21 @@
+ content::FederatedIdentityApiPermissionContextDelegate::PermissionStatus
+ FederatedIdentityApiPermissionContext::GetApiPermissionStatus(
+     const url::Origin& relying_party_embedder) {
++  // Keep the API visible for compatibility, but do not enable passive
++  // prompts, user info or disconnect in Crest.
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane")) {
++    return PermissionStatus::BLOCKED_VARIATIONS;
++  }
++  return GetActiveApiPermissionStatus(relying_party_embedder);
++}
++
++PermissionStatus
++FederatedIdentityApiPermissionContext::GetActiveApiPermissionStatus(
++    const url::Origin& relying_party_embedder) {
+   if (!base::FeatureList::IsEnabled(features::kFedCm))
+     return PermissionStatus::BLOCKED_VARIATIONS;
+-  // Crest has no account chooser to show, so it refuses every FedCM request,
+-  // a click included, as a build with the feature off does. Pages keep the
+-  // API, as every Chromium build ships it: fingerprinting scripts read a
+-  // browser without it as tampered, and fraud checks then turn away the
+-  // person's sign-ins and payments.
+-  if (base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane")) {
++  if (!BUILDFLAG(IS_MAC) &&
++      base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane")) {
+     return PermissionStatus::BLOCKED_VARIATIONS;
+   }
+ 
+--- a/chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.cc
++++ b/chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.cc
+@@ -11,6 +11,7 @@
+ #include <utility>
+ #include <vector>
+ 
++#include "base/command_line.h"
+ #include "base/functional/bind.h"
+ #include "base/logging.h"
+ #include "base/memory/ptr_util.h"
+@@ -19,6 +20,7 @@
+ #include "base/metrics/histogram_macros.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/task/sequenced_task_runner.h"
++#include "build/build_config.h"
+ #include "chrome/browser/actor/actor_util.h"
+ #include "chrome/browser/net/system_network_context_manager.h"
+ #include "chrome/browser/ui/actions/chrome_action_id.h"
+@@ -47,6 +49,7 @@
+ #include "components/permissions/permission_request_data.h"
+ #include "components/permissions/permission_request_manager.h"
+ #include "components/tabs/public/tab_interface.h"
++#include "components/web_modal/web_contents_modal_dialog_host.h"
+ #include "components/web_modal/web_contents_modal_dialog_manager.h"
+ #include "content/public/common/content_features.h"
+ #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+@@ -67,6 +70,11 @@
+ #include "url/origin.h"
+ 
+ namespace {
++
++bool UsesCrestDialogHost() {
++  return BUILDFLAG(IS_MAC) &&
++         base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane");
++}
+ 
+ // We could have a situation where the WebContents with an actor task opens a
+ // popup which then triggers the dialog, so we need to check the opener.
+@@ -234,6 +242,12 @@
+       tab_accept_mouse_events_ =
+           inactive_event_controller->AcceptMouseEventsWhileWindowInactive();
+     }
++  }
++  if (UsesCrestDialogHost()) {
++    // AppKit supplies screen coordinates. Avoid installing the default
++    // bounds delegate, which looks up Chrome's primary Views widget.
++    params->get_dialog_bounds = base::BindRepeating(
++        &FedCmAccountSelectionView::GetDialogBounds, base::Unretained(this));
+   }
+   ShowDialog(GetDialogWidget(), std::move(params));
+ 
+@@ -484,7 +498,8 @@
+     blink::mojom::RpContext rp_context,
+     blink::mojom::RpMode rp_mode,
+     const content::IdentityProviderMetadata& idp_metadata) {
+-  if (!tab_) {
++  // The mismatch sheet only exists as a Chrome-anchored bubble.
++  if (!tab_ || UsesCrestDialogHost()) {
+     delegate_->OnDismiss(DismissReason::kOther);
+     return false;
+   }
+@@ -557,7 +572,9 @@
+     const std::string& idp_etld_plus_one,
+     blink::mojom::RpContext rp_context,
+     blink::mojom::RpMode rp_mode) {
+-  if (!tab_) {
++  if (!tab_ || (UsesCrestDialogHost() &&
++                (!tab_->IsActivated() || !tabs::TabDialogManager::From(tab_) ||
++                 !web_contents()->GetTopLevelNativeWindow()))) {
+     delegate_->OnDismiss(DismissReason::kOther);
+     return false;
+   }
+@@ -1306,6 +1323,11 @@
+     widget_delegate_ = std::make_unique<AccountSelectionModalDelegate>(
+         base::WrapUnique(views::AsViewClass<AccountSelectionModalView>(
+             parked_dialog_view_.release())));
++    // A child-modal Views widget requires a Views parent. Crest attaches
++    // the window in AppKit and TabDialogManager blocks the initiating tab.
++    if (UsesCrestDialogHost()) {
++      widget_delegate_->SetModalType(ui::mojom::ModalType::kNone);
++    }
+     gfx::NativeWindow top_level_native_window =
+         web_contents()->GetTopLevelNativeWindow();
+     views::Widget* top_level_widget =
+@@ -1313,7 +1335,8 @@
+     dialog_widget = base::WrapUnique(views::DialogDelegate::CreateDialogWidget(
+         widget_delegate_.get()->AsDialogDelegate(),
+         /*context=*/gfx::NativeWindow(),
+-        /*parent=*/top_level_widget->GetNativeView()));
++        /*parent=*/UsesCrestDialogHost() ? web_contents()->GetNativeView()
++                                         : top_level_widget->GetNativeView()));
+   }
+ 
+   extensions::SecurityDialogTracker::GetInstance()->AddSecurityDialog(
+@@ -1413,6 +1436,15 @@
+                            state_ == State::IDP_PICKER);
+ }
+ 
++void FedCmAccountSelectionView::OnVisibilityChanged(
++    content::Visibility visibility) {
++  // Switching to WebKit or the Start Page hides the WebContents without
++  // activating another Chromium tab. A provider popup only occludes it.
++  if (UsesCrestDialogHost() && tab_ && dialog_widget_) {
++    UpdateDialogVisibilityAndPosition();
++  }
++}
++
+ void FedCmAccountSelectionView::PrimaryMainFrameWasResized(bool width_changed) {
+   UpdateDialogVisibilityAndPosition();
+ }
+@@ -1443,6 +1475,22 @@
+   // match production.
+   if (input_protector_) {
+     input_protector_->VisibilityChanged(visible);
++  }
++  // Attach again when the tab returns to the foreground. Attaching a
++  // window may reenter the browser and destroy the dialog.
++  if (visible && UsesCrestDialogHost() && tab_) {
++    if (!RunAndCheckAlive([&]() {
++          tab_->GetBrowserWindowInterface()
++              ->GetWebContentsModalDialogHostForTab(tab_)
++              ->DidShowDialog(widget->GetNativeWindow());
++        })) {
++      return;
++    }
++    // AppKit attached the dialog to the window. Align it
++    // with the requesting page, even in a split or beside a sidebar.
++    if (tab_ && dialog_widget_.get() == widget && widget->IsVisible()) {
++      widget->SetBounds(GetDialogBounds());
++    }
+   }
+ }
+ 
+@@ -1618,6 +1666,17 @@
+ }
+ 
+ gfx::Rect FedCmAccountSelectionView::GetDialogBounds() {
++  if (UsesCrestDialogHost()) {
++    gfx::Rect bounds = dialog_widget_->GetWindowBoundsInScreen();
++    const gfx::Rect page = web_contents()->GetViewBounds();
++    if (!page.IsEmpty()) {
++      bounds.set_x(page.CenterPoint().x() - bounds.width() / 2);
++      constexpr int kPageInset = 12;
++      bounds.set_y(page.y() + std::clamp(page.height() - bounds.height(),
++                                          0, kPageInset));
++    }
++    return bounds;
++  }
+   if (auto* bubble = widget_delegate_.get()->AsBubbleDialogDelegate()) {
+     return bubble->GetBubbleBounds();
+   }
+@@ -1625,7 +1684,9 @@
+ }
+ 
+ void FedCmAccountSelectionView::ShouldShowDialog(bool& should_show) {
+-  if (!can_show_ui_) {
++  if (!can_show_ui_ ||
++      (UsesCrestDialogHost() &&
++       web_contents()->GetVisibility() == content::Visibility::HIDDEN)) {
+     should_show = false;
+     return;
+   }
+--- a/chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.h
++++ b/chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.h
+@@ -169,6 +169,7 @@
+ 
+   // content::WebContentsObserver
+   void PrimaryPageChanged(content::Page& page) override;
++  void OnVisibilityChanged(content::Visibility visibility) override;
+ 
+   void SetInputEventActivationProtectorForTesting(
+       std::unique_ptr<views::InputEventActivationProtector>);
+--- a/chrome/browser/webid/federated_identity_api_permission_context_unittest.cc
++++ b/chrome/browser/webid/federated_identity_api_permission_context_unittest.cc
+@@ -5,6 +5,9 @@
+ #include "chrome/browser/webid/federated_identity_api_permission_context.h"
+ 
+ #include "base/memory/raw_ptr.h"
++#include "base/test/scoped_command_line.h"
++#include "base/test/scoped_feature_list.h"
++#include "build/build_config.h"
+ #include "chrome/browser/content_settings/cookie_settings_factory.h"
+ #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+ #include "chrome/browser/webid/federated_identity_api_permission_context_factory.h"
+@@ -15,6 +18,7 @@
+ #include "components/content_settings/core/common/content_settings_types.h"
+ #include "components/content_settings/core/common/pref_names.h"
+ #include "components/prefs/pref_service.h"
++#include "content/public/common/content_features.h"
+ #include "content/public/test/browser_task_environment.h"
+ #include "testing/gtest/include/gtest/gtest.h"
+ #include "url/gurl.h"
+@@ -86,3 +90,20 @@
+   EXPECT_EQ(FederatedIdentityPermissionStatus::GRANTED,
+             context_->GetApiPermissionStatus(url::Origin::Create(kRpUrl)));
+ }
++
++TEST_F(FederatedIdentityApiPermissionContextTest, CrestActiveDialogOnly) {
++  base::test::ScopedFeatureList feature;
++  feature.InitAndEnableFeature(features::kFedCm);
++  base::test::ScopedCommandLine command;
++  command.GetProcessCommandLine()->AppendSwitch("crest-control-plane");
++  const auto origin = url::Origin::Create(GURL("https://rp.example"));
++  using Status = FederatedIdentityPermissionStatus;
++  EXPECT_EQ(Status::BLOCKED_VARIATIONS, context_->GetApiPermissionStatus(origin));
++  EXPECT_EQ(BUILDFLAG(IS_MAC) ? Status::GRANTED : Status::BLOCKED_VARIATIONS,
++            context_->GetActiveApiPermissionStatus(origin));
++
++  base::test::ScopedFeatureList disabled;
++  disabled.InitAndDisableFeature(features::kFedCm);
++  EXPECT_EQ(Status::BLOCKED_VARIATIONS,
++            context_->GetActiveApiPermissionStatus(origin));
++}
+--- a/chrome/browser/ui/views/webid/fedcm_modal_dialog_view.cc
++++ b/chrome/browser/ui/views/webid/fedcm_modal_dialog_view.cc
+@@ -5,6 +5,11 @@
+ #include "chrome/browser/ui/views/webid/fedcm_modal_dialog_view.h"
+ 
+ #include <algorithm>
++
++#include "build/build_config.h"
++#if BUILDFLAG(IS_MAC)
++#include "chrome/browser/ui/crest/crest_chrome_hooks.h"
++#endif
+ 
+ #include "base/metrics/histogram_functions.h"
+ #include "base/metrics/histogram_macros.h"
+@@ -72,6 +77,12 @@
+   }
+   bool is_fullscreen = delegate->GetDisplayMode(source_window_) ==
+                        blink::mojom::DisplayMode::kFullscreen;
++#if BUILDFLAG(IS_MAC)
++  // Crest presents the provider over the requesting page even in fullscreen.
++  if (crest::IsEnabled()) {
++    is_fullscreen = false;
++  }
++#endif
+   ui::mojom::WindowOpenDisposition disposition =
+       is_fullscreen ? ui::mojom::WindowOpenDisposition::kNewForegroundTab
+                     : ui::mojom::WindowOpenDisposition::kNewPopup;
+@@ -81,8 +92,14 @@
+           url, disposition, ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
+   base::WeakPtr<FedCmModalDialogView> weak_this =
+       weak_ptr_factory_.GetWeakPtr();
++#if BUILDFLAG(IS_MAC)
++  content::WebContents* popup_window = crest::IsEnabled()
++      ? crest::OpenFedCmPopup(source_window_, params)
++      : delegate->OpenURLFromTab(source_window_, params, {});
++#else
+   content::WebContents* popup_window = delegate->OpenURLFromTab(
+       source_window_, params, /*navigation_handle_callback=*/{});
++#endif
+ 
+   if (!weak_this) {
+     return nullptr;
+@@ -92,6 +109,17 @@
+   if (!popup_window_) {
+     return nullptr;
+   }
++
++#if BUILDFLAG(IS_MAC)
++  if (crest::IsEnabled()) {
++    // The shell adopts this popup on the next turn. Keep window.opener null.
++    crest::MarkFedCmPopup(popup_window_, source_window_);
++    // Activating the reserved Chromium window would show an empty Crest
++    // browser before the shell presents the provider popup.
++    Observe(popup_window_);
++    return popup_window_;
++  }
++#endif
+ 
+   // When `is_fullscreen` is true, the content will be automatically activated
+   // because we requested a `NEW_FOREGROUND_TAB` disposition.

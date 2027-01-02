@@ -49,6 +49,12 @@ struct BrowserMacWindowKind: Hashable {
             width: BrowserQuickWindowLayout.minimumWidth, height: BrowserQuickWindowLayout.minimumHeight),
         sizingOptions: [],
         collectionBehavior: .moveToActiveSpace, accessibilitySubrole: .floatingWindow)
+    /// AppKit keeps the title and controls outside the popup page.
+    static let popup = BrowserMacWindowKind(
+        name: "popup", title: "", styleMask: [.titled, .closable, .resizable],
+        contentSize: CGSize(width: 500, height: 600),
+        minimumContentSize: CGSize(width: 360, height: 400), sizingOptions: [],
+        collectionBehavior: .moveToActiveSpace, accessibilitySubrole: .floatingWindow)
     /// Crest Setup: the steps beside a preview of the browser they build. The
     /// setup content is fully flexible above its minimum, so the window keeps
     /// the size it opens at rather than the content's ideal one, which is that

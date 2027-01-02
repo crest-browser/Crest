@@ -157,6 +157,13 @@ void OnDevToolsClosing(content::WebContents* inspected);
 // `opens_link_tab` marks the resulting WebContents for the offer.
 bool RouteModifiedLink(content::WebContents* source, content::OpenURLParams& params, bool& opens_link_tab);
 void MarkModifiedLinkTab(content::WebContents* contents);
+
+// FedCM opens a browser-initiated popup with no script opener. Only the
+// shell needs its source to present it over the requesting page.
+content::WebContents* OpenFedCmPopup(content::WebContents* source, const content::OpenURLParams& params);
+void MarkFedCmPopup(content::WebContents* popup, content::WebContents* source);
+bool IsFedCmPopup(content::WebContents* contents);
+
 // Crest presents script dialogs for its pages with the same native presenter
 // WebKit uses. Other Chromium pages keep their engine dialog manager.
 content::JavaScriptDialogManager* JavaScriptDialogManagerFor(content::WebContents* contents);

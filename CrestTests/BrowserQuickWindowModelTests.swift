@@ -69,7 +69,7 @@ final class BrowserQuickWindowModelTests: XCTestCase {
         let sourceRequest = BrowserMacWindowRequest.normal(sourceWindowID: nil)
         let targetRequest = BrowserMacWindowRequest.normal(sourceWindowID: sourceRequest.id)
         defer {
-            windows.closeQuickWindowsWithoutAsking()
+            windows.closeTransientWindowsWithoutAsking()
             (windows.window(for: targetRequest.id) as? BrowserMacWindow)?.closeAfterApproval()
             (windows.window(for: sourceRequest.id) as? BrowserMacWindow)?.closeAfterApproval()
         }

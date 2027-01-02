@@ -154,6 +154,7 @@ NS_SWIFT_UI_ACTOR
 @protocol CrestMacShell <NSObject>
 // Crest's own UI, which the shell keeps for as long as it runs.
 - (void)attachUI:(id<CrestMacUI>)ui NS_SWIFT_NAME(attach(ui:));
+- (BOOL)isFedCmPopup:(NSUUID *)pageID NS_SWIFT_NAME(isFedCmPopup(_:));
 - (nullable NSView *)viewForPage:(NSUUID *)pageID;
 - (BOOL)runExtension:(NSString *)extensionID page:(NSUUID *)pageID
          anchorView:(NSView *)anchorView anchorRect:(NSRect)anchorRect;

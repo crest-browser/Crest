@@ -11,6 +11,7 @@ static_assert(!std::is_abstract_v<CrestBrowserWindow>);
 #import <QuartzCore/QuartzCore.h>
 #import "CrestChromiumHost.h"
 
+#include "base/auto_reset.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/strings/sys_string_conversions.h"
@@ -32,6 +33,8 @@ static_assert(!std::is_abstract_v<CrestBrowserWindow>);
 #include "components/input/native_web_keyboard_event.h"
 #include "components/web_modal/modal_dialog_host.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/gfx/range/range.h"
 #include "ui/gfx/mac/coordinate_conversion.h"
@@ -1126,7 +1129,21 @@ bool CrestBrowserWindow::IsActive() const {
   return crest::WindowForBrowser(browser_).isKeyWindow;
 }
 
+namespace {
+// ScopedBrowserShower activates a popup synchronously, before Crest can
+// adopt its page. At that point its reserved window is the main browser.
+bool g_opening_fedcm_popup = false;
+}  // namespace
+
+content::WebContents* crest::OpenFedCmPopup(content::WebContents* source, const content::OpenURLParams& params) {
+  base::AutoReset<bool> opening(&g_opening_fedcm_popup, true);
+  return source->GetDelegate()->OpenURLFromTab(source, params, {});
+}
+
 void CrestBrowserWindow::Activate() {
+  if (g_opening_fedcm_popup && browser_->GetType() == BrowserWindowInterface::Type::TYPE_POPUP) {
+    return;
+  }
   // Chromium brings a page forward by making it the Browser's active tab and
   // then asking for its window, as a Picture in Picture window's return
   // control does. Crest shows that page's own window, Space and tab instead.

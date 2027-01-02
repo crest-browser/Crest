@@ -11,7 +11,7 @@ final class BrowserCommandReadingsCache {
     private struct Place: Equatable {
         let layoutDirection: LayoutDirection
         let opensWindows: Bool
-        let quickWindowPage: UUID?
+        let standalonePage: UUID?
     }
 
     // MARK: - Variables
@@ -24,7 +24,7 @@ final class BrowserCommandReadingsCache {
     func reading(for actions: BrowserCommandActions) -> BrowserCommandActions {
         let place = Place(
             layoutDirection: actions.layoutDirection, opensWindows: actions.windows != nil,
-            quickWindowPage: actions.quickWindowPage?.corePage.id)
+            standalonePage: actions.standalonePage?.corePage.id)
         if kept?.place != place {
             kept = (place, CommandReadingsModel(core: actions.browser.core, context: { actions.context }))
         }

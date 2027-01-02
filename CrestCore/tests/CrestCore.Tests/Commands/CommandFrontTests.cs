@@ -72,6 +72,17 @@ public sealed class CommandFrontTests {
         Assert.True(host.HasTab);
     }
 
+    [Fact]
+    public void APopupKeepsItsAddressReadOnlyAndClosesOnlyItself() {
+        using var host = new Host();
+        var popup = host.Behind(CommandFront.PopupWindow);
+        Assert.Empty(host.Run(BrowserCommand.OpenLocation, popup));
+        Assert.Empty(host.Run(BrowserCommand.ToggleLibrary, popup));
+        Assert.Equal([new CloseHostWindow()], host.Run(BrowserCommand.CloseTabOrWindow, popup));
+        Assert.Equal([new CloseHostWindow()], host.Run(BrowserCommand.CloseTabOrWindow, Host.Without(CommandFront.PopupWindow)));
+        Assert.True(host.HasTab);
+    }
+
     /// With no browser window in front, a command runs only where it reaches:
     /// a window opens from anywhere, Close closes a window of the application,
     /// and a layout is customized where nothing keeps the keys.

@@ -161,6 +161,6 @@ final class BrowserQuickWindowModel {
         guard let chrome, let pages, let page else { return nil }
         return BrowserCommandActions(
             browser: browser, pages: pages, chrome: chrome, windows: windows, isInBrowserWindow: false,
-            targetWindowID: request.targetWindowID, quickWindowPage: page, windowsInFront: [.quickWindow])
+            targetWindowID: request.targetWindowID, standalonePage: page, windowsInFront: [.quickWindow])
     }
 }

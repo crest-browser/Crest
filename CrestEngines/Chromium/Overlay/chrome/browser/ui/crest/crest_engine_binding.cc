@@ -71,6 +71,11 @@ constexpr uint32_t kLinkShift = 4;
 constexpr uint32_t kLinkMiddleButton = 8;
 constexpr uint32_t kLinkScriptWindow = 16;
 constexpr uint32_t kLinkModifiers = kLinkCommand | kLinkOption | kLinkShift | kLinkMiddleButton;
+constexpr char kFedCmPopupKey[] = "crest.fedcm_popup";
+struct FedCmPopupSource : base::SupportsUserData::Data {
+  base::WeakPtr<content::WebContents> contents;
+};
+
 constexpr char kModifiedLinkTabKey[] = "crest.modified_link_tab";
 
 // How a person followed a link: a trusted top-level click, with the keys and
@@ -1137,6 +1142,9 @@ EnginePage* EngineBinding::SourceOf(content::WebContents* contents) {
   if (!contents) {
     return nullptr;
   }
+  if (auto* popup = static_cast<FedCmPopupSource*>(contents->GetUserData(kFedCmPopupKey))) {
+    return PageFor(popup->contents.get());
+  }
   if (content::RenderFrameHost* opener = contents->GetOpener()) {
     return PageFor(content::WebContents::FromRenderFrameHost(opener));
   }
@@ -1798,6 +1806,16 @@ bool RouteModifiedLink(content::WebContents* source, content::OpenURLParams& par
     return true;
   }
   return false;
+}
+
+void MarkFedCmPopup(content::WebContents* popup, content::WebContents* source) {
+  auto data = std::make_unique<FedCmPopupSource>();
+  data->contents = source->GetWeakPtr();
+  popup->SetUserData(kFedCmPopupKey, std::move(data));
+}
+
+bool IsFedCmPopup(content::WebContents* contents) {
+  return contents && contents->GetUserData(kFedCmPopupKey);
 }
 
 void MarkModifiedLinkTab(content::WebContents* contents) {

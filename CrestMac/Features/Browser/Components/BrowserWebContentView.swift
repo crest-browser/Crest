@@ -6,9 +6,9 @@ struct BrowserWebContentView: View {
     let page: BrowserPage
     let browser: BrowserStore
     let pages: BrowserPagePool
-    /// Whether a Quick Window shows the page, whose page commands always act
-    /// on it; a browser window's pool names the page they act on.
-    var isQuickWindowPage = false
+    /// A popup or Quick Window always sends page commands to its only page.
+    /// In a tabbed window, the page pool chooses between the active tab and Peek.
+    var isInSinglePageWindow = false
     /// Which Spaces are locked. A browser window's page, or its Peek's, passes
     /// it to show what another of the window's pages asks to share.
     var spaceAccess: BrowserSpaceAccessController? = nil
@@ -51,7 +51,7 @@ struct BrowserWebContentView: View {
                     BrowserDeveloperToolbar(
                         page: page, browser: browser, pages: pages,
                         permissionCenter: pages.permissionCenter,
-                        windowID: isQuickWindowPage ? nil : browser.windowID
+                        windowID: isInSinglePageWindow ? nil : browser.windowID
                     )
                 }
             }
@@ -70,7 +70,7 @@ struct BrowserWebContentView: View {
     }
 
     /// Whether the window's page commands act on this page.
-    private var isPageActive: Bool { isQuickWindowPage || pages.commandPage === page }
+    private var isPageActive: Bool { isInSinglePageWindow || pages.commandPage === page }
 
     /// Shows the tab at the other end of the page's tab sharing, as clicking
     /// it in the sidebar does, when Crest knows it.
@@ -103,11 +103,9 @@ struct BrowserWebContentView: View {
         )
     }
 
-    /// Whether the page shows what another page of its window, whose tab is
-    /// not on screen, asks to share: it is the window's page, in a browser
-    /// window rather than a Quick Window.
+    /// Only the tabbed window can present a sharing request from a background tab.
     private var showsOffScreenShareRequest: Bool {
-        !isQuickWindowPage && spaceAccess != nil && pages.commandPage === page
+        !isInSinglePageWindow && spaceAccess != nil && pages.commandPage === page
             && pages.offScreenShareRequest != nil
     }
 
@@ -120,10 +118,9 @@ struct BrowserWebContentView: View {
         .of(.webPage, page: page)
     }
 
-    /// Whether the page is the one its window shows: a Quick Window's, or the
-    /// active tab's in the Space on screen. Its translation follows only then.
+    /// Translation follows the active tab or the only page in a single-page window.
     private var isShownPage: Bool {
-        if isQuickWindowPage { return true }
+        if isInSinglePageWindow { return true }
         guard pages.activePage === page, let space = browser.shownSpace else { return false }
         return space.id == page.spaceID && space.profileID == page.profileID
     }

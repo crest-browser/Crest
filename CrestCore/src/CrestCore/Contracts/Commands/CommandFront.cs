@@ -46,8 +46,13 @@ public sealed class CommandFront {
     public static readonly CommandFront AppWindow = new(name: "appWindow",
         allows: command => command.WithoutWindow is not null, obstacle: new NoWindowOpen(), closing: new CloseHostWindow(), isWindow: true);
 
+    /// A read-only address bar leaves page commands and Close available.
+    public static readonly CommandFront PopupWindow = new(name: "popupWindow",
+        allows: command => command != BrowserCommand.OpenLocation && (command.ActsOnPage || command.WithoutWindow is not null),
+        obstacle: new UnavailableInPopupWindow(), closing: new CloseHostWindow(), isWindow: true);
+
     /// Every front, from the one nearest the person to the one farthest.
-    public static IReadOnlyList<CommandFront> All { get; } = [LayoutEditor, Palette, LibrarySearch, Peek, SidebarSelection, TabViewer, QuickWindow, ExtensionPopup, AppWindow];
+    public static IReadOnlyList<CommandFront> All { get; } = [LayoutEditor, Palette, LibrarySearch, Peek, SidebarSelection, TabViewer, QuickWindow, ExtensionPopup, AppWindow, PopupWindow];
 
     #endregion
 

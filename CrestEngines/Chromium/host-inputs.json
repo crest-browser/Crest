@@ -353,7 +353,7 @@
   },
   "content/browser/webid/request_handler.cc": {
     "before": "d5305f87da7cdb624ff64e1915632988879c895215ad472041db8f2dcca2e880",
-    "after": "4d4d8821e2fd318973237e1487de11bed88d8e502bfac0714f4e553064a3715c"
+    "after": "2c84c608508ab741479660c344e0bac143ceba19e79e55dcb22d65b32063bd77"
   },
   "chrome/browser/mac/code_sign_clone_manager.mm": {
     "before": "8804a902d8fb7bada733411500857b3dd835a3be5b55850a13ff060398f31d39",
@@ -429,7 +429,7 @@
   },
   "chrome/browser/webid/federated_identity_api_permission_context.cc": {
     "before": "66f01f7beb77e116332208a03e3ff9cc64da443f4dc5d73412a1934bbcd8fe28",
-    "after": "7ae16ab281cc46fb3cfd071e24c9b28bdedb6839c8f60d3cf844ae88440a12c4"
+    "after": "cb0fc7e40507887e3d3e93dcf9a7c4e51eedfd66fd5154a48459aa1d3726684a"
   },
   "content/browser/media/session/media_session_controllers_manager.h": {
     "before": "4b028ac0f7d356c75516f091fe172d32f465336aff766f378cd4a91902a23122",
@@ -662,5 +662,29 @@
   "components/web_modal/modal_dialog_host.h": {
     "before": "e7b474ebd8e660ba129502c45a403c5c4ed6cba7d645fa348f5632a88b77fbd2",
     "after": "941fbff2752a165047e9b4a955195443b160b81cb40e1bd7c710d041d97a43db"
+  },
+  "content/public/browser/webid/federated_identity_api_permission_context_delegate.h": {
+    "before": "83f7cb2d075194990fc808a12707d66e17eb7cdbad623306c16285571abbd819",
+    "after": "a8754462264c8f537c7c1bc2356edeca1fab2b47f28d2a1b1b27500d5e2f2f20"
+  },
+  "chrome/browser/webid/federated_identity_api_permission_context.h": {
+    "before": "86b447db21773871fb38d725ee4d6e08915f51eb496983ebbb69300efaea6a59",
+    "after": "0ca0008516bd0e6214b50368ef78bb673553cd5a4cafcf338104d42a15ff46a6"
+  },
+  "chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.cc": {
+    "before": "dc883238d3720aeb9811450a9edbb7a88a4038fed6b69fe6d3397bcfa571fedf",
+    "after": "ea35df3872dab29cb215c892c9ab4f3cb04b51e232facc18f22b66e867481c73"
+  },
+  "chrome/browser/webid/federated_identity_api_permission_context_unittest.cc": {
+    "before": "eceabebdded5ee1d7113087cbe0f41732073d8b741f43ba110080a912e540b16",
+    "after": "018283cdf770ed6a06c4cd3f2caf35bd2322a6d79387301b18272865e061ad2a"
+  },
+  "chrome/browser/ui/views/webid/fedcm_modal_dialog_view.cc": {
+    "before": "3fac0b21044eb38925b961af55eef3b953f27d0b770a5818688fa24e64ba44f5",
+    "after": "b0de1005173eb48371465679a1f24789e8b76f1bb806900578e1cde0718cfc41"
+  },
+  "chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.h": {
+    "before": "641837a4fd9126cb462ba69f7428586077d36e74c6794a05600d0142692afd15",
+    "after": "f1e913b342a810de226f7d6934a0276a1bc7bfd84546656a21964740a16bd8f3"
   }
 }

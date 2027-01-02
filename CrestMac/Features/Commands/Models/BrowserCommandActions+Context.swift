@@ -42,7 +42,7 @@ extension BrowserCommandActions {
 
     private var pageSpace: SpaceModel? {
         guard !isInBrowserWindow else { return browser.shownSpace }
-        return quickWindowPage.flatMap {
+        return standalonePage.flatMap {
             browser.spaceModel(matching: BrowserSpaceRuntimeAssignment(spaceID: $0.spaceID, profileID: $0.profileID))
         }
     }

@@ -12,6 +12,7 @@
         let native: ChromiumNativePage
         private weak var page: BrowserPage?
         var engine: any BrowserPageEngine { native }
+        var isIdentityProviderPopup: Bool { native.isIdentityProviderPopup }
         let enginePage: EnginePage
 
         /// The engine reports hovered links itself.

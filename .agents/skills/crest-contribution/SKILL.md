@@ -114,10 +114,17 @@ type you touch. The rules that matter most:
 ## Windows and UI
 
 - **Crest is a single-window app.** Never create a window the person did not
-  ask for. Page and extension popups open as a Quick Window in the opener's
-  engine and Space, where the person keeps or drops them. DevTools docks
-  inside the window. An unexpected window during validation is a defect, not a
-  detail.
+  ask for. DevTools docks inside the window. Treat an unexpected window
+  during validation as a defect.
+- **Use Quick Windows by default for popups.** Page and extension popups,
+  including scripted sign-in windows, open in a Quick Window in the opener's
+  engine and Space, where the person can keep or drop the page.
+- **Reserve dedicated popups for narrow browser-controlled flows** such as
+  FedCM authentication on Mac. Use one only when a Quick Window would give
+  the person navigation or page-management controls that the flow must
+  exclude. Only Crest or the engine can choose this window type. Its address
+  bar is read-only, it stays in the opener's engine and Space, and closing
+  it releases the page without archiving it.
 - **Reuse the design system.** Interactive rows and tiles use
   `crestInteractiveSurface`; small glyph buttons use `CrestChromeButtonStyle`;
   colours come from the Crest tokens and the template house palettes. No

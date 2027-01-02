@@ -227,18 +227,8 @@ struct BrowserAddressContent: View {
                 if !frame.isEmpty { domainFrame = frame }
             }
         } else if display.showsPath {
-            // The site keeps its room and the path gives way first; a site
-            // too long for the field is cut short in its middle.
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
+            BrowserOneLineAddress(presentation: presentation) {
                 domainLabel(presentation, hidingDomain: hidingDomain)
-                    .layoutPriority(1)
-                if let route = presentation.route {
-                    Text(route)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
             }
         } else {
             domainLabel(presentation, hidingDomain: hidingDomain)

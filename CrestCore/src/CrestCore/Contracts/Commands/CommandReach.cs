@@ -20,7 +20,11 @@ internal sealed class CommandReach {
     /// Any window of the application, as closing it does.
     internal static readonly CommandReach OwnWindow = new(fronts => fronts.Any(front => front.IsWindow));
 
-    /// A Quick Window, with a page or without one yet.
+    /// A standalone page window with access to extensions.
+    internal static readonly CommandReach PageWindow = new(fronts =>
+        fronts.Contains(CommandFront.QuickWindow) || fronts.Contains(CommandFront.PopupWindow));
+
+    /// A Quick Window can edit its address even before it has a page.
     internal static readonly CommandReach QuickWindow = new(fronts => fronts.Contains(CommandFront.QuickWindow));
 
     #endregion

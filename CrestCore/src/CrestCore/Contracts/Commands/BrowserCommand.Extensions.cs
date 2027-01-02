@@ -28,7 +28,7 @@ public sealed partial class BrowserCommand {
         ],
         searchTerms: "extensions popup menu cycle pinned toolbar", requiredCapability: EngineCapability.Extensions,
         needs: [CommandNeed.Space, CommandNeed.Unlocked, CommandNeed.NextExtension],
-        actsOnPage: true, withoutWindow: CommandReach.QuickWindow,
+        actsOnPage: true, withoutWindow: CommandReach.PageWindow,
         agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new OpenNextExtension()));
 

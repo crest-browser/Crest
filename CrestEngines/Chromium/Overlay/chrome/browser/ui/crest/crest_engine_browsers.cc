@@ -595,6 +595,10 @@ void EngineBrowsers::Offer(base::WeakPtr<content::WebContents> contents, bool fo
   // its tabs needs it. A window a page opened, by script or by a link, keeps
   // that page's window instead: the core opens its tab beside the page.
   const bool opened_by_page = binding.SourceOf(contents.get()) != nullptr;
+  if (!opened_by_page && IsFedCmPopup(contents.get())) {
+    Destroy(contents.get());
+    return;
+  }
   if (host && host->engine && !host->engine->presented && !opened_by_page) {
     EngineBinding::Shell* shell = binding.shell();
     if (shell && !shell->PresentWindow(EngineBinding::WindowPlacement{.window = host->window, .space = host->engine->space},

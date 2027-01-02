@@ -9,6 +9,8 @@ import Foundation
 @MainActor
 protocol BrowserPageEngineAdapter: EngineHostedPage {
     var engine: any BrowserPageEngine { get }
+    /// Whether the engine opened this page for an identity provider sign-in.
+    var isIdentityProviderPopup: Bool { get }
     /// The page's direct path to its engine: going back, reloading, finding
     /// text, capturing and exporting the page, and carrying Crest's site
     /// decisions to it.
@@ -63,6 +65,8 @@ protocol BrowserPageEngineAdapter: EngineHostedPage {
 }
 
 extension BrowserPageEngineAdapter {
+    var isIdentityProviderPopup: Bool { false }
+
     /// An engine without an active page of its own has nothing to restore.
     func restorePresentation(replacing peek: any BrowserPageEngineAdapter) -> Bool { false }
 }

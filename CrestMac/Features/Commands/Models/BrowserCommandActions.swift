@@ -35,7 +35,7 @@ extension EnvironmentValues {
     @Entry var browserWindowCommands: BrowserWindowCommands? = nil
 }
 
-/// The commands as they run in one place: a browser window, a Quick Window, or
+/// The commands as they run in one place: a browser window, a standalone page, or
 /// the application while neither has the keyboard. The menu bar, keys, the
 /// palette and every button ask it the same way. The core says what each
 /// command would do there and runs it; what it leaves to the Mac comes back to
@@ -52,16 +52,14 @@ struct BrowserCommandActions {
     /// shell window.
     let windows: BrowserMacWindows?
     var spaceAccess = BrowserSpaceAccessController()
-    /// Whether the commands run in the browser window the stores belong to,
-    /// which the core knows. A Quick Window it knows by its page, and with
-    /// neither, only what needs no window runs.
+    /// A tabbed window routes commands by window ID. A Quick Window or
+    /// popup routes them by page ID.
     var isInBrowserWindow = true
     /// The window a Quick Window hands its page back to, and the one the
     /// commands run in otherwise.
     var targetWindowID: UUID?
-    /// The page a Quick Window in front shows, which the page commands act on
-    /// in place of the browser window's; nil in a browser window.
-    var quickWindowPage: BrowserPage?
+    /// The only page in a Quick Window or popup. Nil for tabbed windows.
+    var standalonePage: BrowserPage?
     /// The Space the commands act on where it isn't the one the window shows,
     /// as on the Space manager's cards.
     var spaceID: UUID?
@@ -78,18 +76,14 @@ struct BrowserCommandActions {
     /// question is asked anew, as a key or an open menu asks it.
     var readings: CommandReadingsModel?
 
-    /// The page the page commands act on: a Quick Window's in front, or else
-    /// the one the window's pool names, a Peek open over the active tab or
-    /// the tab's own page.
+    /// Peek takes page commands while it covers the active tab.
     var commandPage: BrowserPage? {
-        isInBrowserWindow ? pages.commandPage : quickWindowPage
+        isInBrowserWindow ? pages.commandPage : standalonePage
     }
 
-    /// The page the window shows: a Quick Window's in front, or else the
-    /// active tab's, even under a Peek. Reader, translation and engine moves
-    /// act on it.
+    /// Reader, translation and engine changes still target the tab under a Peek.
     var shownPage: BrowserPage? {
-        isInBrowserWindow ? pages.activePage : quickWindowPage
+        isInBrowserWindow ? pages.activePage : standalonePage
     }
 
     /// The engines the shown page can move to: every registered engine but
