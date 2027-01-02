@@ -101,6 +101,142 @@ using CrestPictureInPictureBehavior = PictureInPictureWindowManager::UiBehavior;
 }
 @end
 
+// Text-Track Subtitles in the person's caption style: the style's window as
+// the view's box, and the lines drawn once inside its padding, each on the
+// style's text background. A text field paints translucent colours twice and
+// fills its whole frame with the text background, so this view draws the text
+// itself.
+@interface CrestPictureInPictureCaptionView : NSView
+@property(nonatomic, copy) NSString* text;
+
+// Styles the text and places the view centred near the bottom of a video of
+// `video_size`, at a text size that follows the video's.
+- (void)layoutInVideoOfSize:(NSSize)video_size;
+@end
+
+namespace {
+
+// The room the caption view keeps round its text on each side.
+constexpr CGFloat kCaptionHorizontalPadding = 8;
+constexpr CGFloat kCaptionVerticalPadding = 4;
+
+// How the caption view both measures and draws its text. Measuring with the
+// same options as drawing keeps room for the ellipsis on a cut-off last line.
+constexpr NSStringDrawingOptions kCaptionDrawingOptions =
+    NSStringDrawingUsesLineFragmentOrigin |
+    NSStringDrawingTruncatesLastVisibleLine;
+
+}  // namespace
+
+@implementation CrestPictureInPictureCaptionView {
+  NSAttributedString* __strong _styledText;
+}
+@synthesize text = _text;
+
+- (instancetype)initWithFrame:(NSRect)frame {
+  if ((self = [super initWithFrame:frame])) {
+    _text = @"";
+    _styledText = [[NSAttributedString alloc] init];
+    self.wantsLayer = YES;
+    self.layer.masksToBounds = YES;
+    self.accessibilityElement = YES;
+    self.accessibilityRole = NSAccessibilityStaticTextRole;
+  }
+  return self;
+}
+
+- (BOOL)isFlipped {
+  return YES;
+}
+
+- (void)setText:(NSString*)text {
+  _text = [text copy] ?: @"";
+  self.accessibilityValue = _text;
+}
+
+- (void)layoutInVideoOfSize:(NSSize)video_size {
+  NSAttributedString* styled = [self styledTextInVideoOfSize:video_size];
+  if (![_styledText isEqualToAttributedString:styled]) {
+    _styledText = styled;
+    self.needsDisplay = YES;
+  }
+  const NSSize available =
+      NSMakeSize(video_size.width * 0.9, video_size.height * 0.65);
+  const NSSize room =
+      NSMakeSize(std::max(0.0, available.width - kCaptionHorizontalPadding * 2),
+                 std::max(0.0, available.height - kCaptionVerticalPadding * 2));
+  const NSRect fit = [_styledText boundingRectWithSize:room
+                                               options:kCaptionDrawingOptions
+                                               context:nil];
+  const CGFloat width =
+      std::min(available.width,
+               std::ceil(fit.size.width) + kCaptionHorizontalPadding * 2);
+  const CGFloat height =
+      std::min(available.height,
+               std::ceil(fit.size.height) + kCaptionVerticalPadding * 2);
+  self.frame =
+      NSIntegralRect(NSMakeRect((video_size.width - width) * 0.5,
+                                video_size.height * 0.09, width, height));
+}
+
+// Takes the person's caption style: its text scale, its window as the view's
+// box, its background behind the text and its text colour, each at its
+// opacity, or white text on a dark box where it gives none.
+- (NSAttributedString*)styledTextInVideoOfSize:(NSSize)video_size {
+  constexpr auto domain = kMACaptionAppearanceDomainUser;
+  base::apple::ScopedCFTypeRef<CGColorRef> window(
+      MACaptionAppearanceCopyWindowColor(domain, nullptr));
+  const CGFloat window_opacity =
+      MACaptionAppearanceGetWindowOpacity(domain, nullptr);
+  NSColor* window_color =
+      window ? [NSColor colorWithCGColor:window.get()] : nil;
+  NSColor* box_color = [window_color colorWithAlphaComponent:window_opacity]
+                           ?: [NSColor colorWithWhite:0 alpha:0.8];
+  self.layer.backgroundColor = box_color.CGColor;
+  self.layer.cornerRadius =
+      MACaptionAppearanceGetWindowRoundedCornerRadius(domain, nullptr);
+
+  const CGFloat scale =
+      MACaptionAppearanceGetRelativeCharacterSize(domain, nullptr);
+  const CGFloat font_size =
+      std::max(12.0, video_size.height * 0.055) * (scale > 0 ? scale : 1);
+  base::apple::ScopedCFTypeRef<CGColorRef> foreground(
+      MACaptionAppearanceCopyForegroundColor(domain, nullptr));
+  const CGFloat text_opacity =
+      MACaptionAppearanceGetForegroundOpacity(domain, nullptr);
+  NSColor* foreground_color =
+      foreground ? [NSColor colorWithCGColor:foreground.get()] : nil;
+  NSColor* text_color = [foreground_color colorWithAlphaComponent:text_opacity]
+                            ?: NSColor.whiteColor;
+  NSMutableParagraphStyle* paragraph = [[NSMutableParagraphStyle alloc] init];
+  paragraph.alignment = NSTextAlignmentCenter;
+  NSMutableDictionary<NSAttributedStringKey, id>* attributes = [@{
+    NSFontAttributeName : [NSFont systemFontOfSize:font_size],
+    NSForegroundColorAttributeName : text_color,
+    NSParagraphStyleAttributeName : paragraph,
+  } mutableCopy];
+  base::apple::ScopedCFTypeRef<CGColorRef> background(
+      MACaptionAppearanceCopyBackgroundColor(domain, nullptr));
+  const CGFloat background_opacity =
+      MACaptionAppearanceGetBackgroundOpacity(domain, nullptr);
+  if (background && background_opacity > 0) {
+    attributes[NSBackgroundColorAttributeName] =
+        [[NSColor colorWithCGColor:background.get()]
+            colorWithAlphaComponent:background_opacity];
+  }
+  return [[NSAttributedString alloc] initWithString:_text
+                                         attributes:attributes];
+}
+
+- (void)drawRect:(NSRect)dirty_rect {
+  const NSRect rect = NSInsetRect(self.bounds, kCaptionHorizontalPadding,
+                                  kCaptionVerticalPadding);
+  if (NSIsEmptyRect(rect))
+    return;
+  [_styledText drawWithRect:rect options:kCaptionDrawingOptions context:nil];
+}
+@end
+
 @interface CrestPictureInPictureDelegate : NSObject
 @property(nonatomic, copy) void (^setPlaying)(BOOL);
 @property(nonatomic, copy) void (^skip)(double);
@@ -255,8 +391,7 @@ class SystemVideoPictureInPictureWindow final
     video_view.wantsLayer = YES;
     [view_ addSubview:video_view];
 
-    captions_ = [NSTextField wrappingLabelWithString:@""];
-    captions_.alignment = NSTextAlignmentCenter;
+    captions_ = [[CrestPictureInPictureCaptionView alloc] init];
     captions_.hidden = YES;
     [view_ addSubview:captions_];
     view_.didResize = ^{
@@ -520,9 +655,9 @@ class SystemVideoPictureInPictureWindow final
   }
 
   void SetCaptions(NSString* text) {
-    if (!captions_ || [captions_.stringValue isEqualToString:text])
+    if (!captions_ || [captions_.text isEqualToString:text])
       return;
-    captions_.stringValue = text;
+    captions_.text = text;
     captions_.hidden = text.length == 0;
     LayoutCaptions();
   }
@@ -530,38 +665,7 @@ class SystemVideoPictureInPictureWindow final
   void LayoutCaptions() {
     if (!captions_ || captions_.hidden)
       return;
-    constexpr auto domain = kMACaptionAppearanceDomainUser;
-    const NSSize video_size = view_.bounds.size;
-    const CGFloat scale =
-        MACaptionAppearanceGetRelativeCharacterSize(domain, nullptr);
-    const CGFloat font_size =
-        std::max(12.0, video_size.height * 0.055) * (scale > 0 ? scale : 1);
-    captions_.font = [NSFont systemFontOfSize:font_size];
-    base::apple::ScopedCFTypeRef<CGColorRef> foreground(
-        MACaptionAppearanceCopyForegroundColor(domain, nullptr));
-    base::apple::ScopedCFTypeRef<CGColorRef> background(
-        MACaptionAppearanceCopyBackgroundColor(domain, nullptr));
-    NSColor* text_color =
-        foreground ? [NSColor colorWithCGColor:foreground.get()] : nil;
-    NSColor* background_color =
-        background ? [NSColor colorWithCGColor:background.get()] : nil;
-    const CGFloat text_opacity =
-        MACaptionAppearanceGetForegroundOpacity(domain, nullptr);
-    const CGFloat background_opacity =
-        MACaptionAppearanceGetBackgroundOpacity(domain, nullptr);
-    captions_.textColor = [text_color colorWithAlphaComponent:text_opacity]
-                              ?: NSColor.whiteColor;
-    captions_.drawsBackground = YES;
-    captions_.backgroundColor =
-        [background_color colorWithAlphaComponent:background_opacity]
-            ?: [NSColor colorWithWhite:0 alpha:0.8];
-    const NSSize available =
-        NSMakeSize(video_size.width * 0.9, video_size.height * 0.65);
-    const NSSize fit = [captions_ sizeThatFits:available];
-    const CGFloat width = std::min(available.width, fit.width + 12);
-    const CGFloat height = std::min(available.height, fit.height + 4);
-    captions_.frame = NSMakeRect((video_size.width - width) * 0.5,
-                                 video_size.height * 0.09, width, height);
+    [captions_ layoutInVideoOfSize:view_.bounds.size];
   }
 
   void AcceleratedWidgetCALayerParamsUpdated(
@@ -683,7 +787,7 @@ class SystemVideoPictureInPictureWindow final
   NSViewController* __strong source_ = nil;
   CrestPictureInPictureDelegate* __strong delegate_ = nil;
   NSViewController<CrestSystemVideoPictureInPicture>* __strong presenter_ = nil;
-  NSTextField* __strong captions_ = nil;
+  CrestPictureInPictureCaptionView* __strong captions_ = nil;
   std::unique_ptr<ui::DisplayCALayerTree> layers_;
   base::WeakPtrFactory<SystemVideoPictureInPictureWindow> weak_{this};
 };
