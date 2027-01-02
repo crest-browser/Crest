@@ -13,25 +13,26 @@ class H(http.server.BaseHTTPRequestHandler):
     def handle(self):
         try: super().handle()
         except Exception as e: print("BOX broken request", type(e).__name__, flush=True)
-http.server.ThreadingHTTPServer(("0.0.0.0", 8811), H).serve_forever()
+http.server.ThreadingHTTPServer(("0.0.0.0", 8899), H).serve_forever()
 P
 python3 box.py > box.log 2>&1 & sleep 1
-lan=$(ipconfig getifaddr en0 || ipconfig getifaddr en1); echo "LAN ${lan:-none}"; curl -s -o /dev/null -w "box by hand %{http_code}\n" -u admin:pw "http://127.0.0.1:8811/hand"
+lan=$(ipconfig getifaddr en0 || ipconfig getifaddr en1); echo "LAN ${lan:-none}"; curl -s -o /dev/null -w "box by hand %{http_code}\n" -u admin:pw "http://127.0.0.1:8899/hand"
 wins() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get name of every window" 2>&1; }
 rows() { ./ax "$pid" dump | grep -iE "palette" | cut -c1-170 | sort -u | head -${1:-14}; }
 try() { # try <picture> <text>: types it, looks at the list, presses Return and looks at the page
   before=$(wc -l < box.log); key 'key code 53'; sleep 0.5; key 'keystroke "t" using command down'; sleep 2; key "keystroke \"$2\""; sleep 2; shot "$1-typed"; echo "TRY $VERSION [$2]"; rows
   key 'key code 36'; sleep 7; shot "$1-after"; ./ax "$pid" state > /dev/null; sleep 1
   echo "  AFTER windows: $(wins) | address: $(./ax "$pid" dump | grep -iE "address|omnibox" | cut -c1-200 | sort -u | head -3 | tr '\n' ';') | page: $(./ax "$pid" state | grep -oE "router page, signed in|red page|green page|refused|can.t be reached|can.t (open|connect)[^|]{0,40}|ERR_[A-Z_]+|DuckDuckGo" | sort | uniq -c | tr -s ' \n' ' ') | box: $(tail -n +$((before + 1)) box.log | sort | uniq -c | tr -s ' \n' ' ')"; }
+shot() { screencapture -x -o -l "$win" "out/$1.png"; } # the window alone, without the Mac's own questions beside it
 launch login
 try 01-printer 'user:secret@printer'
 try 02-split 'user:pa/ss@host'
 try 03-badport 'user:secret@printer:bad'
-try 04-loop 'admin:pw@127.0.0.1:8811/loop'
-try 05-localhost 'admin:pw@localhost:8811/name'
-[ -n "$lan" ] && try 06-lan "admin:pw@$lan:8811/lan"
-try 07-http 'http://admin:pw@127.0.0.1:8811/typed'
-try 08-ssh 'ssh://user:pass@server'
+try 04-loop 'admin:pw@127.0.0.1:8899/loop'
+try 05-localhost 'admin:pw@localhost:8899/name'
+[ -n "$lan" ] && try 06-lan "admin:pw@$lan:8899/lan"
+try 07-http 'http://admin:pw@127.0.0.1:8899/typed'
+try 08-ssh 'ssh://user:pass@server'; key 'key code 53'; sleep 1; key 'key code 53'; sleep 1; key 'key code 53'; sleep 1
 try 09-plain '127.0.0.1:8810/red'
 try 10-words 'note:call bob@noon'
 try 11-mail 'from:boss@company.com'
