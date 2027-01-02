@@ -53,7 +53,8 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
                     usesNativeNavigationTransition:
                         configuration.capabilities.usesNativeNavigationTransition,
                     isEnabled: configuration.isPromotionSource,
-                    outset: glowOutset
+                    outset: promotionOutset,
+                    cornerRadius: configuration.card?.ringCornerRadius ?? 0
                 )
             )
             .padding(.horizontal, configuration.surfaceHorizontalInset)
@@ -135,11 +136,11 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
         }
     }
 
-    /// The room the row's glow takes past it while it is selected. A card
-    /// draws none.
-    private var glowOutset: CGFloat {
-        configuration.card == nil && BrowserDeviceAppearanceStore.shared.tabs.pinGlow > 0
-            ? BrowserTabSelectionGlow.outset : 0
+    /// The room the row takes past its bounds while it is selected: a card's
+    /// for its ring, and a row's for its glow.
+    private var promotionOutset: CGFloat {
+        if configuration.card != nil { return BrowserTabCard.ringWidth }
+        return BrowserDeviceAppearanceStore.shared.tabs.pinGlow > 0 ? BrowserTabSelectionGlow.outset : 0
     }
 
     private var usesMatchedGeometryPromotion: Bool {
