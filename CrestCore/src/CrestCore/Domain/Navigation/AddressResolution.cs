@@ -170,20 +170,28 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
         var rest = value.AsSpan(AuthorityStart(value));
         int end = rest.IndexOfAny('/', '?', '#');
         var authority = end < 0 ? rest : rest[..end];
-        int colon = authority.IndexOf(':');
-        if (colon < 0 || authority.ContainsAny(" \t\r\n")) return false;
-        int at = authority.LastIndexOf('@');
-        // Nothing stands between the two signs in a package name such as npm:@types/node.
-        if (colon + 1 < at) return true;
+        if (!authority.ContainsAny(" \t\r\n") && HoldsLogin(authority)) return true;
+        if (value.Any(char.IsWhiteSpace)) return false;
 
-        // What a search is narrowed to counts by itself: site:example.com/@user
-        // holds no password, and site:https://user:password@host does.
-        if (SearchOperator(value) is { } narrowing) return HasPassword(value[narrowing.Length..]);
+        // A login can also follow a slash, as in site:example.com/user:password@host
+        // or a scheme typed with one slash too many.
+        foreach (var part in value.AsSpan().SplitAny('/', '\\', '?', '#'))
+            if (HoldsLogin(value.AsSpan(part))) return true;
 
         // A raw /, ? or # can split a mistyped password. Keep it out of
         // search unless the prefix is a valid host and port, as in localhost:3000/@user.
-        return end >= 0 && rest[end..].Contains('@') && !value.Any(char.IsWhiteSpace)
-            && !Uri.TryCreate(WebScheme.Http.Address(authority.ToString()), UriKind.Absolute, out _);
+        string narrowed = WithoutSearchOperators(value);
+        rest = narrowed.AsSpan(AuthorityStart(narrowed));
+        end = rest.IndexOfAny('/', '?', '#');
+        return end >= 0 && rest[..end].Contains(':') && rest[end..].Contains('@')
+            && (narrowed.Length < value.Length || !Uri.TryCreate(WebScheme.Http.Address(rest[..end].ToString()), UriKind.Absolute, out _));
+    }
+
+    /// Whether `text` reads as a user name and a password before an at sign.
+    /// Nothing stands between the two signs in a package name such as npm:@types/node.
+    private static bool HoldsLogin(ReadOnlySpan<char> text) {
+        int colon = text.IndexOf(':');
+        return colon >= 0 && colon + 1 < text.LastIndexOf('@');
     }
 
     internal static bool CanSearchExternalAddress(string value) {
@@ -198,7 +206,7 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
     internal static bool ContainsPassword(string text) {
         if (!text.Contains('@') || !text.Contains(':')) return false;
         foreach (string word in text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) {
-            if (HasPassword(EmbeddedAddress(word))) return true;
+            if (HasPassword(word) || HasPassword(EmbeddedAddress(word))) return true;
         }
         return false;
     }
@@ -224,12 +232,10 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
         if (value.Any(char.IsWhiteSpace)) {
             foreach (string word in value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) {
                 string link = EmbeddedAddress(word);
-                if (HasPrivateParameters(word) || HasPassword(link)) return false;
-                var host = link.AsSpan((SearchOperator(link) ?? "").Length);
-                int path = host.IndexOf('/');
-                if (path >= 0) host = host[..path];
-                int separator = host.IndexOf(':');
-                if (separator >= 0 && separator + 1 < host.Length) return false;
+                if (HasPrivateParameters(word) || HasPassword(word) || HasPassword(link)) return false;
+                string narrowed = WithoutSearchOperators(link);
+                int separator = narrowed.IndexOf(':');
+                if (separator >= 0 && separator + 1 < narrowed.Length) return false;
             }
             return true;
         }
@@ -237,8 +243,8 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
         if (value.Equals(WebScheme.Https.Prefix, StringComparison.OrdinalIgnoreCase)
             || value.Equals(WebScheme.Http.Prefix, StringComparison.OrdinalIgnoreCase)) return true;
         if (HasPassword(value) || HasPrivateParameters(value)) return false;
-        if (SearchOperator(value) is { } narrowing)
-            return value.Length == narrowing.Length || AllowsSuggestions(value[narrowing.Length..]);
+        string subject = WithoutSearchOperators(value);
+        if (subject.Length < value.Length) return subject.Length == 0 || AllowsSuggestions(subject);
 
         // Stop at the first possible password character, before an @ arrives.
         int colon = value.IndexOf(':');
@@ -253,9 +259,14 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
         return value.Count(c => c == '.') != 3 || Uri.CheckHostName(value) != UriHostNameType.IPv4;
     }
 
-    /// The operator `word` starts with to narrow a search, or null.
-    private static string? SearchOperator(string word) =>
-        SearchOperators.FirstOrDefault(narrowing => word.StartsWith(narrowing, StringComparison.OrdinalIgnoreCase));
+    /// What `value` looks for, without the operators that narrow the search.
+    private static string WithoutSearchOperators(string value) {
+        int start = 0;
+        while (SearchOperators.FirstOrDefault(narrowing =>
+            string.Compare(value, start, narrowing, 0, narrowing.Length, StringComparison.OrdinalIgnoreCase) == 0) is { } found)
+            start += found.Length;
+        return value[start..];
+    }
 
     private static bool HasPrivateParameters(string word) {
         int separator = word.IndexOfAny(['?', '#']);
@@ -279,8 +290,13 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
             return null;
         // A password travels unencrypted only on this device or its own network.
         // A bare name such as printer never opened without one, so it starts on https.
-        if (CarriesPassword(typed) && !(new LocalDevelopmentAddress(typed.Scheme, typed.Host).IsLocal
-            && (IsLocalName(typed.Host) || typed.Host.AsSpan().ContainsAny('.', ':')))) return new(WebScheme.Https.Address(value), null);
+        if (CarriesPassword(typed)) {
+            if (IsBareName(typed) || !new LocalDevelopmentAddress(typed.Scheme, typed.Host).IsLocal)
+                return new(WebScheme.Https.Address(value), null);
+        } else if (IsBareName(typed) && HasPassword(value)) {
+            // A mistyped scheme is no host: https:/user:password@example.com.
+            return null;
+        }
         if (IsLocal(typed, value)) return new(WebScheme.Http.Address(value), null);
         return value.Contains('.') ? new(WebScheme.Https.Address(value), null, HttpFallback: WebScheme.Http.Address(value)) : null;
     }
@@ -297,6 +313,12 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
         if (address.HostNameType == UriHostNameType.IPv4) return typed.StartsWith(address.Host, StringComparison.Ordinal);
         string host = address.Host.TrimEnd('.');
         return IsLocalName(host) || (!host.Contains('.') && typed.StartsWith(host + ":", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// Whether `address` names one word that isn't this device, such as `printer`.
+    private static bool IsBareName(Uri address) {
+        string host = address.Host.TrimEnd('.');
+        return !host.AsSpan().ContainsAny('.', ':') && !IsLocalName(host);
     }
 
     /// Whether `host` is `localhost` or a name reserved for one device or one

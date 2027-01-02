@@ -26,6 +26,18 @@ public sealed class PaletteMatchesTests {
     [InlineData("site:https://user:secret@host", null)]
     [InlineData("site:user:pa/ss@host", null)]
     [InlineData("intitle:user:pa/ss@host", null)]
+    [InlineData("SITE:site:user:pa/ss@host", null)]
+    [InlineData("site:example.com/user:secret@host", null)]
+    [InlineData("site:https:/user:secret@host", null)]
+    [InlineData("site:user:2024/secret@host", null)]
+    [InlineData("https:///user:secret@example.com", null)]
+    [InlineData("https:/user:secret@example.com", null)]
+    [InlineData("https//user:secret@example.com", null)]
+    [InlineData("https;//user:secret@example.com", null)]
+    [InlineData("//user:secret@example.com", null)]
+    [InlineData("\u200Ehttps://user:secret@host", null)]
+    [InlineData("\uFEFFhttps://user:secret@example.com", null)]
+    [InlineData("\u201Chttps://user:secret@host\u201D", null)]
     public void PasswordsNeverBecomeSearchesOrSuggestions(string input, string? expected) {
         var (session, space) = PaletteSession([]);
         session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
@@ -58,6 +70,7 @@ public sealed class PaletteMatchesTests {
     [InlineData("admin:p.w@printer", "https://admin:p.w@printer", null)]
     [InlineData("admin:pw@printer/a.b", "https://admin:pw@printer/a.b", null)]
     [InlineData("printer:pw@printer", "https://printer:pw@printer", null)]
+    [InlineData("admin:pw@example.", "https://admin:pw@example.", null)]
     public void ALoginKeepsHttpOnlyForALocalAddress(string input, string address, string? fallback) {
         var (session, space) = PaletteSession([]);
         session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
@@ -71,6 +84,7 @@ public sealed class PaletteMatchesTests {
     [Theory]
     [InlineData("site:medium.com/@username")]
     [InlineData("npm:@types/node")]
+    [InlineData("npm:@types/node@18")]
     public void WordsWithAnAtSignButNoPasswordSearchWithoutSuggestions(string text) {
         var (session, space) = PaletteSession([]);
         session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
@@ -78,6 +92,15 @@ public sealed class PaletteMatchesTests {
         var frame = device.Query(Asking(device, device.Open(space), text));
         Assert.Equal(PaletteRowKind.Search, Ranked(frame)[0].Row.Kind);
         Assert.Null(frame.SuggestionAddress);
+    }
+
+    /// The palette reads text of any length before it refuses what is too long.
+    [Fact]
+    public void AVeryLongChainOfSearchOperatorsIsRead() {
+        string text = string.Concat(Enumerable.Repeat("site:", 40_000)) + "a/@";
+        var (session, space) = PaletteSession([]);
+        using var device = new TestDevice(session);
+        Assert.Null(device.Query(Asking(device, device.Open(space), text)).SuggestionAddress);
     }
 
     [Fact]
@@ -101,7 +124,8 @@ public sealed class PaletteMatchesTests {
                 "192.168.1.1", "[::1]", "localhost:8080", "https://example.com", "example.com/private",
                 "file:///Users/alex/My Documents", "check (https://user:pass@host)",
                 "debug https://example.com?token=secret", "open example.com/path#token", "why does user:p", "why does user:pass@host fail",
-                "site:https://user:p", "site:user:p", "find site:user:p"
+                "site:https://user:p", "site:user:p", "find site:user:p",
+                "find //user:p", "find x/user:pass@host", "find https:///user:pass@host", "find user:pass@host/https://example.com"
             }) {
                 Assert.True(device.Query(input with { Text = text }).SuggestionAddress is null, text);
             }
