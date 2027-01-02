@@ -57,8 +57,8 @@ public sealed record CredentialOrigin(string Scheme, string Host, int Port) {
     /// one-label host itself. Null for an IP address.
     internal string? SiteName {
         get {
-            string[] labels = Labels(Host);
-            if (Host.Contains(':', StringComparison.Ordinal) || EndsInNumber(labels)) return null;
+            string[] labels = WebAddress.Labels(Host);
+            if (Host.Contains(':', StringComparison.Ordinal) || WebAddress.EndsInNumber(labels)) return null;
             int suffix = labels.Length > 2 && SiteDomain.IsPublicSuffix($"{labels[^2]}.{labels[^1]}") ? 2 : Math.Min(labels.Length - 1, 1);
             string label = labels[^(suffix + 1)];
             try {
@@ -117,22 +117,7 @@ public sealed record CredentialOrigin(string Scheme, string Host, int Port) {
                 ? IPv6Spelling(address.GetAddressBytes())
                 : null;
         }
-        string[] labels = Labels(host);
-        return EndsInNumber(labels) ? IPv4Spelling(labels) : host;
-    }
-
-    /// The labels of `host`, without the empty one a final dot leaves.
-    private static string[] Labels(string host) {
-        string[] labels = host.Split('.');
-        return labels.Length > 1 && labels[^1].Length == 0 ? labels[..^1] : labels;
-    }
-
-    /// Whether the last of `labels` is a number, decimal or hexadecimal after
-    /// `0x`, so the URL standard reads the host as an IPv4 address.
-    private static bool EndsInNumber(string[] labels) {
-        string last = labels[^1];
-        return last.Length > 0 && last.All(char.IsAsciiDigit)
-            || last.StartsWith("0x", StringComparison.OrdinalIgnoreCase) && last[2..].All(char.IsAsciiHexDigit);
+        return WebAddress.CanonicalDomain(host);
     }
 
     /// Whether the IPv4 address an IPv6 address may end in is spelled as the
@@ -169,31 +154,6 @@ public sealed record CredentialOrigin(string Scheme, string Host, int Port) {
             if (index < pieces.Length - 1) spelling.Append(':');
         }
         return spelling.ToString();
-    }
-
-    /// The URL standard's IPv4 parser: up to four parts, each decimal, octal
-    /// after a leading zero or hexadecimal after `0x`, the last filling the
-    /// bytes the others leave. Null when the parts are no IPv4 address.
-    private static string? IPv4Spelling(string[] parts) {
-        if (parts.Length > 4) return null;
-        var numbers = new long[parts.Length];
-        for (int index = 0; index < parts.Length; index++) {
-            string digits = parts[index];
-            if (digits.Length == 0) return null;
-            int radix = 10;
-            if (digits.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) (radix, digits) = (16, digits[2..]);
-            else if (digits.Length > 1 && digits[0] == '0') (radix, digits) = (8, digits[1..]);
-            foreach (char character in digits) {
-                int digit = char.IsAsciiHexDigit(character) ? Convert.ToInt32(character.ToString(), 16) : radix;
-                if (digit >= radix) return null;
-                // Any value past 32 bits is refused below, so it stops growing there.
-                numbers[index] = Math.Min(numbers[index] * radix + digit, 1L << 33);
-            }
-        }
-        if (numbers[..^1].Any(number => number > 255) || numbers[^1] >= 1L << (8 * (5 - numbers.Length))) return null;
-        long address = numbers[^1];
-        for (int index = 0; index < numbers.Length - 1; index++) address += numbers[index] << (8 * (3 - index));
-        return string.Create(CultureInfo.InvariantCulture, $"{address >> 24}.{address >> 16 & 255}.{address >> 8 & 255}.{address & 255}");
     }
 
     #endregion

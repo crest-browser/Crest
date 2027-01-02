@@ -9,12 +9,29 @@ namespace CrestCore.Tests;
 /// Address and retention rules the core applies wherever an address is typed
 /// or records expire.
 public sealed class BrowsingPolicyTests {
+    #region Actions - Navigation
+
     private static SearchProvider Kagi() =>
         CustomSearchProvider.Carried(Guid.Parse("00000000-0000-0000-0000-000000000264"), "Kagi", "https://kagi.com/search?q=%s", null).Admitted()
             .Provider;
 
     [Theory]
     [InlineData("apple.com", "https://apple.com", null)]
+    [InlineData("GLM-5.2", "https://kagi.com/search?q=GLM-5.2", "GLM-5.2")]
+    [InlineData("v1.2.3.", "https://kagi.com/search?q=v1.2.3.", "v1.2.3.")]
+    [InlineData("example.0xFF", "https://kagi.com/search?q=example.0xFF", "example.0xFF")]
+    [InlineData("GLM-5.2/notes", "https://kagi.com/search?q=GLM-5.2%2Fnotes", "GLM-5.2/notes")]
+    [InlineData("server.1:8080", "https://kagi.com/search?q=server.1%3A8080", "server.1:8080")]
+    [InlineData("1.2.3.4.5", "https://kagi.com/search?q=1.2.3.4.5", "1.2.3.4.5")]
+    [InlineData("c#.net", "https://kagi.com/search?q=c%23.net", "c#.net")]
+    [InlineData("user@server.2", "https://user@server.2", null)]
+    [InlineData("example.com?v=1.2", "https://example.com?v=1.2", null)]
+    [InlineData("wiki/page.html", "https://wiki/page.html", null)]
+    [InlineData("intranet/reports/2026.pdf", "https://intranet/reports/2026.pdf", null)]
+    [InlineData("2027", "https://kagi.com/search?q=2027", "2027")]
+    [InlineData("127.1", "https://127.1", null)]
+    [InlineData("example.com/v1.2", "https://example.com/v1.2", null)]
+    [InlineData("user:password@server.2", "https://user:password@server.2", null)]
     [InlineData("localhost:3000", "http://localhost:3000", null)]
     [InlineData("192.168.0.1", "http://192.168.0.1", null)]
     [InlineData("[fe80::1]:8080/setup", "http://[fe80::1]:8080/setup", null)]
@@ -30,6 +47,7 @@ public sealed class BrowsingPolicyTests {
         Assert.Equal(url, resolved?.Url);
         Assert.Equal(query, resolved?.SearchQuery);
     }
+
     /// A site typed without a scheme tries https and falls back to http; a
     /// host only this network answers loads over http; a typed scheme is kept.
     [Theory]
@@ -80,9 +98,15 @@ public sealed class BrowsingPolicyTests {
         Assert.IsType<UnsupportedAddress>(rejected.Rejection);
     }
 
+    #endregion
+
+    #region Actions - Retention
+
     [Fact]
     public void RetentionExcludesAnExactCutoffAndFutureRecords() {
         // `SweepExpiredRecords` applies this rule.
         Assert.Equal([0], DataRetention.Expired([9, 10, 11, 21], 20, 10));
     }
+
+    #endregion
 }

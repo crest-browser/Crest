@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "search-version-names",
+      "category": "fixed",
+      "message": "The address bar now searches for names such as GLM-5.2 and c#.net instead of opening them as web addresses. Thanks to Alex Bondarevskyi (@Alex-Bond)."
+    }
+  ]
+}
