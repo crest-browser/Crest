@@ -8,6 +8,6 @@ class H(http.server.BaseHTTPRequestHandler):
         ok = self.path in VIEW; self.send_response(200 if ok else 404); self.send_header("Content-Type", "text/html; charset=utf-8"); self.end_headers()
         if not ok: return
         text = "<p>Boats leave at dawn and come home with the tide. The keeper writes down the wind, the light and the names.</p>" * 9
-        self.wfile.write(f"<!doctype html><html><head><title>Harbor Notes {self.path[1:]}</title>{VIEW[self.path]}<style>{STYLE}</style></head><body><main><h1>Harbor Notes</h1><p>One short letter every Sunday.</p><p><input type=email placeholder='Your email'> <button>Join</button></p><p id=s>scale</p><p><a href=/next>Next page</a></p>{text}</main><script>setInterval(()=>{{const t='scale '+visualViewport.scale.toFixed(2);if(s.textContent!==t)s.textContent=t}},150)</script>{LATE if self.path == '/late' else ''}</body></html>".encode())
+        self.wfile.write(f"<!doctype html><html><head><title>Harbor Notes {self.path[1:]}</title>{VIEW[self.path]}<style>{STYLE}</style></head><body><main><h1>Harbor Notes</h1><p>One short letter every Sunday.</p><p><input type=email placeholder='Your email'> <button>Join</button></p><p id=s>scale</p><p><a href=/next>Next page</a></p>{text}</main><script>setInterval(()=>{{const t='scale '+visualViewport.scale.toFixed(2)+' '+location.pathname;if(s.textContent!==t)s.textContent=t}},150)</script>{LATE if self.path == '/late' else ''}</body></html>".encode())
     def log_message(self, *a): pass
 http.server.ThreadingHTTPServer(("127.0.0.1", 8124), H).serve_forever()

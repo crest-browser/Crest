@@ -36,7 +36,8 @@ check() {
 pick() { xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and x["platform"]=="iOS" and any(d["name"]==sys.argv[1] for d in x["supportedDeviceTypes"])]; print(sorted(r,key=lambda x:[int(p) for p in x["version"].split(".")])[-1]["identifier"])' "$1"; }
 case "$KIND" in
   iphone) check iphone "iPhone 17 Pro" ;;
-  old) runtime=$(pick "iPhone 17 Pro"); echo "old $runtime"; check old "iPhone 17 Pro" ;;
+  pages|again) check "$KIND" "iPhone 17 Pro" ;;
+  old) xcrun simctl list runtimes; runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x["identifier"] for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and x["platform"]=="iOS" and x["version"].startswith("26.")]; print(r[0] if r else "")'); echo "old $runtime"; check old "iPhone 17 Pro" ;;
   duo) runtime=$(pick "iPhone Duo"); echo "duo $runtime"; check duo "iPhone Duo" ;;
 esac
 tail -5 /tmp/menu/*/x.log | cut -c1-300

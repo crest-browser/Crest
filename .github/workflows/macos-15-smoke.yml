@@ -31,6 +31,7 @@ jobs:
       - id: done
         run: echo "ok=true" >> "$GITHUB_OUTPUT"
   suites:
+    if: inputs.build_run == ''
     runs-on: blacksmith-6vcpu-macos-27
     continue-on-error: true
     timeout-minutes: 80
@@ -56,7 +57,7 @@ jobs:
     runs-on: ${{ matrix.kind == 'old' && 'blacksmith-6vcpu-macos-26' || 'blacksmith-6vcpu-macos-27' }}
     continue-on-error: true
     timeout-minutes: 80
-    strategy: { fail-fast: false, matrix: { kind: [iphone, old, duo] } }
+    strategy: { fail-fast: false, matrix: { kind: [iphone, pages, again, old, duo] } }
     env: { VERSION: after, KIND: "${{ matrix.kind }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
