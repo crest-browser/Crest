@@ -23,6 +23,8 @@ jobs:
       max-parallel: 6
       matrix:
         include:
+          - version: before
+            ref: b32dd937adece0346a17429d32d231459eb57ecc
           - version: after
             ref: tab-card-border
     outputs:
@@ -62,8 +64,8 @@ jobs:
       fail-fast: false
       max-parallel: 6
       matrix:
-        version: [after]
-        kind: [iphone, ipad, duo]
+        version: [before, after]
+        kind: [iphone, ipad]
     env:
       VERSION: ${{ matrix.version }}
       KIND: ${{ matrix.kind }}
