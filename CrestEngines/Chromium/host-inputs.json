@@ -662,5 +662,9 @@
   "components/web_modal/modal_dialog_host.h": {
     "before": "e7b474ebd8e660ba129502c45a403c5c4ed6cba7d645fa348f5632a88b77fbd2",
     "after": "941fbff2752a165047e9b4a955195443b160b81cb40e1bd7c710d041d97a43db"
+  },
+  "components/constrained_window/constrained_window_views.cc": {
+    "before": "49149ba4374f35e97bb73423b4b1cc92cbee54d4cda5bca36ac7be2e8a173766",
+    "after": "d31ee111d900af3e2cb918cc0aca49ad9e45356fb292b09e71a86e949368aba3"
   }
 }

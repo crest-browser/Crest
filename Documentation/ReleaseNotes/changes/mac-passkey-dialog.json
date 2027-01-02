@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-passkey-dialog",
+      "category": "fixed",
+      "message": "Fixed a crash when a website asked you to sign in with a passkey. Thanks to Alex Bondarevskyi (@Alex-Bond).",
+      "platforms": ["mac"]
+    }
+  ]
+}
