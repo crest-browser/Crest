@@ -33,9 +33,11 @@ check() {
   done < "$here/steps-$1.txt"
   xcrun simctl shutdown "$dev"
 }
+pick() { xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and x["platform"]=="iOS" and any(d["name"]==sys.argv[1] for d in x["supportedDeviceTypes"])]; print(sorted(r,key=lambda x:[int(p) for p in x["version"].split(".")])[-1]["identifier"])' "$1"; }
 case "$KIND" in
   iphone) check iphone "iPhone 17 Pro" ;;
-  old) runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and x["platform"]=="iOS"]; r=[x for x in r if x["version"].startswith("26.") and any(d["name"]=="iPhone 17 Pro" for d in x["supportedDeviceTypes"])]; print(sorted(r,key=lambda x:[int(p) for p in x["version"].split(".")])[0]["identifier"])'); echo "old $runtime"; check iphone "iPhone 17 Pro" ;;
-  ipad) check ipad "iPad Pro 11-inch (M5)" ;;
+  old) runtime=$(pick "iPhone 17 Pro"); echo "old $runtime"; check old "iPhone 17 Pro" ;;
+  duo) runtime=$(pick "iPhone Duo"); echo "duo $runtime"; check duo "iPhone Duo" ;;
 esac
+tail -5 /tmp/menu/*/x.log | cut -c1-300
 kill $site; exit 0
