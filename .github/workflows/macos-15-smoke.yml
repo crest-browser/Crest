@@ -1,21 +1,68 @@
 name: macOS 15 smoke
-on: { workflow_dispatch: {} }
-permissions: { contents: read }
+on:
+  workflow_dispatch:
+    inputs:
+      build_run: { description: The run whose built app to use, default: "" }
+permissions: { contents: read, actions: read }
 jobs:
-  probe:
-    strategy: { fail-fast: false, matrix: { kind: [iphone, ipad] } }
+  build-ios:
+    if: inputs.build_run == ''
     runs-on: blacksmith-6vcpu-macos-27
     continue-on-error: true
-    timeout-minutes: 30
+    timeout-minutes: 80
+    outputs: { ok: "${{ steps.done.outputs.ok }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: field-zoom, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: checks, sparse-checkout: .menu-check, persist-credentials: false }
+      - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks && python3 .menu-check/patch.py
+      - uses: ./.github/actions/prepare-apple-build
+      - name: Build
+        timeout-minutes: 55
+        shell: bash
+        run: |
+          xcodebuild build-for-testing -project Crest.xcodeproj -scheme CrestMenuCheck -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_ENTITLEMENTS= > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
+          git diff --stat; ditto -c -k "$RUNNER_TEMP/dd/Build/Products" "$RUNNER_TEMP/MenuCheck.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: ios-after, path: "${{ runner.temp }}/MenuCheck.zip", retention-days: 3 }
+      - id: done
+        run: echo "ok=true" >> "$GITHUB_OUTPUT"
+  suites:
+    if: inputs.build_run == ''
+    runs-on: blacksmith-6vcpu-macos-27
+    continue-on-error: true
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: field-zoom, persist-credentials: false, fetch-depth: 0 }
+      - uses: ./.github/actions/prepare-apple-build
+      - name: Lint
+        run: (mise run lint:swift --base origin/main && echo LINT PASS) || echo LINT FAIL; (mise run notes:check && echo NOTES PASS) || echo NOTES FAIL
+      - name: Suite
+        timeout-minutes: 55
+        shell: bash
+        run: |
+          xcodebuild build-for-testing -project Crest.xcodeproj -scheme CrestMobile -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_ENTITLEMENTS= > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; exit 1; }
+          git diff --stat
+          python3 .config/mise/tasks/ci/app-tests.py ios "$RUNNER_TEMP/dd" && echo SUITE PASS || echo SUITE FAIL
+  ios:
+    name: ios check ${{ matrix.kind }}
+    needs: build-ios
+    if: ${{ !cancelled() && (needs.build-ios.outputs.ok == 'true' || inputs.build_run != '') }}
+    runs-on: blacksmith-6vcpu-macos-27
+    continue-on-error: true
+    timeout-minutes: 80
+    strategy: { fail-fast: false, matrix: { kind: [iphone, old, ipad] } }
+    env: { VERSION: after, KIND: "${{ matrix.kind }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: ./.github/actions/setup-mise
-      - timeout-minutes: 15
-        run: |
-          mkdir -p /tmp/field; cd .field-probe; mise x -- xcodegen generate
-          runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and x["platform"]=="iOS"]; print(sorted(r,key=lambda x:[int(p) for p in x["version"].split(".")])[-1]["identifier"])'); echo $runtime
-          [ ${{ matrix.kind }} = ipad ] && t="iPad Pro 11-inch (M5)" || t="iPhone 17 Pro"
-          dev=$(xcrun simctl create p "$t" "$runtime"); xcrun simctl boot $dev; xcrun simctl bootstatus $dev >/dev/null
-          xcodebuild test -project Probe.xcodeproj -scheme Probe -destination "id=$dev" > x.log 2>&1 || { grep -E "error" x.log | head -20; tail -5 x.log; }
-          cat /tmp/field/*.txt; ls -t ~/Library/Logs/DiagnosticReports/Probe* 2>/dev/null | head -1 | xargs -I{} head -c 3000 "{}"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: ios-after, path: "${{ runner.temp }}", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
+      - run: bash .menu-check/ios.sh
+        timeout-minutes: 55

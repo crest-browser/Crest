@@ -1,0 +1,1 @@
+main launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;tap=Appearance;wait=2;reach=default-page-zoom-slider;reach=zooms-to-fields;shot=set;dump=set
