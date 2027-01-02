@@ -11,17 +11,23 @@ extension View {
     /// The zoom moves a picture cut to the source's bounds, so what a row draws
     /// past its own, such as a selected tab's glow, has its room in `outset`.
     /// The row keeps its place.
+    ///
+    /// The page shrinks into a shape with `cornerRadius`, so a card gives how
+    /// round it is with its outset, or its corners turn square on the way.
     @ViewBuilder
     func mobileTabTransitionSource(
         id: String,
         in namespace: Namespace.ID?,
         usesNativeNavigationTransition: Bool,
         isEnabled: Bool,
-        outset: CGFloat = 0
+        outset: CGFloat = 0,
+        cornerRadius: CGFloat = 0
     ) -> some View {
         if let namespace, isEnabled, usesNativeNavigationTransition {
             padding(outset)
-                .matchedTransitionSource(id: id, in: namespace)
+                .matchedTransitionSource(id: id, in: namespace) { source in
+                    source.clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
+                }
                 .padding(-outset)
         } else {
             self

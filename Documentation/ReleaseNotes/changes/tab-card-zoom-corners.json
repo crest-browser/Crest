@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "tab-card-zoom-corners",
+      "category": "fixed",
+      "message": "On iPhone and iPad, a page keeps its tab card’s round corners and its whole border as it shrinks into the card and grows out of it.",
+      "platforms": ["ios"]
+    }
+  ]
+}

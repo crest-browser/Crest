@@ -14,6 +14,8 @@ struct BrowserPlatformTabPromotionSourceModifier: ViewModifier {
     var isEnabled = true
     /// How far past its bounds the row draws.
     var outset: CGFloat = 0
+    /// How round a card is, its outset included.
+    var cornerRadius: CGFloat = 0
 
     func body(content: Content) -> some View {
         content.mobileTabTransitionSource(
@@ -21,7 +23,8 @@ struct BrowserPlatformTabPromotionSourceModifier: ViewModifier {
             in: namespace,
             usesNativeNavigationTransition: usesNativeNavigationTransition,
             isEnabled: isEnabled,
-            outset: outset
+            outset: outset,
+            cornerRadius: cornerRadius
         )
     }
 }

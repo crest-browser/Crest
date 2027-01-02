@@ -74,7 +74,7 @@ struct BrowserFolderTabCard: View {
         } picture: {
             BrowserFolderCardPlate(folder: folder, context: context, card: card)
         }
-        .modifier(BrowserTabCardPromotion(shownTab: zoomSource(for: shownTab), context: context))
+        .modifier(BrowserTabCardPromotion(shownTab: zoomSource(for: shownTab), card: card, context: context))
         .overlay {
             if !isPicture, let state = sidebarInteraction?.sidebarReorderState {
                 BrowserFolderCardDropHighlight(
