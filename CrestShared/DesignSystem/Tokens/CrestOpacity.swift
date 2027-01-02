@@ -32,4 +32,7 @@ enum CrestOpacity {
     static let statusSurface = DesignOpacity.statusSurface.alpha
     static let prominentStatusSurface = DesignOpacity.prominentStatusSurface.alpha
     static let statusFill = DesignOpacity.statusFill.alpha
+    /// The black band under subtitles drawn over a video, where the person's
+    /// caption style in Accessibility settings gives none.
+    static let subtitleBand = 0.8
 }

@@ -18,10 +18,17 @@ protocol BrowserNativePageSurfaceLifecycle: AnyObject {
     /// draws nothing for a few frames after it is shown again sets it, so a
     /// tab switch never shows the page's bare background in between.
     var holdsReplacedPageUntilDrawn: Bool { get }
+    /// Whether the page must keep rendering while no host shows it, as a page
+    /// whose video plays in Picture in Picture does. Its view then stays in
+    /// its window out of sight, and the view calls
+    /// `BrowserWebHostView.keepsRenderingOutOfSightDidChange(for:)` whenever
+    /// this changes.
+    var keepsRenderingOutOfSight: Bool { get }
 }
 
 extension BrowserNativePageSurfaceLifecycle {
     func presentationDidChange(in host: BrowserWebHostView) {}
     func presentationGeometryDidChange() {}
     var holdsReplacedPageUntilDrawn: Bool { false }
+    var keepsRenderingOutOfSight: Bool { false }
 }
