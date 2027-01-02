@@ -167,7 +167,11 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
     /// changes, since both then draw that window in their previews, and waits
     /// until after the sidebar's groups otherwise.
     private static SettingsSectionDescription PageZoom(Func<SettingsPageContext, bool> offered) =>
-        new(SettingsSection.Page, [DefaultPageZoom()], offered: offered, offersReset: true);
+        new(SettingsSection.Page, [
+            DefaultPageZoom(),
+            Switch(SettingsItem.ZoomsToFields, AppearanceSwitch.ZoomsToFields,
+                offered: context => context.Offers(OperatingSystemFeature.FieldZoom))
+        ], offered: offered, offersReset: true);
 
     /// The switch of one of the device's appearance choices, which resets to
     /// its standard, as the Mac's `CrestSettingRow` does.

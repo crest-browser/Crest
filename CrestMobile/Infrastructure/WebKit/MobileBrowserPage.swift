@@ -275,6 +275,7 @@ final class MobileBrowserPage: NSObject {
         if pageZoom != CGFloat(PagePreferences.standardZoom) {
             webView.pageScale = pageZoom
         }
+        followFieldZoom()
         #if DEBUG
             // iOS ships no developer tooling of its own, so an inspectable
             // release web view would be attack surface and nothing else: any
@@ -516,6 +517,16 @@ final class MobileBrowserPage: NSObject {
             isRequestingDesktopSite ? .desktop : .recommended
         guard webView.url != nil else { return }
         webView.reloadFromOrigin()
+    }
+
+    /// Zooms in to the fields the person taps, or keeps the page's size, as
+    /// they choose for this device.
+    private func followFieldZoom() {
+        guard let webView = webView as? MobilePageWebView else { return }
+        webView.zoomsToFields = downloadCenter.core.state.deviceAppearance.zoomsToFields
+        downloadCenter.core.follow(DeviceAppearance.self, owner: webView) { [weak webView] in
+            webView?.zoomsToFields = $0.zoomsToFields
+        }
     }
 
     // MARK: - Actions - Find & Reader Mode

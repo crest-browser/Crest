@@ -19,7 +19,12 @@ public sealed class OperatingSystemFeature {
     /// closed. The system says so once a window is on one of its displays.
     public static readonly OperatingSystemFeature FoldingDisplay = new(name: "foldingDisplay");
 
-    public static IReadOnlyList<OperatingSystemFeature> All { get; } = [AutomaticTranslation, HighFrameRateFeatureFlag, FoldingDisplay];
+    /// The system zooms a page in to a field with small text as the person taps
+    /// it: every iPhone, and no iPad.
+    public static readonly OperatingSystemFeature FieldZoom = new(name: "fieldZoom");
+
+    public static IReadOnlyList<OperatingSystemFeature> All { get; } =
+        [AutomaticTranslation, HighFrameRateFeatureFlag, FoldingDisplay, FieldZoom];
 
     #endregion
 

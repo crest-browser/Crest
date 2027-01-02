@@ -18,7 +18,20 @@ final class MobilePageWebView: WKWebView {
         field.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
         """
 
+    /// Has the page keep its size as the person taps a field, or zoom in to it
+    /// as WebKit does.
+    private static let fieldZoom = BrowserPageScript("field-zoom").source
+
     // MARK: - Variables
+
+    /// Whether WebKit zooms the page in to a field with small text as the
+    /// person taps it.
+    var zoomsToFields = true {
+        didSet { if oldValue != zoomsToFields { applyFieldZoom() } }
+    }
+    /// Whether a document of this web view may still keep its size, one the
+    /// person goes back to included.
+    private var heldFieldZoom = false
 
     /// The strip shown above the keyboard while a field is being edited, or
     /// nil for WebKit's own bar.
@@ -60,12 +73,24 @@ final class MobilePageWebView: WKWebView {
         callAsyncJavaScript(Self.revealFocusedField, in: nil, in: .defaultClient)
     }
 
+    /// Tells the document whether to keep its size as the person taps a field.
+    /// It does so by asking WebKit not to zoom it, which would stop the person
+    /// too, so the page keeps its zoom under a WebKit that can't let them.
+    private func applyFieldZoom() {
+        guard !zoomsToFields || heldFieldZoom else { return }
+        guard configuration.preferences.zoomEveryPageByHand(!zoomsToFields) else { return }
+        heldFieldZoom = true
+        callAsyncJavaScript(Self.fieldZoom, arguments: ["holds": !zoomsToFields], in: nil, in: .defaultClient)
+    }
+
     // MARK: - Actions - Returning
 
-    /// Keeps a document that comes back at its top clear of the bar over it.
+    /// Gives the document that just came the person's choice about fields, and
+    /// keeps one that comes back at its top clear of the bar over it.
     /// WebKit brings one back by the insets it was left under, so the first
     /// lines of one left under no bar would stand under a bar at the top.
     func documentDidCommit() {
+        applyFieldZoom()
         returnObservation = scrollView.observe(\.contentOffset) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.documentMoved() }
         }

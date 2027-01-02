@@ -209,6 +209,12 @@ public sealed class AppearanceSwitch {
         isOn: appearance => appearance.CardsTakeFoldedHalf,
         setting: (appearance, on) => appearance with { CardsTakeFoldedHalf = on });
 
+    /// A phone zooms a page in to a field with small text as the person taps it;
+    /// off, the page keeps its size, and the person still zooms with two fingers.
+    public static readonly AppearanceSwitch ZoomsToFields = new(name: "zoomsToFields", standard: true,
+        isOn: appearance => appearance.ZoomsToFields,
+        setting: (appearance, on) => appearance with { ZoomsToFields = on });
+
     public static readonly AppearanceSwitch AlignsAddressLeft = new(name: "alignsAddressLeft", standard: false,
         isOn: appearance => appearance.Address.AlignsLeft,
         setting: (appearance, on) => appearance with { Address = appearance.Address with { AlignsLeft = on } });
@@ -220,7 +226,8 @@ public sealed class AppearanceSwitch {
         UsesAccentWhenEditing, AnimatesIntoCommandPalette, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton, FoldersAlwaysVisible,
         FoldersShowTabCounts, FoldersShowBorders, FoldersIconOnly, FoldersTintTitle, GroupsAlwaysVisible, GroupsShowTabCounts,
         GroupsShowBorders, GroupsTintTitle, AnimatesTabSelection, CompactSplits, OpensNewTabAtField, FillsClosedDisplay,
-        ShowsClockOnClosedDisplay, DocksClosedToolbar, HidesBarWhileScrolling, CardsTakeFoldedHalf, OpensAddressCentered, AlignsAddressLeft
+        ShowsClockOnClosedDisplay, DocksClosedToolbar, HidesBarWhileScrolling, CardsTakeFoldedHalf, OpensAddressCentered, AlignsAddressLeft,
+        ZoomsToFields
     ];
 
     #endregion

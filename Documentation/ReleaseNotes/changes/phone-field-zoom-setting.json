@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "phone-field-zoom-setting",
+      "category": "new",
+      "message": "On iPhone, you can stop pages from zooming in when you tap a text field. Turn off Zoom in on text fields in Settings, under Appearance. Zooming with two fingers still works.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

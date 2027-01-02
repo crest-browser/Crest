@@ -195,7 +195,8 @@ public sealed class DeviceAppearanceTests {
             ShowsClockOnClosedDisplay = changed.ShowsClockOnClosedDisplay,
             DocksClosedToolbar = changed.DocksClosedToolbar,
             HidesBarWhileScrolling = changed.HidesBarWhileScrolling,
-            CardsTakeFoldedHalf = changed.CardsTakeFoldedHalf
+            CardsTakeFoldedHalf = changed.CardsTakeFoldedHalf,
+            ZoomsToFields = changed.ZoomsToFields
         }, Appearance(app.Send(new ResetDeviceAppearance())));
     }
 

@@ -379,6 +379,10 @@ public sealed class SettingsItem {
     public static readonly SettingsItem DefaultPageZoom = new(name: "defaultPageZoom", title: "Default page zoom",
         accessibilityIdentifier: "default-page-zoom-slider");
 
+    /// Whether a phone zooms a page in to the field the person taps.
+    public static readonly SettingsItem ZoomsToFields = new(name: "zoomsToFields", title: "Zoom in on text fields",
+        accessibilityIdentifier: "zooms-to-fields");
+
     /// How round tabs, pins and the sidebar's other rows are, as named presets.
     public static readonly SettingsItem CornerRadius = new(name: "cornerRadius", title: "Corner radius",
         accessibilityIdentifier: "tab-corner-radius");
@@ -641,7 +645,7 @@ public sealed class SettingsItem {
         ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection,
         LinkTabPosition, FillsClosedDisplay, ShowsClockOnClosedDisplay, HidesBarWhileScrolling, CardsTakeFoldedHalf,
         WindowLayout, HidesTitleBar, PausesVideoOnPictureInPictureClose, ReopensLoadedTabs,
-        OpensReleaseNotesAfterUpdate, OpenTabsLook
+        OpensReleaseNotesAfterUpdate, OpenTabsLook, ZoomsToFields
     ];
 
     #endregion

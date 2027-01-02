@@ -21390,6 +21390,16 @@
         }
       }
     },
+    "Zoom in on text fields" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التكبير عند حقول النص"
+          }
+        }
+      }
+    },
     "Zoom Out" : {
       "localizations" : {
         "ar" : {

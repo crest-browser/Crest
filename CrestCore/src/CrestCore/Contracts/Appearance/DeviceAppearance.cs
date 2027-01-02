@@ -19,6 +19,7 @@ namespace CrestCore.Contracts;
 /// display. `HidesBarWhileScrolling` is whether a phone's bar gives the page
 /// its room while a finger scrolls down it, and `CardsTakeFoldedHalf` whether
 /// a half folded phone's open tabs take a half of their own as cards.
+/// `ZoomsToFields` is whether a phone zooms a page in to a field it taps.
 [Observed]
 public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial SurfaceMaterial, SurfaceTone SurfaceTone,
     double DarkSpaceDimming, double WindowBorderWidth, bool SidebarOnRight, AddressBarPlacement AddressBarPlacement,
@@ -30,7 +31,7 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
     TabAppearance Tabs, AddressAppearance Address, FolderAppearance Folders, GroupAppearance Groups, double SpaceManagerOpenLength,
     LibraryLayout LibraryLayout, PinnedExtensionAlignment PinnedExtensionAlignment, WidgetLook? WidgetLook,
     OpenTabsLook OpenTabsLook, bool CompactSplits, bool FillsClosedDisplay, bool ShowsClockOnClosedDisplay, bool DocksClosedToolbar,
-    bool HidesBarWhileScrolling, bool CardsTakeFoldedHalf) {
+    bool HidesBarWhileScrolling, bool CardsTakeFoldedHalf, bool ZoomsToFields) {
     #region Static Variables
 
     private const double ContentScaleResponse = 0.5;
@@ -67,7 +68,8 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
         AppearanceNumber.SpaceManagerOpenLength.Standard, LibraryLayout.List, PinnedExtensionAlignment.Center, WidgetLook: null,
         OpenTabsLook.Rows, AppearanceSwitch.CompactSplits.Standard, AppearanceSwitch.FillsClosedDisplay.Standard,
         AppearanceSwitch.ShowsClockOnClosedDisplay.Standard, AppearanceSwitch.DocksClosedToolbar.Standard,
-        AppearanceSwitch.HidesBarWhileScrolling.Standard, AppearanceSwitch.CardsTakeFoldedHalf.Standard);
+        AppearanceSwitch.HidesBarWhileScrolling.Standard, AppearanceSwitch.CardsTakeFoldedHalf.Standard,
+        AppearanceSwitch.ZoomsToFields.Standard);
 
     #endregion
 

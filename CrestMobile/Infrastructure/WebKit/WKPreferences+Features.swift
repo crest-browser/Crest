@@ -9,19 +9,24 @@ extension WKPreferences {
 
     private static let featuresSelector = NSSelectorFromString("_features")
     private static let setEnabledSelector = NSSelectorFromString("_setEnabled:forFeature:")
-    private static let edgeFillKey = "ContentInsetBackgroundFillEnabled"
 
     /// WebKit's switch for the solid strip it paints under a browser's bars, or
     /// nil for a WebKit that has none.
-    static let edgeFill: NSObject? = {
+    static let edgeFill = feature("ContentInsetBackgroundFillEnabled")
+
+    /// WebKit's switch for zooming every page with two fingers, one that asks
+    /// not to be zoomed included, or nil for a WebKit that has none.
+    static let zoomByHand = feature("ForceAlwaysUserScalable")
+
+    private static func feature(_ key: String) -> NSObject? {
         let preferences = WKPreferences.self as AnyObject
         guard preferences.responds(to: featuresSelector),
             let features = preferences.perform(featuresSelector)?.takeUnretainedValue() as? [NSObject]
         else { return nil }
         return features.first {
-            $0.responds(to: NSSelectorFromString("key")) && $0.value(forKey: "key") as? String == edgeFillKey
+            $0.responds(to: NSSelectorFromString("key")) && $0.value(forKey: "key") as? String == key
         }
-    }()
+    }
 
     // MARK: - Actions
 
@@ -29,8 +34,21 @@ extension WKPreferences {
     /// part of a page reaches the edge a bar covers, WebKit paints that edge a
     /// solid colour, which cuts the page off in a straight line above the bar.
     func showPagesUnderBars() {
-        guard let edgeFill = Self.edgeFill, responds(to: Self.setEnabledSelector) else { return }
+        set(Self.edgeFill, enabled: false)
+    }
+
+    /// Lets the person zoom every page with two fingers, or only the pages
+    /// that allow it. False for a WebKit that has no such switch.
+    @discardableResult
+    func zoomEveryPageByHand(_ isOn: Bool) -> Bool {
+        set(Self.zoomByHand, enabled: isOn)
+    }
+
+    @discardableResult
+    private func set(_ feature: NSObject?, enabled: Bool) -> Bool {
+        guard let feature, responds(to: Self.setEnabledSelector) else { return false }
         let setter = unsafeBitCast(method(for: Self.setEnabledSelector), to: FeatureSetter.self)
-        setter(self, Self.setEnabledSelector, false, edgeFill)
+        setter(self, Self.setEnabledSelector, enabled, feature)
+        return true
     }
 }
