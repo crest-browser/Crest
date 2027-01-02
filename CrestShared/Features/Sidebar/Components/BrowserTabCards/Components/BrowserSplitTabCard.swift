@@ -51,7 +51,7 @@ struct BrowserSplitTabCard: View {
                 BrowserSidebarSelectionAccessibilityActions(
                     item: configuration.members.first.map { .tab($0.id) }, browser: configuration.browser)
             )
-            .modifier(BrowserTabCardPromotion(shownTab: shownTab, context: context))
+            .modifier(BrowserTabCardPromotion(shownTab: shownTab, card: card, context: context))
             .overlay { BrowserSidebarTabDropZones(state: state, rowID: configuration.dragItem.rowID) }
             .modifier(
                 BrowserTabSelectionTarget(

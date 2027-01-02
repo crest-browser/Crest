@@ -130,7 +130,7 @@ struct BrowserTabCardFace<Head: View, Picture: View>: View {
     /// covers this one, the ring fades out beside that card's corners, so it
     /// never runs down the sides of the cards on top.
     private var ring: some View {
-        RoundedRectangle(cornerRadius: card.cornerRadius + BrowserTabCard.ringWidth, style: .continuous)
+        RoundedRectangle(cornerRadius: card.ringCornerRadius, style: .continuous)
             .strokeBorder(accent, lineWidth: BrowserTabCard.ringWidth)
             .padding(-BrowserTabCard.ringWidth)
             .frame(height: card.faceHeight)

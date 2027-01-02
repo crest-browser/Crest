@@ -107,7 +107,9 @@ struct BrowserTabAppearanceSurface: ViewModifier {
                     .environment(\.colorScheme, contentScheme(style: style, showsSelection: showsSelection))
                     .background {
                         Color.clear.modifier(surface)
-                            .matchedTransitionSource(id: zoom.id, in: zoom.namespace)
+                            .matchedTransitionSource(id: zoom.id, in: zoom.namespace) { source in
+                                source.clipShape(.rect(cornerRadius: radius, style: .continuous))
+                            }
                     }
             } else {
                 tile.modifier(surface)

@@ -31,6 +31,7 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
     var statusMarks: [BrowserTabStatusMark]? = nil
 
     @Environment(\.browserSidebarRowJoinsReorder) private var joinsReorder
+    @Environment(\.sidebarLayerDepth) private var depth
     /// The saved address the row's menu asked to edit, or nil.
     @State private var addressEdit: BrowserSavedAddressEditPopover.Request?
 
@@ -53,7 +54,8 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
                     usesNativeNavigationTransition:
                         configuration.capabilities.usesNativeNavigationTransition,
                     isEnabled: configuration.isPromotionSource,
-                    outset: glowOutset
+                    outset: promotionOutset,
+                    cornerRadius: promotionCornerRadius
                 )
             )
             .padding(.horizontal, configuration.surfaceHorizontalInset)
@@ -135,11 +137,17 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
         }
     }
 
-    /// The room the row's glow takes past it while it is selected. A card
-    /// draws none.
-    private var glowOutset: CGFloat {
-        configuration.card == nil && BrowserDeviceAppearanceStore.shared.tabs.pinGlow > 0
-            ? BrowserTabSelectionGlow.outset : 0
+    /// The room the row takes past its bounds while it is selected: a card's
+    /// for its ring, and a row's for its glow.
+    private var promotionOutset: CGFloat {
+        if configuration.card != nil { return BrowserTabCard.ringWidth }
+        return BrowserDeviceAppearanceStore.shared.tabs.pinGlow > 0 ? BrowserTabSelectionGlow.outset : 0
+    }
+
+    /// How round the row is at that distance from it.
+    private var promotionCornerRadius: CGFloat {
+        configuration.card?.ringCornerRadius
+            ?? BrowserSidebarMetrics.layerCornerRadius(depth: depth) + promotionOutset
     }
 
     private var usesMatchedGeometryPromotion: Bool {
