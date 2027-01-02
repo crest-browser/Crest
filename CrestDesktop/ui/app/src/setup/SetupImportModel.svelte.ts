@@ -91,6 +91,7 @@ export class SetupImportModel implements BringSources, ImportRows {
                   application,
                   title: application.title,
                   selected: this.isChosen(application),
+                  icon: null,
               }))
             : [],
     });

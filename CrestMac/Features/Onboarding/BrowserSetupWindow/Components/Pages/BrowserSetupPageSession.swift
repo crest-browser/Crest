@@ -4,6 +4,11 @@ import SwiftUI
 /// imported credentials, tabs and access prompts stay with the native flow.
 @MainActor
 final class BrowserSetupPageSession: BrowserPageSession {
+    // MARK: - Static Variables
+
+    /// Bring Tabs draws each browser's icon 32 points wide, on a Retina display.
+    private static let iconSide = 64
+
     // MARK: - Variables
 
     let document: BrowserInternalPage.Document
@@ -15,6 +20,8 @@ final class BrowserSetupPageSession: BrowserPageSession {
     private var needsTiles = true
     private var refresh: (() -> Void)?
     private var offered: [URL] = []
+    /// The icons already drawn, by app. Every change on the page sends its list again.
+    private var icons: [URL: String] = [:]
     private lazy var system = BrowserDefaultBrowserController()
     private let menu = BrowserPageMenu()
 
@@ -110,9 +117,17 @@ final class BrowserSetupPageSession: BrowserPageSession {
             failure: flow.failure?.message, spaceCount: flow.review?.includedSpaceCount ?? 0,
             tabCount: flow.review?.includedTabCount ?? 0,
             sources: sources.map {
-                ImportPageSource(application: $0.application, title: $0.title, selected: flow.isSelected($0))
+                ImportPageSource(
+                    application: $0.application, title: $0.title, selected: flow.isSelected($0), icon: icon(of: $0))
             }
         ).encode(into: &writer)
+    }
+
+    private func icon(of source: BrowserInstalledImportSource) -> String? {
+        if let drawn = icons[source.id] { return drawn }
+        let drawn = source.iconPNG(side: Self.iconSide)?.base64EncodedString()
+        icons[source.id] = drawn
+        return drawn
     }
 
     // MARK: - Actions - Messages

@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// What an installed browser keeps, as the core found it in its data folder.
 struct BrowserDetectedImportPayload: Equatable, Sendable {
@@ -60,6 +60,26 @@ struct BrowserInstalledImportSource: Identifiable {
         self.applicationURL = applicationURL
         self.detectedPayload = detectedPayload
         self.title = title ?? application.title
+    }
+
+    // MARK: - Actions - Drawing
+
+    /// The browser's own app icon as a PNG, drawn `side` pixels wide.
+    @MainActor
+    func iconPNG(side: Int) -> Data? {
+        guard
+            let bitmap = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+            let context = NSGraphicsContext(bitmapImageRep: bitmap)
+        else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = context
+        context.imageInterpolation = .high
+        NSWorkspace.shared.icon(forFile: applicationURL.path)
+            .draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        return bitmap.representation(using: .png, properties: [:])
     }
 
     // MARK: - Actions - Reading

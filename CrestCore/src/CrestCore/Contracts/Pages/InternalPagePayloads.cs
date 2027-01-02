@@ -14,7 +14,11 @@ public sealed record FiltersPageSnapshot(FilterLists Lists, BlockingSiteList Sit
 public sealed record ImportPageSnapshot(bool Working, bool Looked, bool Reading, string? Failure,
     int SpaceCount, int TabCount, IReadOnlyList<ImportPageSource> Sources);
 
-public sealed record ImportPageSource(ImportSource Application, string Title, bool Selected);
+/// <summary>
+/// A browser on the Bring Tabs page. <paramref name="Icon"/> is the browser's own app icon as a Base64 PNG, or null
+/// where the host has none and the page draws the source's symbol.
+/// </summary>
+public sealed record ImportPageSource(ImportSource Application, string Title, bool Selected, string? Icon);
 
 [PagePayload]
 public sealed record ImportPageSelection(int Index, ImportSource Application);

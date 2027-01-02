@@ -28,7 +28,11 @@
                                 aria-current={source.selected}
                                 onclick={() => void model.choose(source)}
                             >
-                                <SymbolIcon name={source.application.symbol} size={20} />
+                                {#if source.icon}
+                                    <img src="data:image/png;base64,{source.icon}" width="32" height="32" alt="" />
+                                {:else}
+                                    <SymbolIcon name={source.application.symbol} size={20} />
+                                {/if}
                                 <span class="setup-space-name">{source.title}</span>
                                 {#if status}<span class="settings-footer">{status}</span>{/if}
                                 <SymbolIcon name="chevron.forward" size={11} class="setup-disclosure" />
