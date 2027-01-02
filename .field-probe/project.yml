@@ -1,0 +1,8 @@
+name: Probe
+options: { bundleIdPrefix: com.example.fieldprobe, deploymentTarget: { iOS: "26.0" } }
+settings: { base: { SWIFT_VERSION: "5", GENERATE_INFOPLIST_FILE: YES, CODE_SIGN_IDENTITY: "-", INFOPLIST_KEY_UILaunchScreen_Generation: YES, TARGETED_DEVICE_FAMILY: "1,2" } }
+targets:
+  Probe: { type: application, platform: iOS, sources: [app] }
+  ProbeUI: { type: bundle.ui-testing, platform: iOS, sources: [ui], dependencies: [{ target: Probe }], settings: { base: { TEST_TARGET_NAME: Probe } } }
+schemes:
+  Probe: { build: { targets: { Probe: all, ProbeUI: [test] } }, test: { targets: [ProbeUI] } }
