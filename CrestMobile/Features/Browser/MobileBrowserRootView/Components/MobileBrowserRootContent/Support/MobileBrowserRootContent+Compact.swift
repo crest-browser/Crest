@@ -48,7 +48,6 @@ extension MobileBrowserRootContent {
                 selectTab: selectTab,
                 presentSettings: model.openSettings,
                 submitAddress: submitAddress,
-                openURL: openURL,
                 openNewTab: beginNewTab,
                 showsBottomSpaceSwitcher:
                     navigation.compactTabViewerChromeIsVisible && !quickWindowTakesBottomControls,
@@ -92,7 +91,6 @@ extension MobileBrowserRootContent {
                 selectTab: selectTab,
                 presentSettings: model.openSettings,
                 submitAddress: submitAddress,
-                openURL: openURL,
                 openNewTab: beginNewTab,
                 showsBottomSpaceSwitcher: true,
                 compactPageIsFullyPresented: false,
@@ -254,7 +252,6 @@ extension MobileBrowserRootContent {
                 selectTab: selectTab,
                 presentSettings: model.openSettings,
                 submitAddress: submitAddress,
-                openURL: openURL,
                 openNewTab: beginNewTab,
                 showsBottomSpaceSwitcher: true,
                 compactPageIsFullyPresented: false,

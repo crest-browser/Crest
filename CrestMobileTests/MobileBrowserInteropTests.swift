@@ -52,7 +52,9 @@ final class MobileBrowserInteropTests: XCTestCase {
         }
 
         try await waitUntil(timeout: .seconds(5)) {
+            // The core holds the question a moment before the app hears of the download's new phase.
             (try? browser.core.query(WaitingQuestions()))?.questions.isEmpty == false
+                && pages.downloadCenter.items.first?.phase == .awaitingApproval
         }
         let question = try XCTUnwrap(browser.core.query(WaitingQuestions()).questions.first)
         XCTAssertEqual(question.windowID, browser.windowID)
@@ -128,7 +130,8 @@ final class MobileBrowserInteropTests: XCTestCase {
         defer { server.stop() }
 
         page.webView.load(URLRequest(url: pageURL))
-        try await waitUntil(timeout: .seconds(5)) {
+        // The first web process of a fresh Simulator can take more than five seconds on a busy Mac.
+        try await waitUntil(timeout: .seconds(30)) {
             page.webView.backForwardList.currentItem?.url == pageURL && !page.webView.isLoading
         }
         // While this navigation becomes a download, the web view's URL is

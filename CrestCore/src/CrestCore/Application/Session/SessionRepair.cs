@@ -64,22 +64,35 @@ internal sealed class SessionRepair(IIdSource ids, DateTimeOffset now) {
     /// made: its folder tree, its tabs, its split runs, its archive, its
     /// history and its split metadata.
     internal SpaceState Repaired(SpaceState space, int spaceIndex) {
-        var identified = space with { Id = spaceIds.Claim(space.Id), OwnProfileId = profiles.Claim(space.OwnProfileId) };
+        var id = spaceIds.Claim(space.Id);
+        var profile = profiles.Claim(space.OwnProfileId);
         var folders = Folders(space);
         var tabs = Tabs(space, spaceIndex, folders);
-        var groups = SplitMember.Repair(tabs.Select(tab => new SplitMember(tab.SplitGroupId, tab.Placement, tab.FolderId)).ToArray());
-        return identified with {
-            Folders = folders,
-            Tabs = [.. tabs.Select((tab, index) => tab with { SplitGroupId = groups[index] })],
-            ArchivedTabs = Archive(space),
-            History = [.. space.History.Take(HistoryEntryState.MaximumEntries)],
-            SplitGroups = SplitGroupState.Merged(space.SplitGroups)
+        if (tabs.Any(tab => tab.SplitGroupId is not null)) {
+            var groups = SplitMember.Repair(tabs.Select(tab => new SplitMember(tab.SplitGroupId, tab.Placement, tab.FolderId)).ToArray());
+            for (int index = 0; index < tabs.Count; index++)
+                if (tabs[index].SplitGroupId != groups[index]) tabs[index] = tabs[index] with { SplitGroupId = groups[index] };
+        }
+        return space with {
+            Id = id,
+            OwnProfileId = profile,
+            Folders = RepairedList(space.Folders, folders),
+            Tabs = RepairedList(space.Tabs, tabs),
+            ArchivedTabs = RepairedList(space.ArchivedTabs, Archive(space)),
+            History = space.History.Count <= HistoryEntryState.MaximumEntries
+                ? space.History : [.. space.History.Take(HistoryEntryState.MaximumEntries)],
+            SplitGroups = RepairedList(space.SplitGroups, SplitGroupState.Merged(space.SplitGroups))
         };
     }
 
     #endregion
 
     #region Actions - Repairs
+
+    /// Keep unchanged lists by reference so the first save after opening
+    /// skips their rows, even when another list in the Space needed repair.
+    private static IReadOnlyList<T> RepairedList<T>(IReadOnlyList<T> original, IReadOnlyList<T> repaired) =>
+        original.SequenceEqual(repaired) ? original : repaired;
 
     /// The Space's folders, each with an identity of its own in the Space, as
     /// a bounded tree in preorder.
@@ -101,11 +114,7 @@ internal sealed class SessionRepair(IIdSource ids, DateTimeOffset now) {
             var placement = tab.Placement.Fitting(counts[tab.Placement]);
             var folder = placement.HoldsFolders && tab.FolderId is { } folderId
                 && locations.TryGetValue(folderId, out var location) && location == placement ? tab.FolderId : null;
-            return (tab.SavedAt(placement.IsDurable ? tab.SavedUrl ?? tab.Url : null) with {
-                Id = id,
-                Placement = placement,
-                FolderId = folder
-            }).Normalized();
+            return tab.Repaired(id, placement, folder, tab.SplitGroupId);
         }).ToList();
         if (tabs.Count == 0) tabs.Add(TabState.NewStartPage(tabIds.Claim(ids.Next()), now));
         return tabs;
@@ -114,13 +123,9 @@ internal sealed class SessionRepair(IIdSource ids, DateTimeOffset now) {
     /// The Space's archived tabs but its Start Pages, each with an identity of
     /// its own, as current tabs in no folder or split.
     private List<ArchivedTabState> Archive(SpaceState space) => [.. space.ArchivedTabs.Where(archived => !archived.Tab.IsStartPage)
-        .Select(archived => archived with {
-            Tab = (archived.Tab.SavedAt(null) with {
-                Id = tabIds.Claim(archived.Tab.Id),
-                Placement = TabPlacement.Current,
-                FolderId = null,
-                SplitGroupId = null
-            }).Normalized()
+        .Select(archived => {
+            var tab = archived.Tab.Repaired(tabIds.Claim(archived.Tab.Id), TabPlacement.Current, null, null);
+            return ReferenceEquals(tab, archived.Tab) ? archived : archived with { Tab = tab };
         })];
 
     #endregion

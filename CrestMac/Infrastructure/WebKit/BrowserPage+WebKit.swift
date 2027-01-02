@@ -23,18 +23,6 @@ extension BrowserPage {
 
     var geolocationCoordinator: BrowserGeolocationCoordinator? { webKitAdapter?.geolocationCoordinator }
 
-    func applyContentBlocking(
-        policy: ContentBlockingPolicy,
-        balancedRuleLists: [WKContentRuleList],
-        activation: BrowserContentRuleListActivation = .onNextNavigation
-    ) {
-        webKitAdapter?.applyContentBlocking(
-            policy: policy,
-            balancedRuleLists: balancedRuleLists,
-            reloadsImmediately: activation == .immediately && pageEngine.currentURL != nil
-        )
-    }
-
     func updateUnderPageBackground() {
         webKitView?.underPageBackgroundColor =
             completedNavigationCount == 0 ? .clear : nil

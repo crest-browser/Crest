@@ -5,61 +5,52 @@ namespace CrestCore.Contracts;
 /// A utility list a Space shows: its archive, its history, its downloads, or
 /// its Library, which lists all three on one timeline. Each surface carries
 /// its presentation, the filters it offers and how it collects its entries.
-/// Matches the Mac's `BrowserUtilitySurface`. `All` is append-only, since a
-/// surface travels as its index.
+/// `All` is append-only, since a surface travels as its index.
 public sealed class UtilitySurface {
     #region Static Variables
 
     public static readonly UtilitySurface Archive = new(
         name: "archive",
-        title: "Archive",
-        symbol: "archivebox",
+        command: BrowserCommand.ShowArchive,
         searchPrompt: "Search Archive…",
         spaceSearchPromptFormat: "Search %@ Archive",
-        libraryViewTitle: "Archive",
         libraryViewRank: 2,
         emptyTitle: "No Archived Tabs",
         emptyDescription: "Closed and automatically cleaned tabs from this Space appear here.",
         noResultsFormat: "No archived tabs in this Space match “%@”.",
         filterLabel: "Filter Archive",
         fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Address, LibraryField.Reason],
-        filters: [UtilityFilter.Everything, .. UtilityFilter.Archive],
-        collect: context => UtilityEntry.FromArchive(context.Space));
+        collect: (context, text, entries) => entries.AddRange(UtilityEntry.FromArchive(context.Space, text, context.ArchiveLimit)),
+        websites: context => UtilityEntry.ArchivedPages(context.Space).Select(entry => UtilityEntry.HostOf(entry.Tab.Url)));
 
     public static readonly UtilitySurface History = new(
         name: "history",
-        title: "History",
-        symbol: "clock.arrow.circlepath",
+        command: BrowserCommand.ShowHistory,
         searchPrompt: "Search History…",
         spaceSearchPromptFormat: "Search %@ History",
-        libraryViewTitle: "History",
         libraryViewRank: 1,
         emptyTitle: "No History",
         emptyDescription: "Completed visits from this Space appear here and remain separate from every other Space.",
         noResultsFormat: "No history entries in this Space match “%@”.",
         filterLabel: "Filter History",
         fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Address, LibraryField.Visits],
-        filters: [UtilityFilter.Everything, .. UtilityFilter.Recent],
-        collect: context => [.. context.Session.GroupHistory(context.Space).Select(UtilityEntry.FromHistory)]);
+        collect: UtilityEntry.CollectHistory,
+        websites: context => context.History.Select(entry => UtilityEntry.HostOf(entry.Url)));
 
     public static readonly UtilitySurface Downloads = new(
         name: "downloads",
-        title: "Downloads",
-        symbol: "arrow.down.circle",
+        command: BrowserCommand.ShowDownloads,
+        badgeSymbol: "arrow.down",
         searchPrompt: "Search Downloads…",
         spaceSearchPromptFormat: "Search %@ Downloads",
-        libraryViewTitle: "Downloads",
         libraryViewRank: 3,
         emptyTitle: "No Downloads",
         emptyDescription: "Downloads from this Space appear here.",
         noResultsFormat: "No downloads in this Space match “%@”.",
         filterLabel: "Filter Downloads",
         fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Status, LibraryField.FileType],
-        filters: [UtilityFilter.Everything, .. UtilityFilter.Downloads],
-        collect: context => [.. context.Downloads
-            .Where(download => download.ProfileId == context.Space.ProfileId)
-            .DistinctBy(download => download.Id)
-            .Select(download => UtilityEntry.FromDownload(download, context.Platform))]);
+        collect: UtilityEntry.CollectDownloads,
+        websites: context => context.Downloads.Select(download => download.SourceHost));
 
     /// Everything the Space keeps on one timeline: its archive, its history
     /// and its downloads. A page closed into the archive is listed once, as
@@ -67,8 +58,7 @@ public sealed class UtilitySurface {
     /// the same address.
     public static readonly UtilitySurface Library = new(
         name: "library",
-        title: "Library",
-        symbol: "books.vertical",
+        command: BrowserCommand.ToggleLibrary,
         searchPrompt: "Search Library…",
         spaceSearchPromptFormat: "Search %@ Library",
         libraryViewTitle: "All",
@@ -78,9 +68,8 @@ public sealed class UtilitySurface {
         noResultsFormat: "Nothing in this Space matches “%@”.",
         filterLabel: "Filter Library",
         fields: LibraryField.All,
-        filters: [UtilityFilter.Everything, .. UtilityFilter.Recent],
-        collect: context => [.. Archive.Collect(context), .. History.Collect(context), .. Downloads.Collect(context)],
-        gathersLists: true);
+        collect: null,
+        websites: null);
 
     /// Every surface, in the order it travels.
     public static IReadOnlyList<UtilitySurface> All { get; } = [Archive, History, Downloads, Library];
@@ -95,15 +84,27 @@ public sealed class UtilitySurface {
 
     #region Variables
 
-    private readonly Func<UtilityListContext, IReadOnlyList<UtilityEntry>> collect;
+    /// A list collects its own entries. The Library gathers the lists instead.
+    private readonly Action<UtilityListContext, string, List<UtilityEntry>>? collect;
+    private readonly Func<UtilityListContext, IEnumerable<string?>>? websites;
 
     public string Name { get; }
 
+    /// The command that opens this view, or puts it away while it shows.
+    public BrowserCommand Command { get; }
+
+    /// The window marks the Library and the list it shows as open.
+    public IReadOnlyList<CommandSwitch> Switches =>
+        [.. Views.Where(view => view.Includes(this)).Select(view => view.Command.Turns).OfType<CommandSwitch>()];
+
     [Localized]
-    public string Title { get; }
+    public string Title => Command.ShortTitle ?? Command.Title;
 
     /// The SF Symbol for the surface.
-    public string Symbol { get; }
+    public string Symbol => Command.Symbol;
+
+    /// The mark on a Library record. For downloads the disc supplies the circle.
+    public string BadgeSymbol { get; }
 
     [Localized]
     public string SearchPrompt { get; }
@@ -119,8 +120,7 @@ public sealed class UtilitySurface {
     public string LibraryViewTitle { get; }
 
     /// Where the Library's view picker offers the surface, the Library first
-    /// and then its lists, as the Mac's `BrowserUtilitySurface.libraryViews`
-    /// orders them.
+    /// and then its lists.
     public int LibraryViewRank { get; }
 
     [Localized]
@@ -136,39 +136,46 @@ public sealed class UtilitySurface {
     [Localized]
     public string FilterLabel { get; }
 
-    /// The filters the surface offers, `Everything` first.
-    public IReadOnlyList<UtilityFilter> Filters { get; }
+    /// Whether the surface gathers the Space's other lists onto one timeline.
+    public bool GathersLists => collect is null;
 
-    /// Whether the surface gathers the Space's other lists onto one timeline,
-    /// as the Library does, rather than being one of the lists the Library
-    /// button's menu opens on its own.
-    public bool GathersLists { get; }
+    /// The other lists whose entries this surface shows.
+    private IReadOnlyList<UtilitySurface> Sources => GathersLists ? Lists : [];
 
-    public IReadOnlyList<LibraryField> Fields { get; }
+    /// Changes to these sources can change this view and its filter choices.
+    public bool ReadsArchive => Includes(Archive);
+    public bool ReadsHistory => Includes(History);
+    public bool ReadsDownloads => Includes(Downloads);
+
+    internal IReadOnlyList<LibraryField> Fields { get; }
+
+    /// The fields common to all views together, then the view's other fields.
+    public IReadOnlyList<IReadOnlyList<LibraryField>> FieldGroups { get; }
 
     #endregion
 
     #region Constructors
 
-    private UtilitySurface(string name, string title, string symbol, string searchPrompt,
-        string spaceSearchPromptFormat, string libraryViewTitle, int libraryViewRank, string emptyTitle,
-        string emptyDescription, string noResultsFormat, string filterLabel, IReadOnlyList<UtilityFilter> filters,
-        IReadOnlyList<LibraryField> fields, Func<UtilityListContext, IReadOnlyList<UtilityEntry>> collect, bool gathersLists = false) {
+    private UtilitySurface(string name, BrowserCommand command, string searchPrompt,
+        string spaceSearchPromptFormat, int libraryViewRank, string emptyTitle, string emptyDescription,
+        string noResultsFormat, string filterLabel, IReadOnlyList<LibraryField> fields,
+        Action<UtilityListContext, string, List<UtilityEntry>>? collect,
+        Func<UtilityListContext, IEnumerable<string?>>? websites, string? libraryViewTitle = null, string? badgeSymbol = null) {
         Name = name;
-        Title = title;
-        Symbol = symbol;
+        Command = command;
+        BadgeSymbol = badgeSymbol ?? Symbol;
         SearchPrompt = searchPrompt;
         SpaceSearchPromptFormat = spaceSearchPromptFormat;
-        LibraryViewTitle = libraryViewTitle;
+        LibraryViewTitle = libraryViewTitle ?? Title;
         LibraryViewRank = libraryViewRank;
         EmptyTitle = emptyTitle;
         EmptyDescription = emptyDescription;
         NoResultsFormat = noResultsFormat;
         FilterLabel = filterLabel;
-        Filters = filters;
         Fields = fields;
-        GathersLists = gathersLists;
+        FieldGroups = [.. fields.GroupBy(field => field.SuggestsHosts || field.OffersRange).Select(group => group.ToArray())];
         this.collect = collect;
+        this.websites = websites;
     }
 
     #endregion
@@ -181,14 +188,21 @@ public sealed class UtilitySurface {
 
     #region Actions - Presentation
 
-    /// `filter` when this surface offers it, and otherwise `UtilityFilter.Everything`.
-    public UtilityFilter NormalizeFilter(UtilityFilter? filter) =>
-        filter is not null && Filters.Contains(filter) ? filter : UtilityFilter.Everything;
+    internal bool Includes(UtilitySurface source) => this == source || Sources.Contains(source);
 
-    internal bool Includes(UtilitySurface source) => GathersLists || this == source;
+    /// Each source adds its text matches directly to one list owned by the query.
+    internal void Collect(UtilityListContext context, string text, List<UtilityEntry> entries) {
+        if (GathersLists && text.Length == 0) {
+            int archive = Math.Min(context.Space.ArchivedTabs.Count, context.ArchiveLimit ?? int.MaxValue);
+            entries.EnsureCapacity(archive + context.History.Count + context.Downloads.Count);
+        }
+        collect?.Invoke(context, text, entries);
+        foreach (var source in Sources) source.Collect(context, text, entries);
+    }
 
-    /// The entries this surface lists from `context`, before search and filters.
-    internal IReadOnlyList<UtilityEntry> Collect(UtilityListContext context) => collect(context);
+    /// The hosts the list's entries name, even when another filter hides them.
+    internal IEnumerable<string?> Websites(UtilityListContext context) =>
+        websites?.Invoke(context) ?? Sources.SelectMany(source => source.Websites(context));
 
     #endregion
 
@@ -204,8 +218,13 @@ public sealed class UtilitySurface {
     private MenuActionRow LibraryMenuRow(MenuSpace scope, MenuTitle title) => new(title, new SymbolMenuIcon(Symbol),
         new LibraryListMenuChoice(scope.WorkspaceId, scope.Space.Id, this));
 
+    /// The switches that light a button also decide what pressing it does.
+    /// Every view lights the whole Library. Only History lights History.
+    internal void Toggle(CommandTurn turn) =>
+        turn.Request(new SetLibraryView(this, IsOpen: Command.Turns is not { } button || turn.Place.IsOn(button) != true));
+
     /// Asks the platform to open this surface on its own.
-    internal void Present(CommandTurn turn) => turn.Request(new PresentUtility(this));
+    internal void Present(CommandTurn turn) => turn.Request(new SetLibraryView(this, IsOpen: true, RevealsSidebar: true));
 
     #endregion
 }

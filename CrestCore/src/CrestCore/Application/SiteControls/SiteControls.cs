@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
     typeof(PageChanged), typeof(PageRemoved), typeof(WindowChanged), typeof(WindowClosed),
     typeof(WorkspaceChanged), typeof(SpaceSettingsChanged), typeof(SpaceLockChanged), typeof(SitePermissionsChanged),
     typeof(FilterListsChanged), typeof(SiteContentBlockingChanged), typeof(EnginesChanged), typeof(ShortcutsChanged),
-    typeof(SiteControlTopActionsChanged), typeof(DownloadUpdated), typeof(DownloadsRemoved), typeof(PagePreferencesChanged),
+    typeof(SiteControlTopActionsChanged), typeof(DownloadUpdated), typeof(DownloadsAcknowledged), typeof(DownloadsRemoved), typeof(PagePreferencesChanged),
     typeof(SiteZoomChanged))]
 public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificate, CommandPageFacts? PageFacts = null) : Query<SiteControlsContent> {
     #region Actions - Answering
@@ -23,7 +23,7 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
         SettingsText heading = !string.IsNullOrEmpty(title) ? new SettingsLiteralText(Text: title)
             : host is { Length: > 0 } visibleHost ? new SettingsLiteralText(Text: visibleHost)
             : new SiteControlLabelText(Label: SiteControlLabel.Controls);
-        bool showsExtensions = !page.SiteControlShowsError && page.Engine.Supports(EngineCapability.Extensions) && !app.Device.IsPrivate(page.SpaceId);
+        bool showsExtensions = ListsExtensions(app, page);
         var context = new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight, PageFacts);
         var place = new CommandPlace(app, context);
         var blocking = Blocking(app, page, target);
@@ -42,6 +42,10 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
             ShowsExtensions: showsExtensions,
             Navigation: panel.Navigation);
     }
+
+    /// The Extensions button opens the same list that the panel offers.
+    internal static bool ListsExtensions(CrestApp app, Page page) =>
+        !page.SiteControlShowsError && page.Engine.Supports(EngineCapability.Extensions) && !app.Device.IsPrivate(page.SpaceId);
 
     /// Uses the content blocking ledger to decide whether the toggle applies and its current setting.
     private static SiteBlockingReading? Blocking(CrestApp app, Page page, SiteControlTarget target) {

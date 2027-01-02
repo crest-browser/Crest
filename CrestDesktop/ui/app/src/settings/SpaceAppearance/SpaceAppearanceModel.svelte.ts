@@ -250,7 +250,7 @@ export class SpaceAppearanceModel extends LookEditor {
     /** A symbol or emoji for the Space's icon, which stops it drawing a crest. */
     public wear(symbol: string): void {
         const settings = this.space.settings;
-        void this.core
+        void this.session.core
             .send(
                 SetSpaceIdentity({
                     workspaceId: this.session.workspaceId,
@@ -271,13 +271,13 @@ export class SpaceAppearanceModel extends LookEditor {
     }
 
     private sendEdit(lookEdit: SpaceLookEdit): Promise<unknown> {
-        return this.core.send(
+        return this.session.core.send(
             EditSpaceLook({ workspaceId: this.session.workspaceId, spaceId: this.spaceId, lookEdit }),
         );
     }
 
     private sendLook(branding: SpaceBranding): Promise<unknown> {
-        return this.core.send(
+        return this.session.core.send(
             SetSpaceBranding({ workspaceId: this.session.workspaceId, spaceId: this.spaceId, branding }),
         );
     }

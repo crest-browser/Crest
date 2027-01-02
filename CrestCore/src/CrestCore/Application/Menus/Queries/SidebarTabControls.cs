@@ -16,32 +16,18 @@ public sealed record SidebarTabControls(Guid WorkspaceId, Guid WindowId, Guid Sp
     #region Actions - Answering
 
     internal override IReadOnlyList<SidebarTabControl> Answer(CrestApp app) {
-        if (PresentedSpace(app, WorkspaceId, WindowId, SpaceId) is not { } space) return [];
+        if (MenuSpace.Presented(app, WorkspaceId, WindowId, SpaceId) is not { } space) return [];
         var loaded = app.Pages.LoadedTabs(WorkspaceId, WindowId);
         var native = ResidentNativeTabIds.ToHashSet();
         var preferences = space.Workspace.Preferences(space.Session);
         List<SidebarTabControl> controls = [];
         foreach (var tab in space.Space.Tabs) {
-            var action = SidebarTabAction.Offered(tab, loaded.Contains(tab.Id) || IsNativeResident(tab, native.Contains(tab.Id)),
-                preferences);
-            if (action is not null) controls.Add(new(tab.Id, action.Button(tab), action.MiddleClick()));
+            var resident = loaded.Contains(tab.Id) || IsNativeResident(tab, native.Contains(tab.Id));
+            var button = tab.Placement.Button(resident, preferences.UnloadedSavedTabsStay);
+            var middle = tab.Placement.MiddleClick(resident);
+            if (button is not null || middle is not null) controls.Add(new(tab.Id, button, middle));
         }
         return controls;
-    }
-
-    /// The Space whose sidebar the window lays out, as `Window.Presents`
-    /// says, unlocked; null for any other.
-    internal static MenuSpace? PresentedSpace(CrestApp app, Guid workspaceId, Guid windowId, Guid spaceId) {
-        if (app.Device.OpenWindow(windowId) is not { } window) return null;
-        SessionState session;
-        try {
-            session = app.Device.Workspace(workspaceId).Current;
-        } catch (Rejected) {
-            return null;
-        }
-        lock (app.Device.Gate)
-            if (window.WorkspaceId != workspaceId || !window.Presents(session, spaceId)) return null;
-        return MenuSpace.Unlocked(app, workspaceId, windowId, spaceId);
     }
 
     internal static bool IsNativeResident(TabState tab, bool resident) => resident && tab.NativeContent is not null;

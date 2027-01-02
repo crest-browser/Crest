@@ -64,7 +64,7 @@ public sealed class TabReopeningTests : IDisposable {
     private static Guid[] LoadedTabs(CrestApp app) => [.. app.Pages.All.Select(page => page.TabId).OfType<Guid>()];
 
     private static Guid[] Asked(IReadOnlyList<Change> changes) =>
-        [.. PlatformActionsIn(changes).OfType<LoadHostTab>().Select(asked => asked.TabId)];
+        [.. changes.OfType<TabPageLoadRequested>().Select(asked => asked.TabId)];
 
     #endregion
 

@@ -59,7 +59,7 @@ struct BrowserSidebarReorderSourceModifier: ViewModifier {
             reorder.browser.presentsSpace(item.spaceAssignment.spaceID),
             !state.hasLiftInFlight
         else { return }
-        guard let (lifted, liftedSection, plan) = reorder.lifting(item, from: section, parentItemID: parentItemID)
+        guard let (lifted, liftedSection, plan) = reorder.lifting(item, from: section)
         else {
             input.rejectedGesture = true
             return
@@ -157,7 +157,6 @@ final class BrowserSidebarReorderInputSession {
     /// takes it, and otherwise where it landed in the sidebar.
     func release(source: Source, reorder: BrowserSidebarReorderContext, windowDrop: BrowserSidebarWindowDrop?) {
         guard holdsLift(from: source, in: reorder) else { return }
-        reorder.browser.tabMultiSelection.forgetPress()
         let state = reorder.state
         if let lift = state.liftPreview, windowDrop?.perform(lift) == true {
             cancel(in: state)
@@ -167,6 +166,7 @@ final class BrowserSidebarReorderInputSession {
         liftSessionToken = nil
         reorder.shakeFullPins()
         let presentation = state.prepareLanding()
+        let returning = state.lift?.rowIDs ?? []
         // Commit once while the native release event still supplies tear-off coordinates.
         var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
@@ -178,7 +178,7 @@ final class BrowserSidebarReorderInputSession {
                 state.landing.begin(
                     presentation,
                     receipt: BrowserSidebarDropReceipt(
-                        assignment: presentation.item.spaceAssignment, rows: presentation.item.selectionRowIDs))
+                        assignment: presentation.item.spaceAssignment, rows: returning))
             }
         }
     }

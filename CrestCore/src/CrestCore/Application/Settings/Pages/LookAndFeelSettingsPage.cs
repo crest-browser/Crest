@@ -2,16 +2,9 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// Appearance settings, as the Mac's `BrowserLookAndFeelSettingsPane` shows
-/// them: the preview where Settings has no live sidebar beside it, where the
-/// address bar sits and how the Space switcher shows Spaces, then the choices
-/// that change how Crest reads and behaves in each group, the app icon, the
-/// way to More Customization, which holds the fine tuning, and Reset All.
-/// Every group puts its rows back with one Reset, as the Mac's
-/// `CrestSettingsGroup` does, and every row with a default resets on its own.
-/// The rows of both pages are made by the helpers here, so a row reads and
-/// resets the same wherever it stands.
-internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sections) {
+/// Appearance and More Customization share row definitions so each setting resets the same way in either form.
+internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sections,
+    typeof(DeviceAppearanceChanged), typeof(DeviceLayoutChanged), typeof(LinkPreferencesChanged), typeof(PagePreferencesChanged), typeof(SpaceSettingsChanged), typeof(SpacesChanged), typeof(WindowChanged), typeof(WindowClosed)) {
     #region Static Variables
 
     /// Whether Space icons show as icons, which the sizing rows wait on.
@@ -22,15 +15,6 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
     /// person chooses; the material sets its own.
     internal static readonly Func<SettingsPageContext, bool> SelectionLiesOnPaper = context =>
         context.Appearance.Tabs.SelectedTabStyle.LiesOnPaper;
-
-    /// Where the windows show a page's address, which the Address bar's cards
-    /// choose and its Reset puts back.
-    private static readonly SettingsRowDescription AddressBarCards =
-        new SurfaceRowDescription(SettingsItem.AddressBarPlacement, SettingsSurface.AddressBarPlacement) {
-            Reset = new SettingsRowReset(
-                isDefault: context => context.Appearance.AddressBarPlacement == DeviceAppearance.Default.AddressBarPlacement,
-                restoring: _ => new ChooseAddressBarPlacement(DeviceAppearance.Default.AddressBarPlacement))
-        };
 
     /// How the window lays out its chrome, which the layout's cards choose;
     /// its Reset wears the layout a device starts with again.
@@ -48,6 +32,14 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             enabled: context => !context.Layout.IsReadOnly) {
             Reset = new SettingsRowReset(isDefault: context => !context.Layout.Region(LayoutEdge.Top).AutoHides,
                 restoring: _ => new SetTitleBarHides(Hides: false))
+        };
+
+    /// How a touch device shows open tabs, which the drawings choose.
+    private static readonly SettingsRowDescription OpenTabsDrawings =
+        new SurfaceRowDescription(SettingsItem.OpenTabsLook, SettingsSurface.OpenTabsLook) {
+            Reset = new SettingsRowReset(
+                isDefault: context => context.Appearance.OpenTabsLook == DeviceAppearance.Default.OpenTabsLook,
+                restoring: _ => new ChooseOpenTabsLook(DeviceAppearance.Default.OpenTabsLook))
         };
 
     /// How the Space switcher shows Spaces, which the Space icons' cards
@@ -77,14 +69,16 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
         new(SettingsSection.LookAndFeelPreview, [
             new SurfaceRowDescription(SettingsItem.LookAndFeelPreview, SettingsSurface.LookAndFeelPreview)
-        ]),
+        ], offered: context => !context.Platform.HostsAppearancePreview),
         // The layout editor holds where the address field and the sidebar
         // stand, and how the Space Switcher looks, where it has one. Settings
         // offers the starting layouts beside it where there is no menu bar.
         new(SettingsSection.Layout, [LayoutCards],
             offered: context => context.Platform.ChoosesLayoutInSettings && !context.Layout.IsReadOnly, offersReset: true),
-        new(SettingsSection.AddressBar, [AddressBarCards],
-            offered: context => !context.Platform.SupportsLayoutEditor, offersReset: true),
+        // By touch a person arranges the bar and the window in editors of their
+        // own, whose changes those undo.
+        new(SettingsSection.Layout, [new SurfaceRowDescription(SettingsItem.WindowLayout, SettingsSurface.TouchLayout)],
+            offered: context => context.Platform.ArrangesByTouch),
         new(SettingsSection.SpaceIcons, [SpaceIconCards], offered: context => !context.Platform.SupportsLayoutEditor,
             offersReset: true),
         new(SettingsSection.Window, [
@@ -106,6 +100,8 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             Switch(SettingsItem.RevealsSidebarOnSpaceShortcut, AppearanceSwitch.RevealsSidebarOnSpaceShortcut,
                 offered: context => context.Platform.Sidebar.RevealsOnSpaceShortcut)
         ], offersReset: true),
+        PageZoom(offered: context => context.CoversWindow),
+        new(SettingsSection.OpenTabs, [OpenTabsDrawings], offered: context => context.Platform.ArrangesByTouch, offersReset: true),
         new(SettingsSection.TabsAndPins, [
             CornerRadiusPresets(),
             new NumberRowDescription(SettingsItem.TabSize, AppearanceNumber.TabSize, SettingsReadout.TabSize),
@@ -149,8 +145,7 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         ], offersReset: true),
         new(SettingsSection.HoverPreviews, PreviewRows, offered: context => !context.Platform.Sidebar.HoldsToPreviewTabs, offersReset: true),
         new(SettingsSection.HoldPreviews, PreviewRows, offered: context => context.Platform.Sidebar.HoldsToPreviewTabs, offersReset: true),
-        new(SettingsSection.Page, [DefaultPageZoom()],
-            offersReset: true),
+        PageZoom(offered: context => !context.CoversWindow),
         new(SettingsSection.AppIcon, [new SurfaceRowDescription(SettingsItem.AppIcon, SettingsSurface.AppIcon)],
             offered: context => context.Platform.Appearance.ChangesAppIcon),
         new(SettingsSection.MoreCustomization, [
@@ -167,6 +162,12 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
     #endregion
 
     #region Actions - Rows
+
+    /// The Page group. It follows Window while the page covers the window it
+    /// changes, since both then draw that window in their previews, and waits
+    /// until after the sidebar's groups otherwise.
+    private static SettingsSectionDescription PageZoom(Func<SettingsPageContext, bool> offered) =>
+        new(SettingsSection.Page, [DefaultPageZoom()], offered: offered, offersReset: true);
 
     /// The switch of one of the device's appearance choices, which resets to
     /// its standard, as the Mac's `CrestSettingRow` does.
@@ -227,20 +228,17 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         };
     }
 
-    /// The zoom every page starts at, from the levels the zoom commands step
-    /// through with a level saved before them among them, as the Mac's
-    /// `BrowserDefaultPageZoomSettingsSection`, resetting to the standard zoom.
+    /// Include any custom value saved before Settings offered the command levels.
     private static SettingsRowDescription DefaultPageZoom() {
-        static bool Matches(double level, double zoom) => Math.Abs(level - zoom) <= PageZoomStep.Tolerance;
         double standard = PagePreferences.Default.DefaultZoom;
         return new MenuChoiceRowDescription<double>(SettingsItem.DefaultPageZoom,
-            options: context => PageZoomStep.Levels.Any(level => Matches(level, context.Pages.DefaultZoom))
+            options: context => PageZoomStep.Levels.Any(level => PagePreferences.SameZoom(level, context.Pages.DefaultZoom))
                 ? PageZoomStep.Levels
                 : [.. PageZoomStep.Levels.Append(context.Pages.DefaultZoom).Order()],
-            isSelected: (context, level) => Matches(level, context.Pages.DefaultZoom),
+            isSelected: (context, level) => PagePreferences.SameZoom(level, context.Pages.DefaultZoom),
             title: level => new SettingsNumberText(level, NumberTextStyle.WholePercent),
             choosing: (_, level) => new SetDefaultPageZoom(level)) {
-            Reset = new SettingsRowReset(isDefault: context => Matches(standard, context.Pages.DefaultZoom),
+            Reset = new SettingsRowReset(isDefault: context => PagePreferences.SameZoom(standard, context.Pages.DefaultZoom),
                 restoring: _ => new SetDefaultPageZoom(standard))
         };
     }

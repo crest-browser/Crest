@@ -6,8 +6,8 @@ import {
     CatchUp,
     type Change,
     DevicePlatform,
-    EngineCapability,
     EngineKind,
+    EngineRegistrationStatics,
     LaunchEnvironmentStatics,
     LaunchPlan,
     type LaunchWindowPlan,
@@ -50,36 +50,6 @@ export class ShellBootHost extends BootHost {
 
     /** The empty-session refusal, which has no structural fields or generated visitor. */
     private static readonly noStoredSession = new LaunchSessionRejection();
-
-    /** What Chromium does in Crest, as the Mac registers it, less what Windows cannot back yet. */
-    private static readonly chromiumCapabilities = [
-        EngineCapability.pages,
-        EngineCapability.navigation,
-        EngineCapability.find,
-        EngineCapability.zoom,
-        EngineCapability.interactionState,
-        EngineCapability.pageResidency,
-        EngineCapability.workspaceProfiles,
-        EngineCapability.workspaceTransfer,
-        EngineCapability.profileDeletion,
-        EngineCapability.beforeUnload,
-        EngineCapability.downloads,
-        EngineCapability.permissions,
-        EngineCapability.viewportCapture,
-        EngineCapability.inspector,
-        EngineCapability.internalPages,
-        EngineCapability.fullPageCapture,
-        EngineCapability.pdf,
-        EngineCapability.webArchive,
-        EngineCapability.print,
-        EngineCapability.localFiles,
-        EngineCapability.extensions,
-        EngineCapability.popups,
-        EngineCapability.featureFlags,
-        EngineCapability.audioSpectrum,
-        EngineCapability.contentBlocking,
-        EngineCapability.reader,
-    ];
 
     // #endregion
 
@@ -164,7 +134,7 @@ export class ShellBootHost extends BootHost {
         }
         await core.registerNativeEngine({
             kind: EngineKind.chromium,
-            capabilities: ShellBootHost.chromiumCapabilities,
+            capabilities: EngineRegistrationStatics.desktopChromium,
             isDefault: true,
         });
         this.requireOpenFrame();

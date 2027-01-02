@@ -10,5 +10,7 @@ public sealed record SidebarTabCentre(Guid TabId) : SidebarLandingPlace {
     internal override SidebarDrop Drop(PlaceSidebarLift placement, NativeSessionAuthority workspace, SessionTurn turn) =>
         new DropAroundTab(placement.WorkspaceId, placement.WindowId, placement.SpaceId, placement.Selection, TabId);
 
+    internal override Guid? NewFolder(SpaceState space) => space.Tabs.FirstOrDefault(tab => tab.Id == TabId)?.FolderId;
+
     #endregion
 }

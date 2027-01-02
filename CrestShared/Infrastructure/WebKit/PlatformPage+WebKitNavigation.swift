@@ -128,8 +128,11 @@ extension BrowserPlatformPage {
         engine.departure.ask(to: destination, through: engine) { [weak self] answer in
             switch answer {
             case .leave:
-                guard let self else { return decisionHandler(.cancel) }
-                proceed(self)
+                guard let page = self?.webKitEnginePage else { return decisionHandler(.cancel) }
+                page.contentRuleSession.prepare(for: destination, in: page.binding) { [weak self] ready in
+                    guard ready, let self else { return decisionHandler(.cancel) }
+                    proceed(self)
+                }
             case .stay:
                 decisionHandler(.cancel)
                 self?.navigationReporter?.stayed()

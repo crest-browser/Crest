@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { SettingsLabel, TextFormat } from "@crest/contracts";
+    import { SettingsLabel, type ShortcutSettingsRow, TextFormat } from "@crest/contracts";
     import { motion } from "@crest/design";
 
     import { Presence } from "../../animation/Presence";
@@ -9,18 +9,15 @@
     import ShortcutDefaultKeys from "./ShortcutDefaultKeys.svelte";
     import ShortcutKeyButton from "./ShortcutKeyButton.svelte";
     import ShortcutQuestionView from "./ShortcutQuestionView.svelte";
-    import type { ShortcutSettingsRow } from "./ShortcutSettingsRow";
     import type { ShortcutsModel } from "./ShortcutsModel.svelte";
 
     /**
-     * A shortcut's row, as the Mac's BrowserShortcutRowView: what it does, the
-     * keys it had, the button that holds and takes its keys, and its menu; a
-     * row of the system's keys has a lock in their place. Everything keeps its
-     * place whatever the row shows, and a question is asked over the row.
+     * The keys a command takes now and the keys it had before. A conflict
+     * question sits over the row so its position in the list stays the same.
      */
     let { row, model }: { row: ShortcutSettingsRow; model: ShortcutsModel } = $props();
 
-    const question = $derived(model.question?.rowId === row.id ? model.question : null);
+    const question = $derived(model.question?.recording.rowId === row.id ? model.question : null);
     const actionsLabel = $derived(TextFormat.shared.format(SettingsLabel.shortcutActionsForCommand.text, [row.title]));
     const fade = { pose: { opacity: 0 }, timing: motion.surface };
 </script>
@@ -38,14 +35,14 @@
                         {#if row.detail}<span class="reason">{row.detail}</span>{/if}
                         {#if row.alternates.length > 0}
                             <span>{SettingsLabel.otherKeys.text}</span>
-                            {#each row.alternates as caps, index (index)}
+                            {#each row.alternates as { caps }, index (index)}
                                 <KeyCaps {caps} compact />
                             {/each}
                         {/if}
                     </span>
                 {/if}
             </span>
-            {#if row.subject}
+            {#if row.recording}
                 <ShortcutDefaultKeys {row} {model} />
                 <ShortcutKeyButton {row} {model} />
                 <button
@@ -62,13 +59,16 @@
                 <span class="kept">
                     {#if row.caps.length > 0}<KeyCaps caps={row.caps} />{:else}{SettingsLabel.noKeys.text}{/if}
                 </span>
-                <span
-                    class="lock"
-                    role="img"
-                    aria-label={SettingsLabel.systemKeepsKeys.text}
-                    {@attach CommandTooltip.of(() => ({ title: SettingsLabel.systemKeepsKeys.text }))}
-                >
-                    <SymbolIcon name="lock.fill" size={12} />
+                <span class="lock">
+                    {#if row.isLocked}
+                        <span
+                            role="img"
+                            aria-label={SettingsLabel.systemKeepsKeys.text}
+                            {@attach CommandTooltip.of(() => ({ title: SettingsLabel.systemKeepsKeys.text }))}
+                        >
+                            <SymbolIcon name="lock.fill" size={12} />
+                        </span>
+                    {/if}
                 </span>
             {/if}
         </div>
@@ -83,12 +83,13 @@
 <style>
     .row {
         --shortcut-symbol-width: 20px;
+        --shortcut-keys-width: clamp(96px, 30cqi, 184px);
         position: relative;
         display: flex;
         align-items: center;
         gap: var(--crest-space-medium);
         box-sizing: border-box;
-        height: 44px;
+        min-height: 44px;
         padding-inline: var(--crest-space-medium);
     }
 
@@ -150,6 +151,7 @@
         gap: var(--crest-space-extraSmall);
         min-width: 0;
         height: var(--crest-layout-compact-key-cap-size);
+        overflow: hidden;
         font: var(--crest-type-metadata);
         color: var(--settings-secondary);
     }
@@ -168,6 +170,17 @@
         place-items: center;
         width: 26px;
         color: var(--settings-secondary);
+    }
+
+    @container (max-width: 400px) {
+        .row {
+            padding-block: var(--crest-space-extraSmall);
+        }
+
+        .title {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
     }
 
     @media (prefers-reduced-motion: reduce) {

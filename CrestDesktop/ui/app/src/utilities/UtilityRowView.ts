@@ -12,19 +12,13 @@ import type { Downloads } from "../Downloads.svelte";
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { DownloadRowMenus } from "../shell/DownloadsPanel/DownloadRowMenus";
-import ArchiveRow from "./ArchiveRow.svelte";
-import { ArchiveRowModel } from "./ArchiveRowModel";
 import DownloadListRow from "./DownloadListRow.svelte";
-import HistoryRow from "./HistoryRow.svelte";
-import { HistoryRowModel } from "./HistoryRowModel";
+import DownloadTile from "./Library/DownloadTile.svelte";
+import LibraryPage from "./Library/LibraryPage.svelte";
 import type { UtilityListModel } from "./UtilityListModel.svelte";
 import { UtilityView } from "./UtilityView";
 
-/**
- * Chooses the component that draws each row of a Space's utility list through
- * the core's `UtilityListRowVisitor`, and hands it its row in its exact type,
- * as the Mac's `BrowserUtilityListRow` draws each kind of item.
- */
+/** The same Library actions drive the list and the grid. */
 export class UtilityRowView implements UtilityListRowVisitor<UtilityView> {
     // #region Variables
 
@@ -33,6 +27,7 @@ export class UtilityRowView implements UtilityListRowVisitor<UtilityView> {
     private readonly space: SpaceState;
     private readonly downloads: Downloads | null;
     private readonly menus: CoreMenuPresenter;
+    private readonly tile: boolean;
 
     // #endregion
 
@@ -44,12 +39,14 @@ export class UtilityRowView implements UtilityListRowVisitor<UtilityView> {
         space: SpaceState,
         downloads: Downloads | null,
         menus: CoreMenuPresenter,
+        tile = false,
     ) {
         this.list = list;
         this.session = session;
         this.space = space;
         this.downloads = downloads;
         this.menus = menus;
+        this.tile = tile;
     }
 
     // #endregion
@@ -62,15 +59,19 @@ export class UtilityRowView implements UtilityListRowVisitor<UtilityView> {
     }
 
     public archiveUtilityRow(row: ArchiveUtilityRow): UtilityView {
-        return UtilityView.of(ArchiveRow, { model: new ArchiveRowModel(this.list, this.session, this.space, row) });
+        return this.page(row);
     }
 
     public historyUtilityRow(row: HistoryUtilityRow): UtilityView {
-        return UtilityView.of(HistoryRow, { model: new HistoryRowModel(this.list, this.session, this.space, row) });
+        return this.page(row);
+    }
+
+    private page(row: ArchiveUtilityRow | HistoryUtilityRow): UtilityView {
+        return UtilityView.of(LibraryPage, { row, list: this.list, session: this.session, tile: this.tile });
     }
 
     public downloadUtilityRow(row: DownloadUtilityRow): UtilityView {
-        return UtilityView.of(DownloadListRow, {
+        return UtilityView.of(this.tile ? DownloadTile : DownloadListRow, {
             row,
             session: this.session,
             downloads: this.downloads,

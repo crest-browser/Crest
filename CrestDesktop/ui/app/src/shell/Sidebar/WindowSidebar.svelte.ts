@@ -10,6 +10,7 @@ import {
     RenameTab,
     SetSplitIcon,
     SidebarChromeLabel,
+    SidebarRowKind,
     type SpaceState,
     SplitGroupStateTexts,
     TabPlacement,
@@ -122,8 +123,6 @@ export class WindowSidebar {
     /** The projection of the active Space. */
     public projection: SidebarProjection | null;
 
-    private selectionSpace: string | null;
-
     /** The sidebar's motion between docked, floating and hidden, once it is on screen. */
     public readonly morph: { current: SidebarMotion | null } = { current: null };
 
@@ -224,7 +223,6 @@ export class WindowSidebar {
         this.selection = new SidebarMultiSelection(session.core);
         this.elements = new SidebarElements();
         this.projection = $state.raw<SidebarProjection | null>(null);
-        this.selectionSpace = null;
     }
 
     // #endregion
@@ -462,9 +460,8 @@ export class WindowSidebar {
     // #region Actions - Selection
 
     /** Binds selection to this Space's projected rows, or no units while they are unavailable. */
-    public present(spaceId: string, projection: SidebarProjection, selectable: boolean): void {
-        if (this.selectionSpace !== spaceId) {
-            this.selectionSpace = spaceId;
+    public present(projection: SidebarProjection, selectable: boolean): void {
+        if (this.projection?.spaceId !== projection.spaceId || this.projection.profileId !== projection.profileId) {
             this.selection.clear();
         }
         this.projection = projection;
@@ -517,19 +514,7 @@ export class WindowSidebar {
 
     /** Selects visible tab units in the requested sections, or all visible items. */
     public selectAll(spaceId: string, sections: readonly TabPlacement[] | null): void {
-        if (!this.shows(spaceId)) return;
-        const units = this.selection.units;
-        const tabSections = this.projection?.tabSections;
-        this.selection.selectAll(
-            sections
-                ? units.filter((unit) =>
-                      unit.every((item) => {
-                          const section = tabSections?.get(item);
-                          return section !== undefined && sections.includes(section);
-                      }),
-                  )
-                : units,
-        );
+        if (this.shows(spaceId)) this.selection.selectAll(sections);
     }
 
     /** Lets the selection go, unless it changed since revision `expected`. */
@@ -555,12 +540,10 @@ export class WindowSidebar {
         expected: number | null,
     ): void {
         if (!this.shows(spaceId) || this.selection.changedSince(expected)) return;
-        const units: string[][] = [
-            ...folderIds.map((id) => [SidebarItem.folder(id)]),
-            ...tabIds.map((id) => [SidebarItem.tab(id)]),
-        ];
-        if (units.length > 0) this.selection.selectAll(units);
-        else this.selection.clear();
+        this.selection.reselect([
+            ...folderIds.map((id) => ({ kind: SidebarRowKind.folder, id })),
+            ...tabIds.map((id) => ({ kind: SidebarRowKind.tab, id })),
+        ]);
     }
 
     private add(item: string): void {

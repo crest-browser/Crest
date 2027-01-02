@@ -25,17 +25,6 @@ final class TabTidying {
 
     static let shared = TabTidying()
 
-    /// Tidy is offered once a Space's open tabs hold this many loose web pages.
-    static let minimumLooseTabCount = 6
-
-    /// Tabs are described in the background once a Space holds this many
-    /// loose web pages, a little before Tidy is offered.
-    static let minimumDescribedTabCount = 4
-
-    /// The most loose tabs one Tidy sorts, the first in the sidebar, which
-    /// keeps a Space of hundreds quick to tidy.
-    static let maximumTidiedTabCount = 200
-
     /// Whether this device can run Apple's on-device model now: Apple
     /// Intelligence is on and its model is ready.
     static var isModelAvailable: Bool {
@@ -127,30 +116,25 @@ final class TabTidying {
 
     // MARK: - Actions - Candidates
 
-    /// The loose web pages of `space` Tidy may sort, in sidebar order: its
-    /// open tabs outside every folder, Group and split that show a page with
-    /// a host. None in a private window.
-    static func candidates(in space: SpaceModel, of browser: BrowserStore) -> [TidyTabCandidate] {
-        looseWebPageTabs(in: space, of: browser).compactMap { tab, address in
-            TidyTabCandidate(tabID: tab.id, pageTitle: tab.title, address: address)
-        }
+    /// Observe membership and order apart from titles, so a title change
+    /// redraws the background work alone. The core decides which tabs to use.
+    static func selection(in space: SpaceModel, of browser: BrowserStore) -> TidySelection? {
+        guard browser.spaceModel(space.id) === space else { return nil }
+        for tab in space.tabs.models { _ = tab.isLooseWebPage }
+        return try? browser.core.query(
+            TidyCandidates(workspaceID: browser.family.workspaceID, spaceID: space.id, profileID: space.profileID))
     }
 
-    /// How many tabs `candidates(in:of:)` would answer, read without their
-    /// titles, so a page changing its title doesn't redraw whoever asks.
-    static func candidateCount(in space: SpaceModel, of browser: BrowserStore) -> Int {
-        looseWebPageTabs(in: space, of: browser).count
-    }
-
-    private static func looseWebPageTabs(
-        in space: SpaceModel, of browser: BrowserStore
-    ) -> [(tab: TabStateModel, address: URL)] {
-        guard !browser.isPrivateBrowsing else { return [] }
-        return space.tabs.models.compactMap { tab in
-            guard tab.placement == .current, tab.folderID == nil, tab.splitGroupID == nil,
-                let address = tab.url.flatMap(URL.init(string:)), address.host() != nil
-            else { return nil }
-            return (tab, address)
+    /// Reads titles and addresses only for the tabs the core has offered to
+    /// the model, in the order to describe or sort them.
+    static func candidates(
+        in space: SpaceModel, of browser: BrowserStore, forSorting: Bool = false
+    ) -> [TidyTabCandidate] {
+        guard let selection = selection(in: space, of: browser) else { return [] }
+        let count = forSorting ? selection.tidiedCount : selection.tabIDs.count
+        return selection.tabIDs.prefix(count).compactMap { id in
+            guard let tab = space.tabs.model(id), let url = tab.url else { return nil }
+            return TidyTabCandidate(TidyPage(tabID: id, title: tab.title, address: url))
         }
     }
 
@@ -164,7 +148,7 @@ final class TabTidying {
     func describe(
         _ candidates: [TidyTabCandidate], in spaceID: UUID, while mayDescribe: @escaping @MainActor () -> Bool
     ) {
-        let wanted = isOn && Self.isModelAvailable && candidates.count >= Self.minimumDescribedTabCount
+        let wanted = isOn && Self.isModelAvailable
         descriptions.describe(wanted ? candidates : [], in: spaceID, while: mayDescribe)
     }
 
@@ -219,34 +203,17 @@ final class TabTidying {
         }
     }
 
-    /// The topics among `candidates`, the first `maximumTidiedTabCount` of
-    /// them, each holding two or more in sidebar order, with background
-    /// descriptions paused meanwhile. Throws `TidyUnavailable` while Tidy
-    /// isn't ready, or the model's error when naming fails.
+    /// The topics among `candidates`, each holding two or more in sidebar
+    /// order, with background descriptions paused meanwhile. Throws
+    /// `TidyUnavailable` while Tidy isn't ready, or the model's error when
+    /// naming fails.
     func topics(for candidates: [TidyTabCandidate]) async throws -> [TidyTopic] {
         guard #available(macOS 26, *), isReady, let embedder = wordTable.embedder else { throw TidyUnavailable() }
-        let tidied = Array(candidates.prefix(Self.maximumTidiedTabCount))
-        let written = tidied.compactMap { candidate in
+        let written = candidates.compactMap { candidate in
             descriptions.keyphrases(for: candidate).map { (candidate.modelDescription, $0) }
         }
         let finder = TidyTopicFinder(
             embedder: embedder, keyphrases: Dictionary(written, uniquingKeysWith: { first, _ in first }))
-        return try await descriptions.pausing { try await finder.topics(for: tidied) }
-    }
-
-    /// `topics` without the tabs that are no longer loose web pages in
-    /// `space`, or whose title or address changed since `snapshot` was read,
-    /// and without the topics left holding fewer than two tabs.
-    static func topics(
-        _ topics: [TidyTopic], unchangedSince snapshot: [TidyTabCandidate], in space: SpaceModel,
-        of browser: BrowserStore
-    ) -> [TidyTopic] {
-        let current = Dictionary(
-            candidates(in: space, of: browser).map { ($0.tabID, $0) }, uniquingKeysWith: { first, _ in first })
-        let unchanged = Set(snapshot.filter { current[$0.tabID] == $0 }.map(\.tabID))
-        return topics.compactMap { topic in
-            let tabIDs = topic.tabIDs.filter(unchanged.contains)
-            return tabIDs.count >= 2 ? TidyTopic(title: topic.title, tabIDs: tabIDs) : nil
-        }
+        return try await descriptions.pausing { try await finder.topics(for: candidates) }
     }
 }

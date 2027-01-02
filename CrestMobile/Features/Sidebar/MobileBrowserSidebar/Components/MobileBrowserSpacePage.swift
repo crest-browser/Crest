@@ -280,7 +280,6 @@ struct MobileBrowserSpacePage: View {
         guard listContext.isPicking else { return nil }
         return BrowserSpaceHeaderPicking(
             picks: { BrowserSidebarPicks.bar(in: listContext) },
-            allArePicked: { BrowserSidebarPicks.openTabsArePicked(in: listContext) },
             toggleAll: { BrowserSidebarPicks.toggleOpenTabs(in: listContext) },
             done: { [browser] in browser.tabMultiSelection.clear() })
     }

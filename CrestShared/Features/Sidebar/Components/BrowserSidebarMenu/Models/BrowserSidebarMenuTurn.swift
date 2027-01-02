@@ -26,7 +26,7 @@ struct BrowserSidebarMenuTurn {
     /// Adds `item` to the window's selection, or starts picking with it where
     /// the sidebar picks by tapping.
     func addToSelection(_ item: BrowserSelectionItemID) {
-        if host.picksByTapping {
+        if host.surface.picksByTapping {
             BrowserSidebarPicks.begin(with: item, in: browser)
         } else {
             browser.tabMultiSelection.add(item, units: BrowserSidebarSelection.itemUnits(in: browser))

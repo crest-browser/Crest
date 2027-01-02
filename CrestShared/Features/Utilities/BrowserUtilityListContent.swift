@@ -19,18 +19,7 @@ extension EnvironmentValues {
     @Entry var browserUtilityListLoadingIsCovered = false
 }
 
-/// A Space's utility list, as the core answers for it. The core sorts,
-/// filters, searches and heads the list in a background task, so a long
-/// history never holds up the main thread; the main actor publishes the
-/// rows in one step.
-///
-/// The rows of another of the Space's views stand in while the new view is
-/// answered, only until the wait is long enough to notice; then the list
-/// clears, and the shell covers it until its rows arrive. An earlier
-/// search's rows stand in until the new search's arrive.
-///
-/// Another view slides in as another Space does, from the side its picker
-/// segment stands on, carrying its own filters with it.
+/// Keeps the previous rows in place while the window's new Library view loads.
 struct BrowserUtilityListContent: View {
     // MARK: - Variables
 
@@ -38,9 +27,6 @@ struct BrowserUtilityListContent: View {
     let space: SpaceModel
     /// The browser whose core answers for the list.
     let browser: BrowserStore
-    let downloads: [DownloadState]
-    let searchText: String
-    let filter: UtilityFilter
     let actions: BrowserUtilityListActions
     var dismissOnBlankSpace: (() -> Void)? = nil
     /// The images the listed tabs wear, as the read model holds them.
@@ -51,7 +37,9 @@ struct BrowserUtilityListContent: View {
     @Environment(\.browserSpaceContentIsLocked) private var isLocked
     @Environment(\.sidebarSpaceIsSelected) private var isSpaceSelected
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var filters: [BrowserUtilitySurface: [LibraryChip]] = [:]
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+    @State private var nearEnd = false
     @State private var loaded: BrowserUtilityLoadedList?
     /// The list whose wait has run long enough to cover, or nil.
     @State private var coveredListing: BrowserUtilityListing?
@@ -71,39 +59,45 @@ struct BrowserUtilityListContent: View {
     }
 
     var body: some View {
-        // Built once per update: a Space group's history is merged to build it.
-        let currentRequest = request
-        let displayed =
-            (isVisibleSpace ? browser.libraryLists.list(for: currentRequest) : nil) ?? loadedList(for: currentRequest)
+        // Capture the displayed visit and data revisions together.
+        let draft = browser.library.draft(for: shown, in: isVisibleSpace && !isLocked ? space : nil)
+        let currentRequest = request(for: draft)
+        let viewID = draft?.visit.viewID
+        let displayed = loadedList(for: currentRequest)
         let awaitedListing = awaitedListing(shown: displayed?.request, for: currentRequest)
         let isCovered = awaitedListing != nil && awaitedListing == coveredListing
-        let current = displayed?.request == currentRequest && !isLocked && isVisibleSpace ? displayed?.answer : nil
+        let current = displayed?.request == currentRequest ? draft : nil
+        let next = current != nil && (nearEnd || voiceOver || switchControl) ? displayed?.answer.next : nil
         let shown = shown
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
                 BrowserLibraryFilters(
-                    surface: shown,
-                    chips: Binding(get: { filters[shown, default: []] }, set: { filters[shown] = $0 }),
-                    websites: current?.websites ?? [],
-                    selection: current?.selection, remove: remove
+                    browser: browser, draft: current, surface: shown,
+                    chips: currentRequest.chips,
+                    selection: current == nil ? nil : displayed?.answer.review,
+                    apply: { browser.library.edit($0, replacing: $1, in: viewID) },
+                    remove: browser.library.clear
                 )
-                .id(currentRequest.assignment)
+                .id(viewID)
                 BrowserUtilityListPresentation(
                     presentationRequest: isCovered ? nil : displayed?.request,
                     answer: displayed?.answer,
-                    downloadRows: isLocked ? [] : browser.core.state.downloadRows,
+                    state: browser.core.state,
                     actions: actions,
                     dismissOnBlankSpace: dismissOnBlankSpace,
                     layout: layout
                 )
                 .allowsHitTesting(current != nil)
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentSize.height > 0 && geometry.visibleRect.maxY + 500 >= geometry.contentSize.height
+                } action: { _, close in
+                    nearEnd = close
+                }
                 .environment(
                     \.libraryRowActions,
-                    current == nil
-                        ? nil
-                        : BrowserLibraryRowActions(
-                            browser: browser, assignment: currentRequest.assignment, surface: shown,
-                            filter: filterWebsite)
+                    current.map {
+                        BrowserLibraryRowActions(browser: browser, assignment: currentRequest.assignment, draft: $0)
+                    }
                 )
             }
             .id(shown)
@@ -123,9 +117,21 @@ struct BrowserUtilityListContent: View {
         .environment(\.browserFavicons, favicons)
         .accessibilityIdentifier(BrowserUtilityAccessibilityID.list(shown))
         .preference(key: BrowserUtilityListLoadingKey.self, value: isCovered)
-        .task(id: LoadTrigger(request: currentRequest, isVisibleSpace: isVisibleSpace)) {
+        .task(id: next) {
+            guard let next else { return }
+            let page = await BrowserUtilityListAnswer.load(next, from: browser.core)
+            guard !Task.isCancelled, var list = loaded, list.request == currentRequest, list.answer.next == next else {
+                return
+            }
+            list.answer.append(page)
+            show(list)
+        }
+        .task(
+            id: LoadTrigger(request: currentRequest, isVisibleSpace: isVisibleSpace),
+            priority: isVisibleSpace ? .userInitiated : .utility
+        ) {
             await browser.libraryLists.load(
-                currentRequest, in: space, downloads: downloads, isVisibleSpace: isVisibleSpace,
+                currentRequest, in: space, isVisibleSpace: isVisibleSpace,
                 replacing: loaded?.request, show: show)
         }
         .task(id: awaitedListing) {
@@ -138,20 +144,22 @@ struct BrowserUtilityListContent: View {
         let isVisibleSpace: Bool
     }
 
-    private var request: BrowserUtilityListRequest {
+    private func request(for draft: LibraryDraft?) -> BrowserUtilityListRequest {
         BrowserUtilityListRequest(
             surface: shown,
             space: space,
-            downloads: downloads,
-            searchText: searchText,
-            filter: filter,
-            chips: filters[shown, default: []], isUnlocked: !isLocked
+            state: browser.core.state,
+            draft: draft, isUnlocked: !isLocked
         )
     }
 
     /// The rows last loaded, or nil when they are another Space's or the list
     /// has yet to load.
     private func loadedList(for current: BrowserUtilityListRequest) -> BrowserUtilityLoadedList? {
+        if loaded?.request == current { return loaded }
+        if isVisibleSpace, let preview = current.preview, let kept = browser.libraryLists.list(for: preview) {
+            return kept
+        }
         guard let loaded, loaded.request.hasSamePresentationOwnership(as: current) else { return nil }
         return loaded
     }
@@ -163,25 +171,6 @@ struct BrowserUtilityListContent: View {
     ) -> BrowserUtilityListing? {
         if let shown, shown.showsSameView(as: request) { return nil }
         return request.listing
-    }
-
-    // MARK: - Actions - Library
-
-    /// Filters by `website`: showing only one takes the others away.
-    private func filterWebsite(_ website: LibraryChip) {
-        var chips = filters[shown, default: []]
-        chips.removeAll { $0.field.suggestsHosts && (!website.excluded || $0.value == website.value) }
-        chips.append(website)
-        filters[shown] = chips
-    }
-
-    private func remove(_ selection: LibrarySelection) {
-        guard isVisibleSpace, browser.selectedSpaceID == space.id, !isLocked, selection.profileID == space.profileID
-        else { return }
-        _ = try? browser.core.send(
-            ClearLibrary(
-                workspaceID: browser.family.workspaceID, spaceID: space.id, surface: shown.core, selection: selection)
-        )
     }
 
     // MARK: - Actions - Sliding
@@ -203,7 +192,7 @@ struct BrowserUtilityListContent: View {
     /// Slides `new` in on the Space pager's timeline, which the picker's
     /// selection moves on in the same turn.
     private func slide(from old: BrowserUtilitySurface, to new: BrowserUtilitySurface) {
-        pageSlide.forward = new.core.libraryViewRank >= old.core.libraryViewRank
+        pageSlide.forward = new.libraryViewRank >= old.libraryViewRank
         withAnimation(reduceMotion ? CrestMotion.reducedMotionFade : SpacePagerSettlement.standardAnimation) {
             shownSurface = new
         }
@@ -265,9 +254,6 @@ private struct BrowserLibraryPageOffset: ViewModifier {
             surface: .history,
             space: space,
             browser: browser,
-            downloads: [],
-            searchText: "",
-            filter: .everything,
             actions: BrowserUtilityListActions()
         )
     }

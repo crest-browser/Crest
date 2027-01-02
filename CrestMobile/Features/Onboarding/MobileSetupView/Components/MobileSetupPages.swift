@@ -6,35 +6,26 @@ struct MobileSetupPages {
     // MARK: - Variables
 
     let setup: BrowserManualSetupModel
-    let preview: () -> BrowserSessionPreview?
+    let browser: BrowserStore
     let standsAlone: Bool
     @Binding var shownSpaceID: UUID?
     let openSpace: (UUID) -> Void
     let previewSpace: (UUID) -> Void
     let prepareCrest: () -> Void
-}
 
-extension MobileSetupPages: SetupPlaceDrawing {
     // MARK: - Actions - Drawing places
 
-    func welcome(_ place: SetupWelcomePlace) -> EmptyView {
-        EmptyView()
-    }
-
-    func step(_ place: SetupStepPlace) -> some View {
-        place.step.visit(
-            with: BrowserSetupStepPage.Drawing(bring: bring, yourSpace: yourSpace, spaces: spaces, home: home))
-    }
-
     @ViewBuilder
-    func space(_ place: SetupSpacePlace) -> some View {
-        if let space = setup.space(place.spaceID) {
-            spacePage(space)
+    func page(at place: SetupPlace) -> some View {
+        switch place {
+        case .setupWelcomePlace: EmptyView()
+        case .setupSourcePlace: bring()
+        case .setupSpacePlace(let editor):
+            if let space = setup.space(editor.spaceID) { spacePage(space) }
+        case .setupStepPlace(let step):
+            step.step.visit(
+                with: BrowserSetupStepPage.Drawing(bring: bring, yourSpace: yourSpace, spaces: spaces, home: home))
         }
-    }
-
-    func source(_ place: SetupSourcePlace) -> MobileSetupBringPage {
-        bring()
     }
 
     // MARK: - Actions - Drawing steps
@@ -51,7 +42,7 @@ extension MobileSetupPages: SetupPlaceDrawing {
     }
 
     private func spaces() -> BrowserSetupSpacesPage {
-        BrowserSetupSpacesPage(preview: preview(), setup: setup, open: openSpace)
+        BrowserSetupSpacesPage(browser: browser, setup: setup, open: openSpace)
     }
 
     private func home() -> some View {
@@ -64,8 +55,13 @@ extension MobileSetupPages: SetupPlaceDrawing {
     }
 
     private func spacePage(_ space: SetupDraftSpace, title: LocalizedStringResource? = nil) -> some View {
-        BrowserSetupSpacePage(
-            editor: BrowserSetupSpaceEditor(setup: setup, spaceID: space.spaceID), spaceID: space.spaceID,
+        let customization = Binding {
+            setup.space(space.spaceID)?.customization ?? space.customization
+        } set: { value in
+            setup.customize(space.spaceID, as: value)
+        }
+        return BrowserSetupSpacePage(
+            customization: customization,
             title: title, icon: standsAlone ? BrowserSpaceIdentity(draft: space) : nil,
             preview: standsAlone ? { previewSpace(space.spaceID) } : nil
         )

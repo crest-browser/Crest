@@ -158,20 +158,14 @@ final class BrowserFaviconFileStore: BrowserFaviconStoring, @unchecked Sendable 
         tabIDs: [UUID], savedTabIDs: [UUID]
     ) -> (images: [UUID: Data], saved: [UUID: BrowserSavedFavicon]) {
         writeQueue.sync {
-            let existingFiles = Set(
-                ((try? fileManager.contentsOfDirectory(
-                    at: rootDirectory,
-                    includingPropertiesForKeys: nil,
-                    options: [.skipsHiddenFiles]
-                )) ?? []).map(\.lastPathComponent)
-            )
+            guard !tabIDs.isEmpty || !savedTabIDs.isEmpty else { return ([:], [:]) }
+            let existingFiles = Dictionary(faviconFiles().lazy.map { ($0.lastPathComponent, $0) }) { first, _ in first }
             guard !existingFiles.isEmpty else { return ([:], [:]) }
             var images: [UUID: Data] = [:]
             images.reserveCapacity(min(tabIDs.count, existingFiles.count))
             for tabID in tabIDs {
                 let name = "\(tabID.uuidString).\(Self.fileExtension)"
-                guard existingFiles.contains(name) else { continue }
-                let url = rootDirectory.appendingPathComponent(name)
+                guard let url = existingFiles[name] else { continue }
                 if let data = try? Data(contentsOf: url), !data.isEmpty {
                     images[tabID] = data
                 }
@@ -180,8 +174,7 @@ final class BrowserFaviconFileStore: BrowserFaviconStoring, @unchecked Sendable 
             let decoder = PropertyListDecoder()
             for tabID in savedTabIDs {
                 let name = "\(tabID.uuidString).\(Self.savedFileExtension)"
-                guard existingFiles.contains(name) else { continue }
-                let url = rootDirectory.appendingPathComponent(name)
+                guard let url = existingFiles[name] else { continue }
                 if let data = try? Data(contentsOf: url),
                     let favicon = try? decoder.decode(BrowserSavedFavicon.self, from: data),
                     !favicon.data.isEmpty
@@ -205,7 +198,7 @@ final class BrowserFaviconFileStore: BrowserFaviconStoring, @unchecked Sendable 
         let contents =
             (try? fileManager.contentsOfDirectory(
                 at: rootDirectory,
-                includingPropertiesForKeys: nil,
+                includingPropertiesForKeys: [],
                 options: [.skipsHiddenFiles]
             )) ?? []
         return contents.filter { $0.pathExtension == Self.fileExtension || $0.pathExtension == Self.savedFileExtension }

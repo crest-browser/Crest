@@ -171,14 +171,21 @@ struct MobileSpaceSettingsView: View {
         selectEditedSpace(browser.selectedSpaceID)
     }
 
+    @ViewBuilder
     private func detailSections(for space: SpaceModel) -> some View {
-        BrowserSpaceSettingsSections(
-            browser: browser,
-            space: space,
-            spaceAccess: spaceAccess,
-            dataDeleter: dataDeleter,
-            downloads: downloads.settings(for: space, over: MobileBrowserDialogPresenter(in: windowAnchor)),
-            dismissKeyboard: { windowAnchor?.putKeyboardAway() })
+        BrowserSettingsCorePage(
+            core: browser.core,
+            question: SettingsSpaceTabContent(
+                tab: .browsing, workspaceID: browser.profileSettingsBrowser.family.workspaceID,
+                spaceID: space.id, systemFeatures: []
+            ),
+            surfaces: BrowserSettingsSurfaceViews(
+                browser: browser, space: space, dismissKeyboard: { windowAnchor?.putKeyboardAway() })
+        )
+        .id(space.id)
+        BrowserSpaceAccessPolicySection(browser: browser, space: space, spaceAccess: spaceAccess)
+        BrowserSpaceDownloadsSection(spaceID: space.id, downloads: downloads)
+        BrowserSpaceDeletionSection(browser: browser, spaceID: space.id, dataDeleter: dataDeleter)
     }
 
     private func selectEditedSpace(_ id: UUID?) {

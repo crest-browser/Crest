@@ -119,6 +119,36 @@ public sealed class LookAndFeelPageTests {
         Assert.All(SettingsPage(device, SettingsDestination.LookAndFeel).Sections, section => Assert.Null(section.Reset));
     }
 
+    /// A touch device's groups come in one order, which its Settings draws as
+    /// it comes, with the preview left to the window. A page that covers its
+    /// window shows Page beside Window, which previews the same window.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATouchDevicesGroupsComeInTheOrderItsSettingsDraws(bool coversWindow) {
+        using var device = SettingsDevice(DevicePlatform.Mobile);
+        IReadOnlyList<SettingsSection> sidebar = [SettingsSection.OpenTabs, SettingsSection.TabsAndPins, SettingsSection.TabStatus,
+            SettingsSection.AddressField, SettingsSection.Folders, SettingsSection.Groups, SettingsSection.HoldPreviews];
+        IReadOnlyList<SettingsSection> page = [SettingsSection.Page];
+        Assert.Equal([
+            SettingsSection.Layout, SettingsSection.SpaceIcons, SettingsSection.Window,
+            .. coversWindow ? page.Concat(sidebar) : sidebar.Concat(page),
+            SettingsSection.AppIcon, SettingsSection.MoreCustomization, SettingsSection.LookAndFeelReset
+        ], device.Query(new SettingsPageContent(SettingsDestination.LookAndFeel, device.Workspace, [], CoversWindow: coversWindow))
+            .Sections.Select(section => section.Section));
+    }
+
+    /// The Open Tabs drawings' Reset puts back the look a device starts with.
+    [Fact]
+    public void TheOpenTabsGroupPutsItsLookBack() {
+        using var device = SettingsDevice(DevicePlatform.Mobile);
+        device.Send(new ChooseOpenTabsLook(OpenTabsLook.Deck));
+        var reset = Assert.IsType<SettingsSequenceCommit>(
+            Section(SettingsPage(device, SettingsDestination.LookAndFeel), SettingsSection.OpenTabs).Reset);
+        device.Send(Assert.IsType<SettingsImmediateCommit>(Assert.Single(reset.Commits)).Intent);
+        Assert.Equal(DeviceAppearance.Default.OpenTabsLook, device.Query(new DeviceAppearanceOf()).OpenTabsLook);
+    }
+
     /// A group's Reset on Appearance puts back the moved rows Appearance
     /// shows and leaves those More Customization shows, whose own group's
     /// Reset puts them back.

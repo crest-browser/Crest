@@ -13,7 +13,7 @@ namespace CrestCore.Application;
 /// after a few seconds without word, and one whose downloads all end while the
 /// person is asked has nothing left to ask. A quit allowed tells the device,
 /// whose windows then stay the ones the next launch reopens.
-internal sealed class ClosePreparations(Device device, Pages pages, Prompts prompts, Downloads downloads,
+internal sealed partial class ClosePreparations(Device device, Pages pages, Prompts prompts, Downloads downloads,
     EngineDownloads engineDownloads, DataDeletions deletions) {
     #region Types
 
@@ -110,19 +110,27 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
             return;
         }
         if (underway is not null) {
-            // The person closes a window while another one asks, so the window that asks comes forward.
-            if (completion is null && (underway.Awaiting is { } asking && prompts.HasBeforeUnload(asking) && ShowQuestion(asking, turn)
-                || ShowDownloadsQuestion(turn))) {
-                turn.Changes.Publish(new CloseReady(requestId, Allowed: false));
-                return;
-            }
-            throw new Rejected(new ClosePreparationUnderway(underway.RequestId));
+            RefuseWhileWaiting(underway, requestId, turn, showsQuestion: completion is null);
+            return;
         }
+        // Only a system quit that actually starts supersedes the person's pending question.
+        if (quits) SettleConfirmation(allowed: false, turn);
         underway = new(requestId, quits, () => closing, asksAgain: false, completion);
         Advance(turn);
     }
 
+    /// The person closes a window or quits while another window asks. Bring that question forward.
+    private void RefuseWhileWaiting(Preparation waiting, Guid requestId, CoreTurn turn, bool showsQuestion) {
+        if (showsQuestion && (waiting.Awaiting is { } asking && prompts.HasBeforeUnload(asking) && ShowQuestion(asking, turn)
+            || ShowDownloadsQuestion(turn))) {
+            turn.Changes.Publish(new CloseReady(requestId, Allowed: false));
+            return;
+        }
+        throw new Rejected(new ClosePreparationUnderway(waiting.RequestId));
+    }
+
     internal void CancelQuit(Guid requestId, CoreTurn turn) {
+        if (QuitConfirmation?.RequestId == requestId) SettleConfirmation(allowed: false, turn);
         if (underway is not { Quits: true, Canceled: false } preparation || preparation.RequestId != requestId) return;
         if (preparation.Awaiting is null) {
             Finish(allowed: false, turn);
@@ -266,8 +274,11 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
 
     #region Actions - Reports
 
-    /// The page the preparation waits for went, so it has nothing to answer.
+    /// A confirmation loses its window, or the page the preparation waits for
+    /// went and has nothing to answer.
     public void Prune(CoreTurn turn) {
+        if (QuitConfirmation is { } question && device.Platform.Prompts.AnswersOnlyThroughWindows
+            && device.OpenWindow(question.RequestId) is null) SettleConfirmation(allowed: false, turn);
         if (underway?.Awaiting is not { } pageId || Asking(pageId) is not null) return;
         underway.Awaiting = null;
         underway.Asked.Remove(pageId);

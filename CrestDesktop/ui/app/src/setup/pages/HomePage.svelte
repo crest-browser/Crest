@@ -4,27 +4,23 @@
     import { SettingsDestination, SetupLabel, SetupWalkStep } from "@crest/contracts";
 
     import { ProviderIcon } from "../../palette/CommandPalette";
-    import type { Session } from "../../Session";
     import { LevelSection } from "../../settings/AdBlockingPane";
     import { Group, Row } from "../../settings/controls";
-    import DefaultBrowserGroup from "../../settings/DefaultBrowserGroup.svelte";
+    import DefaultBrowserRow from "../../settings/DefaultBrowserRow.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { SetupHomePageModel } from "./SetupHomePageModel.svelte";
+    import type { SetupHomePageModel } from "./SetupHomePageModel.svelte";
 
-    /**
-     * BrowserSetupHomePage: what makes Crest home, each choice taking effect at
-     * once, as in Settings: the default browser, the search engine and the level
-     * ad blocking blocks at.
-     */
-    let { session }: { session: Session } = $props();
+    let { makePage }: { makePage: () => SetupHomePageModel } = $props();
 
-    const page = untrack(() => new SetupHomePageModel(session));
+    const page = untrack(() => makePage());
     const searchId = $props.id();
 </script>
 
 <div class="setup-page-content">
     <h2 class="setup-page-heading">{SetupWalkStep.home.title}</h2>
-    <DefaultBrowserGroup {session} />
+    <Group footer={page.check.detail ?? undefined}>
+        <DefaultBrowserRow check={page.check} />
+    </Group>
     {#if page.catalog}
         <Group title={SettingsDestination.search.title}>
             <Row title={SetupLabel.searchWith.text} htmlFor={searchId}>
@@ -36,7 +32,7 @@
                             value={page.catalog.default.name}
                             onchange={(event) => page.chooseSearch(event.currentTarget.value)}
                         >
-                            {#each page.choices as provider (provider.name)}
+                            {#each page.catalog.defaultChoices as provider (provider.name)}
                                 <option value={provider.name}>{provider.title}</option>
                             {/each}
                         </select>
@@ -47,6 +43,6 @@
         </Group>
     {/if}
     {#if page.lists}
-        <LevelSection {session} lists={page.lists} title={SettingsDestination.adBlocking.title} />
+        <LevelSection session={page} lists={page.lists} title={SettingsDestination.adBlocking.title} />
     {/if}
 </div>

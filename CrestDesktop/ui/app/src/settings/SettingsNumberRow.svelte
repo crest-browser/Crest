@@ -3,7 +3,7 @@
 
     import type { SettingsNumberControl, SettingsRow } from "@crest/contracts";
 
-    import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import type { SettingsPageModel } from "./SettingsPageModel";
     import SettingsRowFrame from "./SettingsRowFrame.svelte";
     import { SettingsSlider } from "./SettingsSlider.svelte";
 
@@ -13,6 +13,8 @@
 
     const id = $props.id();
     const slider = new SettingsSlider(untrack(() => page));
+    const value = $derived(slider.value(control.value));
+    const readout = $derived(slider.readout(control));
 </script>
 
 <SettingsRowFrame {row} {page} htmlFor={id}>
@@ -21,17 +23,17 @@
         type="range"
         class="settings-appearance-slider"
         disabled={!row.isEnabled}
-        style:--filled={slider.filled(control)}
+        style:--filled={slider.filled(control, value)}
         min={control.minimum}
         max={control.maximum}
         step={control.step ?? "any"}
-        value={slider.value(control)}
-        aria-valuetext={slider.readout(control)}
+        {value}
+        aria-valuetext={readout}
         onpointerdown={() => slider.grab()}
-        oninput={(event) => slider.pick(control, event.currentTarget.valueAsNumber)}
+        oninput={(event) => slider.pick(control.target, event.currentTarget.valueAsNumber)}
         onpointerup={() => slider.release()}
         onpointercancel={() => slider.release()}
         onchange={() => slider.release()}
     />
-    <span class="forge-readout">{slider.readout(control)}</span>
+    <span class="forge-readout">{readout}</span>
 </SettingsRowFrame>

@@ -21,7 +21,7 @@ struct BrowserCommandPaletteResultList: View {
     private var resultAreaHeight: CGFloat {
         guard !fillsHeight else { return maximumResultAreaHeight }
         let estimate = BrowserCommandPaletteLayout.resultAreaHeight(
-            groups: model.groups.map { ($0.section.title != nil, $0.items.count) },
+            groups: model.groups.map { ($0.section.title != nil, $0.rows.count) },
             maximumHeight: .infinity
         )
         return min(contentHeight ?? estimate, max(0, maximumResultAreaHeight))

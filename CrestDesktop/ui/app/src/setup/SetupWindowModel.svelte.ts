@@ -57,7 +57,7 @@ export class SetupWindowModel implements SetupMovePerformer {
     private handOverFrame = 0;
     private result: string | null = null;
     public readonly importing: SetupImportModel;
-    public readonly holdsWalk = $derived.by(() => this.finishing || this.importing.working || this.importing.searching);
+    public readonly holdsWalk = $derived.by(() => this.finishing || this.importing.busy);
 
     /** The root that takes the keyboard and fades into the browser window. */
     public root = $state<HTMLDivElement>();

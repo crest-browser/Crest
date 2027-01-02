@@ -13,5 +13,9 @@ public static class BrowserEditTimestamp {
     public static DateTimeOffset Normalize(DateTimeOffset value) => DateTimeOffset.FromUnixTimeMilliseconds(
         (long)Math.Round((value - DateTimeOffset.UnixEpoch).TotalMilliseconds, MidpointRounding.AwayFromZero));
 
+    /// A stored edit clock needs no repair when absent or already in whole UTC milliseconds.
+    internal static bool IsNormalized(DateTimeOffset? value) =>
+        value is not { } date || date.Offset == TimeSpan.Zero && date.Ticks % TimeSpan.TicksPerMillisecond == 0;
+
     #endregion
 }

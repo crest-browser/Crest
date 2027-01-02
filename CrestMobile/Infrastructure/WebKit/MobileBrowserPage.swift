@@ -188,19 +188,14 @@ final class MobileBrowserPage: NSObject {
         notifications: { false })
     @ObservationIgnored private var userActivityHandler: (() -> Void)?
     @ObservationIgnored let httpAuthenticationSession: BrowserHTTPAuthenticationSession
-    @ObservationIgnored private let contentRuleSession: BrowserPageContentRuleSession
 
     /// False when this page shares the opener's `WKUserContentController`, which
     /// every popup does. Installing the same script message handler twice on it
     /// throws, and removing one would strip it from the opener.
     @ObservationIgnored private let ownsUserContentController: Bool
-    var allowsPageZoomChange: Bool { true }
 
     // MARK: - Initializers
 
-    /// The page hosting what WebKit's binding built as `webKitPage`, for
-    /// `tab` in `space`. `contentRuleList` is a rule list the page applies
-    /// beside its Space's.
     init(
         corePage: CorePage,
         webKitPage: WebKitEnginePage,
@@ -214,10 +209,8 @@ final class MobileBrowserPage: NSObject {
             BrowserGeolocationCoordinator.RecoverSystemAuthorization? = nil,
         serverTrustOverrides: BrowserServerTrustOverrideStore = BrowserServerTrustOverrideStore(),
         mediaSessionStore: BrowserMediaSessionStore? = nil,
-        contentRuleList: WKContentRuleList? = nil,
         allowsCredentialAccess: Bool = true,
         isCredentialAccessEnabled: Bool = true,
-        defaultPageZoom: CGFloat = BrowserDefaultPageZoomStore.defaultLevel,
         loadHTTPAuthenticationCredential:
             @escaping BrowserHTTPAuthenticationSession.LoadCredential = { _ in nil },
         saveHTTPAuthenticationCredential:
@@ -242,11 +235,6 @@ final class MobileBrowserPage: NSObject {
         self.transientBrowsing = transientBrowsing
         let dialogPresenter = MobileBrowserDialogPresenter(for: webKitPage.webView, in: windowAnchor)
         self.dialogPresenter = dialogPresenter
-        contentRuleSession = BrowserPageContentRuleSession(
-            ruleLists: webKitPage.contentRuleLists,
-            additionalRuleList: contentRuleList,
-            blocksSite: webKitPage.blocksSite
-        )
         spaceName = space.settings.name
         navigationContext = BrowserPageNavigationContext(
             tab: tab.state,
@@ -255,7 +243,7 @@ final class MobileBrowserPage: NSObject {
         )
         navigationDecider = BrowserNavigationDecider()
         zoomSession = BrowserPageZoomSession(
-            page: corePage, profileID: space.profileID, defaultZoom: defaultPageZoom, url: tab.url)
+            page: corePage, profileID: space.profileID, url: tab.url)
         let httpAuthenticationSession = BrowserHTTPAuthenticationSession(
             allowsCredentialSaving: allowsCredentialAccess
                 && isCredentialAccessEnabled,
@@ -284,7 +272,7 @@ final class MobileBrowserPage: NSObject {
 
         super.init()
         zoomSession.apply = { [weak self] zoom in self?.enginePage.zoom(to: zoom) }
-        if pageZoom != BrowserDefaultPageZoomStore.defaultLevel {
+        if pageZoom != CGFloat(PagePreferences.standardZoom) {
             webView.pageScale = pageZoom
         }
         #if DEBUG
@@ -530,19 +518,6 @@ final class MobileBrowserPage: NSObject {
         webView.reloadFromOrigin()
     }
 
-    func applyContentBlocking(
-        policy: ContentBlockingPolicy,
-        balancedRuleLists: [WKContentRuleList],
-        activation: BrowserContentRuleListActivation = .onNextNavigation
-    ) {
-        contentRuleSession.apply(
-            policy: policy,
-            balancedRuleLists: balancedRuleLists,
-            to: webView,
-            reloadsImmediately: activation == .immediately && webView.url != nil
-        )
-    }
-
     // MARK: - Actions - Find & Reader Mode
 
     func presentFind() {
@@ -638,55 +613,19 @@ final class MobileBrowserPage: NSObject {
     }
 
     func pdfData() async throws -> Data {
-        guard webView.url != nil else { throw BrowserPageExportError.pageUnavailable }
-        return try await enginePage.export(.pdf)
+        try await enginePage.export(.pdf)
     }
 
-    func exportPDF(to destination: DownloadDestination) {
+    func save(_ document: BrowserPageExport, named filename: String) {
         guard webView.url != nil else { return }
-        let suggestedFilename = live.suggestedFilename(pathExtension: "pdf")
         Task { [weak self] in
             guard let self else { return }
             do {
-                let data = try await pdfData()
-                try await dialogPresenter.exportDocument(
-                    data,
-                    filename: suggestedFilename,
-                    to: destination
-                )
+                guard webView.url != nil else { throw BrowserPageExportError.pageUnavailable }
+                let data = try await document.data(self)
+                try await dialogPresenter.exportDocument(data, filename: filename, to: .files)
             } catch {
-                dialogPresenter.presentError(
-                    title: "The page couldn’t be exported.",
-                    message: error.localizedDescription
-                )
-            }
-        }
-    }
-
-    /// The page's document and resources, in the archive WebKit keeps.
-    func webArchiveData() async throws -> Data {
-        guard webView.url != nil else { throw BrowserPageExportError.pageUnavailable }
-        return try await enginePage.export(BrowserPageArchiveFormat.webArchive.exportFormat)
-    }
-
-    func exportWebArchive(to destination: DownloadDestination) {
-        guard webView.url != nil else { return }
-        let suggestedFilename = live.suggestedFilename(
-            pathExtension: BrowserPageArchiveFormat.webArchive.pathExtension)
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                let data = try await webArchiveData()
-                try await dialogPresenter.exportDocument(
-                    data,
-                    filename: suggestedFilename,
-                    to: destination
-                )
-            } catch {
-                dialogPresenter.presentError(
-                    title: "The page couldn’t be saved as a web archive.",
-                    message: error.localizedDescription
-                )
+                dialogPresenter.presentError(title: document.failure, message: error.localizedDescription)
             }
         }
     }
@@ -908,7 +847,7 @@ final class MobileBrowserPage: NSObject {
         zoomSession.prepareForNavigation(to: url)
         // The site it goes to may have content blocking turned off, or on.
         if let url {
-            contentRuleSession.navigating(to: url, in: webView)
+            webKitPage.contentRuleSession.navigating(to: url, in: webView)
             if ownsUserContentController {
                 scriptlets.navigating(to: url, in: webView.configuration.userContentController)
             }

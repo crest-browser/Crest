@@ -25,14 +25,22 @@ public sealed partial class FilterLibraryTests {
         public ContentBlockingLevel Level = ContentBlockingLevel.Balanced;
         public readonly BlockingCollection<ContentRuleListSet> Announced = new();
         public readonly ManualResetEventSlim Unblocked = new();
+        /// While reset, holds every worker before what it made goes in force.
+        public readonly ManualResetEventSlim Workers = new(true);
+        private readonly int caller = Environment.CurrentManagedThreadId;
         public readonly FilterLibrary Filters;
 
         public Library(IReadOnlyList<string>? languages = null, DevicePlatform? platform = null, string? resourcesDigest = null,
-            string? storageDirectory = null) {
-            Filters = new(storageDirectory, platform ?? DevicePlatform.Desktop, languages ?? ["en-US"], () => new FilterPreferences(Level, Choices, CustomLists, CustomFilters, CleansCopiedLinks: false), change => {
+            string? storageDirectory = null, TimeSpan? longestWait = null) {
+            Filters = new(storageDirectory, platform ?? DevicePlatform.Desktop, languages ?? ["en-US"], Chosen, change => {
                 if (change is ContentRuleListsChanged changed) Announced.Add(changed.Lists);
                 if (change is ElementsUnblocked) Unblocked.Set();
-            }, Clock, resourcesDigest: resourcesDigest);
+            }, Clock, resourcesDigest: resourcesDigest, longestWait: longestWait);
+        }
+
+        private FilterPreferences Chosen() {
+            if (Environment.CurrentManagedThreadId != caller) Workers.Wait();
+            return new(Level, Choices, CustomLists, CustomFilters, CleansCopiedLinks: false);
         }
 
         /// The rules announced next, which a worker converts.
@@ -139,7 +147,11 @@ public sealed partial class FilterLibraryTests {
     [Fact]
     public void ListsAreDueUntilDownloadedThenWhenTheyExpireAndFailuresBackOff() {
         var library = new Library();
+        var before = library.Filters.Schedule();
         var due = library.Filters.Due();
+        Assert.Equal(before.DueCount, due.Count);
+        Assert.Equal(FilterList.CheckIntervalMilliseconds, before.DelayMilliseconds);
+        Assert.Equal(new FilterUpdateSchedule(0, 10 * 60 * 1000), library.Filters.Schedule());
         Assert.Equal([.. FilterList.All.Where(list => list.IsDefault).Select(FilterCopies.IdOf), FilterCopies.ResourcesId], due.Select(fetch => fetch.Id));
         Assert.Equal(FilterCopies.PublishedResourcesUrl, due[^1].Url);
         Assert.All(due, fetch => Assert.Null(fetch.EntityTag));
@@ -211,12 +223,11 @@ public sealed partial class FilterLibraryTests {
     [Fact]
     public void TheBaselineBlocksUntilListsArriveAndEveryCompiledListEndsWithTheExceptions() {
         var library = new Library();
-        // The baseline converts on a worker as the library starts: until then
-        // there are no rules, and after it the baseline is what is in force.
-        var before = library.Filters.Rules();
-        var baseline = library.NextRules();
-        Assert.True(before.Identifiers.Count == 0 || before == baseline);
+        var baseline = library.Filters.Rules();
+        Assert.Equal(baseline, library.NextRules());
         Assert.Equal(baseline, library.Filters.Rules());
+        const string old = "com.pauldavis.crest.content-filter.earlier.0";
+        Assert.Empty(library.Filters.UnusedRules([old]));
         var baselineRules = library.Rules(Assert.Single(baseline.Identifiers));
         Assert.Contains(baselineRules, rule => Action(rule) == "block"
             && rule["trigger"]!["url-filter"]!.GetValue<string>().Contains("doubleclick", StringComparison.Ordinal));
@@ -232,6 +243,7 @@ public sealed partial class FilterLibraryTests {
         var rules = library.NextRules();
 
         Assert.Equal(3, rules.Identifiers.Count);
+        Assert.Equal([old], library.Filters.UnusedRules([old, "another-client", .. baseline.Identifiers, .. rules.Identifiers]));
         Assert.DoesNotContain(baseline.Identifiers[0], rules.Identifiers);
         var compiled = rules.Identifiers.Select(library.Rules).ToList();
         Assert.All(compiled, rulesOfList => Assert.InRange(rulesOfList.Count, 1, 150_000));
@@ -321,6 +333,35 @@ public sealed partial class FilterLibraryTests {
              new PageResource(PageResourceKind.Image, "https://ads.example/allowed/pixel.png"),
              new PageResource(PageResourceKind.Image, "https://cdn.example/photo.jpg")]);
         Assert.Equal(["https://ads.example/frame.html"], collapsed.Collapse);
+    }
+
+    [Fact]
+    public void TheFirstEngineRequestUsesLocalRulesWithoutWaitingForAnyDownloads() {
+        var library = new Library(longestWait: TimeSpan.FromMinutes(1)) { CustomFilters = "||local-ads.example^" };
+        try {
+            nint slot = library.Filters.SlotAddress();
+            Assert.True(SlotBlocks(slot, "https://local-ads.example/tag.js", "https://news.example/"));
+            Assert.False(SlotBlocks(slot, "https://news.example/site.js", "https://news.example/"));
+        } finally {
+            library.Filters.Stop();
+        }
+    }
+
+    [Fact]
+    public void RequestsStopWaitingForAFirstFilterThatTakesTooLong() {
+        var library = new Library(longestWait: TimeSpan.FromMilliseconds(50)) { CustomFilters = "||local-ads.example^" };
+        library.Workers.Reset();
+        try {
+            nint slot = library.Filters.SlotAddress();
+            Assert.False(SlotBlocks(slot, "https://local-ads.example/tag.js", "https://news.example/"));
+
+            library.Workers.Set();
+            Until(() => SlotBlocks(slot, "https://local-ads.example/tag.js", "https://news.example/"),
+                "The late filter never went in force.");
+        } finally {
+            library.Workers.Set();
+            library.Filters.Stop();
+        }
     }
 
     [Fact]

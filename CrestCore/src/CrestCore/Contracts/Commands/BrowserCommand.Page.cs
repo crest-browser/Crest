@@ -12,33 +12,11 @@ public sealed partial class BrowserCommand {
         agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new PresentFindInPage(turn.Place.CommandPageId)));
 
-    // The Mac steps through matches from its menus, and Windows with F3, as its
-    // browsers do; iPad has neither.
-    public static readonly BrowserCommand FindNext = new(Kinds.FindNext, name: "findNext", CommandSection.Page,
-        title: "Find Next", symbol: "arrow.down", searchTerms: "next match search again",
-        shortcuts: [
-            new(DevicePlatform.Desktop, Character("g", Command)),
-            new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, ShortcutModifiers.None))
-        ],
-        needs: [CommandNeed.WebPage, CommandNeed.Engine(EngineCapability.Find), CommandNeed.Finding],
-        actsOnPage: true, waitsInPaletteUntilAvailable: true, repeatsWhileHeld: true,
-        agents: AgentAccess.NotOffered,
-        perform: turn => {
-            if (turn.Place.CommandPage is { } page) turn.Request(new FindNextInPage(page.Id));
-        });
+    public static readonly BrowserCommand FindNext = FindingAgain(Kinds.FindNext, "findNext", "Find Next",
+        "arrow.down", "next match search again", backwards: false);
 
-    public static readonly BrowserCommand FindPrevious = new(Kinds.FindPrevious, name: "findPrevious", CommandSection.Page,
-        title: "Find Previous", symbol: "arrow.up", searchTerms: "previous match search again back",
-        shortcuts: [
-            new(DevicePlatform.Desktop, Character("g", Command | Shift)),
-            new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, Shift))
-        ],
-        needs: [CommandNeed.WebPage, CommandNeed.Engine(EngineCapability.Find), CommandNeed.Finding],
-        actsOnPage: true, waitsInPaletteUntilAvailable: true, repeatsWhileHeld: true,
-        agents: AgentAccess.NotOffered,
-        perform: turn => {
-            if (turn.Place.CommandPage is { } page) turn.Request(new FindPreviousInPage(page.Id));
-        });
+    public static readonly BrowserCommand FindPrevious = FindingAgain(Kinds.FindPrevious, "findPrevious", "Find Previous",
+        "arrow.up", "previous match search again back", backwards: true);
 
     // Windows keyboards type + with Shift, so Windows zooms in on Ctrl and =, as its browsers do.
     public static readonly BrowserCommand ZoomIn = new(Kinds.ZoomIn, name: "zoomIn", CommandSection.Page, title: "Zoom In",
@@ -120,6 +98,25 @@ public sealed partial class BrowserCommand {
         perform: turn => {
             if (turn.Place.CommandPageId is { } pageId) turn.Request(new PresentSiteControls(pageId));
         });
+
+    #endregion
+
+    #region Actions - Find
+
+    private static BrowserCommand FindingAgain(Kinds kind, string name, string title, string symbol, string searchTerms, bool backwards) {
+        var modifier = backwards ? Shift : ShortcutModifiers.None;
+        return new(kind, name, CommandSection.Page, title, symbol, searchTerms: searchTerms,
+            shortcuts: [
+                new(DevicePlatform.Desktop, Character("g", Command | modifier)),
+                new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, modifier))
+            ],
+            needs: [CommandNeed.WebPage, CommandNeed.Engine(EngineCapability.Find), CommandNeed.Finding],
+            actsOnPage: true, waitsInPaletteUntilAvailable: true, repeatsWhileHeld: true,
+            agents: AgentAccess.NotOffered,
+            perform: turn => {
+                if (turn.Place.CommandPage is { } page) turn.Request(new FindAgainInPage(page.Id, backwards));
+            });
+    }
 
     #endregion
 }

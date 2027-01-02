@@ -1,9 +1,11 @@
 import { mount } from "svelte";
 
+import { Catalog } from "@crest/contracts";
 import { ShellChannel } from "@crest/core-client";
 import { DesignStylesheet } from "@crest/design";
 
 import App from "./App.svelte";
+import "./display-face.css";
 import "./styles.css";
 import "./capsule-buttons.css";
 import "./accessibility.css";
@@ -20,8 +22,8 @@ if (ShellChannel.isAvailable()) {
     );
 }
 
-for (const [name, value] of Object.entries(DesignStylesheet.shared.variables()))
-    document.documentElement.style.setProperty(name, value);
+Catalog.apply(document.documentElement);
+DesignStylesheet.shared.install();
 
 const root = document.getElementById("root");
 if (root) mount(App, { target: root });

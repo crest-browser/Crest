@@ -2,18 +2,9 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// A Space's Privacy tab, as the Mac's `BrowserPrivacySettingsPane` shows it
-/// for one Space: its lock, on a page of the Space's own where the workspace
-/// locks Spaces (`BrowserSpaceAccessPolicySection`), then how long it keeps
-/// each kind of record, where a shorter time asks first since it deletes older records at
-/// once (`BrowserDataRetentionSettingsSection`); then the choices it saved for
-/// sites, where its engines ask for permissions, with Reset All, which asks
-/// first (`BrowserSavedSitePermissionSection`), the sites that keep data in
-/// it (`BrowserWebsiteDataSection`) and clearing what it browsed
-/// (`BrowserClearBrowsingDataSection`), each list drawn by the platform, and
-/// under them the note that a group shares all of it
-/// (`BrowserSpaceGroupSharingNote`).
-internal sealed class SpacePrivacySettingsPage() : SettingsPageDescription(Sections) {
+/// Shorter retention deletes older records immediately and requires confirmation. A group shares its Spaces' privacy settings.
+internal sealed class SpacePrivacySettingsPage() : SettingsPageDescription(Sections,
+    typeof(EnginesChanged), typeof(SitePermissionsChanged)) {
     #region Static Variables
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
@@ -32,7 +23,7 @@ internal sealed class SpacePrivacySettingsPage() : SettingsPageDescription(Secti
                         ? SettingsLabel.ResetPermissionsMessage
                         : SettingsLabel.ResetGroupPermissionsMessage),
                     new SettingsLabelText(SettingsLabel.ResetAll), IsDestructive: true, new ResetSpacePermissions(context.Space.Id)),
-                isDestructive: true, offered: context => context.SpacePermissions.Count > 0, standsAtEnd: true)
+                isDestructive: true, offered: context => context.HasSpacePermissions, standsAtEnd: true)
         ], offered: context => context.Offers(EngineCapability.Permissions)),
         new(SettingsSection.WebsiteData, [new SurfaceRowDescription(SettingsItem.WebsiteData, SettingsSurface.WebsiteData)]),
         new(SettingsSection.ClearBrowsingData, [new SurfaceRowDescription(SettingsItem.ClearBrowsingData, SettingsSurface.ClearBrowsingData)]),

@@ -58,7 +58,7 @@ public sealed record BeginDeletingSpace(Guid WorkspaceId, Guid WindowId, Guid Sp
         base.Commit(app, changes);
         changes.Publish(new SpaceDeletionBegan(WorkspaceId, WindowId, SpaceId, [OperationId]));
         if (app.Device.Workspace(WorkspaceId).Current.PendingDeletion(SpaceId)?.SuccessorId is { } successor)
-            app.Device.HandOverSitePermissions(SpaceId, successor, changes);
+            app.Device.HandOverSitePermissions(SpaceId, successor);
     }
 
     #endregion

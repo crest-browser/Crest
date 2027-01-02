@@ -43,6 +43,7 @@ internal static class TypeScriptEmitter {
             .SelectMany(schema.TextCases)
             .Any(textCase => textCase is not LiteralTextCase and not PlainSetTextCase);
         var code = new StringBuilder(Header);
+        code.Append("import { StringCatalog } from \"./StringCatalog\";\n");
         if (usesTextFormat) {
             code.Append(pluralAccessors.Count > 0
                 ? "import { type PluralForms, TextFormat } from \"./TextFormat\";\n"
@@ -52,6 +53,19 @@ internal static class TypeScriptEmitter {
         code.Append($"export const fingerprint = Uint8Array.of({Bytes(schema.Fingerprint)});\n");
         code.Append("/** SHA-256 of the engine contract alone, which an engine binding registers with. */\n");
         code.Append($"export const engineFingerprint = Uint8Array.of({Bytes(schema.EngineFingerprint)});\n");
+
+        code.Append("\nexport const Catalog = new StringCatalog({\n");
+        foreach (var (locale, language) in resolvedCatalog.Languages) {
+            string rtl = CultureInfo.GetCultureInfo(locale).TextInfo.IsRightToLeft ? "true" : "false";
+            code.Append($"    {StringLiteral(locale)}: {{ rtl: {rtl}, load: () => ({{ strings: {{\n");
+            foreach (var (key, value) in language.Strings)
+                code.Append($"        {StringLiteral(key)}: {StringLiteral(value)},\n");
+            code.Append("    }, plurals: {\n");
+            foreach (var (key, forms) in language.Plurals)
+                code.Append($"        {StringLiteral(key)}: {{ {string.Join(", ", forms.Select(pair => $"{pair.Key}: {StringLiteral(pair.Value)}"))} }},\n");
+            code.Append("    } }) },\n");
+        }
+        code.Append("});\n");
 
         var members = new Dictionary<Type, (ContractRoot Root, ContractMember Member)>();
         foreach (var root in schema.Roots)
@@ -93,6 +107,7 @@ internal static class TypeScriptEmitter {
         if (usesTextFormat) {
             code.Append("\nconst textFormat = TextFormat.shared;\n");
         }
+        EmitTextFormats(code, schema);
         EmitPluralTables(code, pluralAccessors, resolvedCatalog);
         foreach (var root in schema.Roots) {
             if (root.ResolvesToText) EmitTextRootCodec(code, schema, root);
@@ -133,10 +148,10 @@ internal static class TypeScriptEmitter {
             if (!set.IsOpen) values.Add($"tag: {member.Tag}");
             values.AddRange(set.Properties.Select((property, index) =>
                 $"{Member(property.Name)}: {Literal(property.Type, member.Values[index], set, members)}"));
-            code.Append($"const {set.Name}_{member.Name}: {set.Name} = Object.freeze({{ {string.Join(", ", values)} }});\n");
+            code.Append($"const {set.Name}_{member.Name}: {set.Name} = /* @__PURE__ */ Object.freeze({{ {string.Join(", ", values)} }});\n");
         }
         bool named = set.Properties.Any(property => property.Name == "Name");
-        code.Append($"export const {set.Name} = Object.freeze({{\n");
+        code.Append($"export const {set.Name} = /* @__PURE__ */ Object.freeze({{\n");
         foreach (var constant in set.Constants)
             code.Append($"    {Member(constant.Name)}: {Literal(constant.Type, constant.Value, set, members)},\n");
         foreach (var member in set.Members) code.Append($"    {Member(member.Name)}: {set.Name}_{member.Name},\n");
@@ -156,7 +171,7 @@ internal static class TypeScriptEmitter {
         foreach (var member in set.Members)
             code.Append($"    {Member(member.Name)}(): void;\n");
         code.Append("}\n");
-        code.Append($"const {table}: readonly ((performer: {set.Name}Performer) => void)[] = Object.freeze([\n");
+        code.Append($"const {table}: readonly ((performer: {set.Name}Performer) => void)[] = /* @__PURE__ */ Object.freeze([\n");
         foreach (var member in set.Members)
             code.Append($"    (performer: {set.Name}Performer): void => {{ performer.{Member(member.Name)}(); }},\n");
         code.Append("]);\n");
@@ -178,7 +193,7 @@ internal static class TypeScriptEmitter {
         foreach (var member in set.Members)
             code.Append($"    {Member(member.Name)}(): T;\n");
         code.Append("}\n");
-        code.Append($"const {table}: readonly (<T>(visitor: {set.Name}Visitor<T>) => T)[] = Object.freeze([\n");
+        code.Append($"const {table}: readonly (<T>(visitor: {set.Name}Visitor<T>) => T)[] = /* @__PURE__ */ Object.freeze([\n");
         foreach (var member in set.Members)
             code.Append($"    <T>(visitor: {set.Name}Visitor<T>): T => visitor.{Member(member.Name)}(),\n");
         code.Append("]);\n");
@@ -225,16 +240,16 @@ internal static class TypeScriptEmitter {
                 EmitSensitiveRecord(code, schema, form, isMember && !form.IsSeed, sensitive);
         }
         if (record.Statics.Count > 0) {
-            code.Append($"export const {record.Name}Statics = Object.freeze({{\n");
+            code.Append($"export const {record.Name}Statics = /* @__PURE__ */ Object.freeze({{\n");
             foreach (var constant in record.Statics)
                 code.Append($"    {Member(constant.Name)}: {Literal(constant.Type, constant.Value, null, members)},\n");
             code.Append("});\n");
         }
         if (record.Texts.Count > 0) {
-            code.Append($"/** The English texts of a `{record.Name}`; `%lld` stands for the field each names. */\n");
-            code.Append($"export const {record.Name}Texts = Object.freeze({{\n");
+            code.Append($"/** The localized texts of a `{record.Name}`; `%lld` stands for the field each names. */\n");
+            code.Append($"export const {record.Name}Texts = /* @__PURE__ */ Object.freeze({{\n");
             foreach (var text in record.Texts)
-                code.Append($"    {Member(text.Name)}: Object.freeze({{ text: {StringLiteral(text.Text)}"
+                code.Append($"    {Member(text.Name)}: Object.freeze({{ text: {LocalizedLiteral(text.Text)}"
                     + (text.Argument is { } argument ? $", argument: {StringLiteral(Member(argument))}" : "") + " }),\n");
             code.Append("});\n");
         }
@@ -314,8 +329,8 @@ internal static class TypeScriptEmitter {
             return;
         }
         if (queries.Any(query => schema.RefreshedBy(query) is { Count: 0 }))
-            code.Append("\nconst noQueryRefreshChanges = Object.freeze({});\n");
-        code.Append("\nconst queryRefreshedBy: Readonly<Record<Query[\"$kind\"], Readonly<Partial<Record<Change[\"$kind\"], true>>> | null>> = Object.freeze({\n");
+            code.Append("\nconst noQueryRefreshChanges = /* @__PURE__ */ Object.freeze({});\n");
+        code.Append("\nconst queryRefreshedBy: Readonly<Record<Query[\"$kind\"], Readonly<Partial<Record<Change[\"$kind\"], true>>> | null>> = /* @__PURE__ */ Object.freeze({\n");
         foreach (var query in queries) {
             if (schema.RefreshedBy(query) is { } changes) {
                 string entries = string.Join(", ", changes.Select(change => $"{change.Name}: true"));
@@ -329,12 +344,21 @@ internal static class TypeScriptEmitter {
         code.Append("});\n");
         code.Append("/** Whether `change` can alter the answer to `query`; false for standalone queries and true for undeclared app queries. */\n");
         code.Append("export function isQueryRefreshedBy(query: Query, change: Change): boolean {\n");
+        foreach (var query in queries) {
+            if (schema.RefreshScope(query) is not { } scope) continue;
+            code.Append($"    if (query.$kind === \"{query.Name}\") {{\n        switch (change.$kind) {{\n");
+            foreach (var (change, names) in scope.Cases) {
+                var matches = names.Select(name => $"query.{Member(scope.Field)} === {scope.Scope.Name}.{Member(name)}");
+                code.Append($"            case \"{change}\": return {string.Join(" || ", matches)};\n");
+            }
+            code.Append("        }\n    }\n");
+        }
         code.Append("    const changes = Object.hasOwn(queryRefreshedBy, query.$kind) ? queryRefreshedBy[query.$kind] : null;\n");
         code.Append("    return changes === null || Object.hasOwn(changes, change.$kind);\n}\n");
     }
 
     /// Each text some members of a root the interface receives carry is read
-    /// through the root, as Swift's enum reads it: the member's English with
+    /// through the root, as Swift's enum reads it: the member's localized text with
     /// its argument filled in, or null for a member without it.
     private static void EmitRootTexts(StringBuilder code, ContractRoot root, IReadOnlyList<ContractMember> members) {
         foreach (string name in members.SelectMany(member => member.Record.Texts).Select(text => text.Name).Distinct()
@@ -344,10 +368,7 @@ internal static class TypeScriptEmitter {
             code.Append("    switch (value.$kind) {\n");
             foreach (var member in members) {
                 if (member.Record.Texts.FirstOrDefault(text => text.Name == name) is not { } text) continue;
-                string literal = StringLiteral(text.Text);
-                string filled = text.Argument is { } argument
-                    ? $"{literal}.replace(\"%lld\", value.{Member(argument)}.toLocaleString())"
-                    : literal;
+                string filled = LocalizedLiteral(text.Text, text.Argument is { } argument ? $"value.{Member(argument)}" : null);
                 code.Append($"        case \"{member.Name}\": return {filled};\n");
             }
             code.Append("        default: return null;\n    }\n}\n");
@@ -372,7 +393,7 @@ internal static class TypeScriptEmitter {
         }
         code.Append($"const {table}: Readonly<{{\n");
         code.Append($"    [K in {root.Name}[\"$kind\"]]: (performer: {root.Name}Performer, value: Extract<{root.Name}, {{ $kind: K }}>) => void;\n");
-        code.Append("}> = Object.freeze({\n");
+        code.Append("}> = /* @__PURE__ */ Object.freeze({\n");
         foreach (var member in members)
             code.Append($"    {member.Name}: (performer, value) => {{ performer.{Member(member.Name)}(value); }},\n");
         code.Append("});\n");
@@ -448,7 +469,7 @@ internal static class TypeScriptEmitter {
         }
         code.Append($"const {table}: Readonly<{{\n");
         code.Append($"    [K in {root.Name}[\"$kind\"]]: <T>(visitor: {root.Name}Visitor<T>, value: Extract<{root.Name}, {{ $kind: K }}>) => T;\n");
-        code.Append("}> = Object.freeze({\n");
+        code.Append("}> = /* @__PURE__ */ Object.freeze({\n");
         foreach (var member in members)
             code.Append($"    {member.Name}: (visitor, value) => visitor.{Member(member.Name)}(value),\n");
         code.Append("});\n");
@@ -472,7 +493,23 @@ internal static class TypeScriptEmitter {
 
     #region Actions - Codec
 
-    /// Emits frozen English plural-form maps read from the String Catalog for
+    /// Check the source signature like Swift. A translation may reorder arguments with positional placeholders.
+    private static void EmitTextFormats(StringBuilder code, ContractSchema schema) {
+        foreach (var (set, property) in schema.LocalizedAccessors()
+            .Where(accessor => accessor.Format is LocalizedFormat.Plain or LocalizedFormat.Text or LocalizedFormat.TextPair)
+            .Select(accessor => (accessor.Set, accessor.Property)).Distinct()) {
+            int index = set.Properties.ToList().FindIndex(field => field.Name == property);
+            code.Append($"\nconst {FormatTable(set, property)}: Readonly<Record<number, string>> = {{\n");
+            foreach (var member in set.Members)
+                if (member.Values[index] is LocalizedText { Format: not LocalizedFormat.Plain } text)
+                    code.Append($"    {member.Tag}: \"{text.Format}\",\n");
+            code.Append("};\n");
+        }
+    }
+
+    private static string FormatTable(ContractSet set, string property) => $"{Member(set.Name)}{property}Formats";
+
+    /// Emits localized plural forms with the English fallback for
     /// every counted fixed-set source used by this schema's text unions.
     private static void EmitPluralTables(StringBuilder code, IReadOnlyList<LocalizedAccessor> accessors, StringCatalog catalog) {
         foreach (var accessor in accessors) {
@@ -482,12 +519,12 @@ internal static class TypeScriptEmitter {
             bool isPair = accessor.Format == LocalizedFormat.CountPair;
             string keyType = set.IsOpen ? "string" : "number";
             string entryType = isPair ? "{ readonly forms: PluralForms; readonly argument: 1 | 2 }" : "PluralForms";
-            code.Append('\n').Append($"const {table}: Readonly<Partial<Record<{keyType}, {entryType}>>> = Object.freeze({{\n");
+            code.Append('\n').Append($"const {table}: Readonly<Partial<Record<{keyType}, {entryType}>>> = /* @__PURE__ */ Object.freeze({{\n");
             foreach (var member in set.Members) {
                 if (member.Values[propertyIndex] is not LocalizedText text || text.Format != accessor.Format) continue;
                 string key = set.IsOpen ? StringLiteral((string)member.Values[set.Properties.ToList().FindIndex(p => p.Name == "Name")]!)
                     : member.Tag.ToString(CultureInfo.InvariantCulture);
-                string forms = PluralFormsLiteral(text.Text, catalog);
+                string forms = $"/* @__PURE__ */ Catalog.forms({StringLiteral(text.Text)}, {PluralFormsLiteral(text.Text, catalog)})";
                 if (isPair) {
                     int argument = catalog.EnglishPluralArgument(text.Text);
                     if (argument is not (1 or 2))
@@ -517,7 +554,7 @@ internal static class TypeScriptEmitter {
     private static string PluralFormsLiteral(string text, StringCatalog catalog) {
         var forms = catalog.EnglishPlurals(text);
         if (forms is null || forms.Count == 0) {
-            return $"Object.freeze({{ other: {StringLiteral(text)} }})";
+            return $"/* @__PURE__ */ Object.freeze({{ other: {StringLiteral(text)} }})";
         }
         var entries = new List<string>();
         foreach (string category in StringCatalog.PluralCategories) {
@@ -528,10 +565,10 @@ internal static class TypeScriptEmitter {
         if (!forms.ContainsKey("other")) {
             entries.Add($"other: {StringLiteral(text)}");
         }
-        return $"Object.freeze({{ {string.Join(", ", entries)} }})";
+        return $"/* @__PURE__ */ Object.freeze({{ {string.Join(", ", entries)} }})";
     }
 
-    /// Decodes a text-resolving union directly into English text.
+    /// Decodes a text-resolving union directly into localized text.
     private static void EmitTextRootCodec(StringBuilder code, ContractSchema schema, ContractRoot root) {
         bool recursive = schema.IsRecursiveTextUnion(root);
         if (recursive) {
@@ -549,19 +586,13 @@ internal static class TypeScriptEmitter {
                     break;
                 case PlainSetTextCase { ChecksMember: true } plain: {
                         string prop = Member(plain.Property);
-                        bool nullable = IsPropertyNullable(plain.Set, plain.Property);
+                        string nullGuard = IsPropertyNullable(plain.Set, plain.Property) ? "text === null || " : "";
                         code.Append($"        case {plain.Member.Tag}: {{\n");
                         code.Append($"            const value = read{plain.Set.Name}(reader);\n");
-                        if (nullable) {
-                            code.Append($"            const text = value.{prop};\n");
-                            code.Append($"            if (text === null || text.includes(\"{ContractSchema.CountPlaceholder}\") || text.includes(\"{ContractSchema.TextPlaceholder}\"))\n");
-                            code.Append($"                throw new Error(`{plain.Set.Name} ${{value.name}} has no plain {prop}.`);\n");
-                            code.Append("            return text;\n        }\n");
-                        } else {
-                            code.Append($"            if (value.{prop}.includes(\"{ContractSchema.CountPlaceholder}\") || value.{prop}.includes(\"{ContractSchema.TextPlaceholder}\"))\n");
-                            code.Append($"                throw new Error(`{plain.Set.Name} ${{value.name}} has no plain {prop}.`);\n");
-                            code.Append($"            return value.{prop};\n        }}\n");
-                        }
+                        code.Append($"            const text = value.{prop};\n");
+                        code.Append($"            if ({nullGuard}{FormatTable(plain.Set, plain.Property)}[value.tag] !== undefined)\n");
+                        code.Append($"                throw new Error(`{plain.Set.Name} ${{value.name}} has no plain {prop}.`);\n");
+                        code.Append("            return text;\n        }\n");
                         break;
                     }
                 case PlainSetTextCase { Fallback: { } fallback } plain:
@@ -590,7 +621,7 @@ internal static class TypeScriptEmitter {
                         code.Append($"            const value = read{one.Set.Name}(reader);\n");
                         code.Append($"            const argument = {ReadTypeScriptTextArgument(one.Argument, root)};\n");
                         code.Append($"            const template = value.{prop};\n");
-                        code.Append($"            if ({nullGuard}template.split(\"{ContractSchema.TextPlaceholder}\").length - 1 !== 1 || template.includes(\"{ContractSchema.CountPlaceholder}\"))\n");
+                        code.Append($"            if ({nullGuard}{FormatTable(one.Set, one.Property)}[value.tag] !== \"{LocalizedFormat.Text}\")\n");
                         code.Append($"                throw new Error(`{one.Set.Name} ${{value.name}} does not take a text argument.`);\n");
                         code.Append("            return textFormat.format(template, [argument]);\n        }\n");
                         break;
@@ -603,7 +634,7 @@ internal static class TypeScriptEmitter {
                         code.Append($"            const first = {ReadTypeScriptTextArgument(two.First, root)};\n");
                         code.Append($"            const second = {ReadTypeScriptTextArgument(two.Second, root)};\n");
                         code.Append($"            const template = value.{prop};\n");
-                        code.Append($"            if ({nullGuard}template.split(\"{ContractSchema.TextPlaceholder}\").length - 1 !== 2 || template.includes(\"{ContractSchema.CountPlaceholder}\"))\n");
+                        code.Append($"            if ({nullGuard}{FormatTable(two.Set, two.Property)}[value.tag] !== \"{LocalizedFormat.TextPair}\")\n");
                         code.Append($"                throw new Error(`{two.Set.Name} ${{value.name}} does not take two text arguments.`);\n");
                         code.Append("            return textFormat.format(template, [first, second]);\n        }\n");
                         break;
@@ -708,6 +739,16 @@ internal static class TypeScriptEmitter {
             }
         }
 
+        if (root == ContractRoot.Query && schema.LookEditorQueries is { Count: > 0 } queries) {
+            code.Append("\n/** Encode only an editor question and return its answer reader. */\n");
+            code.Append("export function writeLookEditorQuery<Q extends Query>(writer: WireWriter, value: Q): (reader: WireReader) => AnswerOfQuery<Q> {\n");
+            code.Append("    switch (value.$kind) {\n");
+            foreach (var query in queries) {
+                code.Append($"        case \"{query.Name}\": writer.writeTag({query.Tag}); write{query.Name}(writer, value);\n");
+                code.Append($"            return reader => ({Read(query.Answer!, schema, holdsSeeds: false)}) as unknown as AnswerOfQuery<Q>;\n");
+            }
+            code.Append("        default: throw new Error(\"Unavailable look editor query.\");\n    }\n}\n");
+        }
         if (!root.HasAnswer) return;
         code.Append('\n').Append($"/** Reads what `question` answers with. */\n");
         code.Append($"export function read{root.Name}Answer<Q extends {root.Name}>(question: Q, reader: WireReader): AnswerOf{root.Name}<Q> {{\n");
@@ -893,11 +934,9 @@ internal static class TypeScriptEmitter {
             (KindsField kinds, Enum kind) => $"{set!.Name}{kinds.Type.Name}.{kind}",
             (EnumField item, Enum member) => EnumLiteral(item, member),
             (ListField list, IReadOnlyList<object?> items) =>
-                $"Object.freeze([{string.Join(", ", items.Select(item => Literal(list.Element, item, set, members)))}])",
+                $"/* @__PURE__ */ Object.freeze([{string.Join(", ", items.Select(item => Literal(list.Element, item, set, members)))}])",
             (RecordField, RecordValue record) => RecordLiteral(record, set, members),
-            (LocalizedField, LocalizedText text) => StringLiteral(text.Argument is { } argument
-                ? text.Text.Replace(ContractSchema.CountPlaceholder, argument.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
-                : text.Text),
+            (LocalizedField, LocalizedText text) => LocalizedLiteral(text.Text, text.Argument?.ToString(CultureInfo.InvariantCulture)),
             _ => throw new ContractSchemaException($"Cannot spell {value} as a TypeScript {type}.")
         };
 
@@ -910,7 +949,7 @@ internal static class TypeScriptEmitter {
         string literal = $"{{ {string.Join(", ", values)} }}";
         if (record.Record.Wire.Any(field => field.IsSensitive))
             literal = $"{record.Record.Name}({literal})";
-        return $"Object.freeze({literal})";
+        return $"/* @__PURE__ */ Object.freeze({literal})";
     }
 
     private static string EnumLiteral(EnumField item, Enum value) {
@@ -931,6 +970,9 @@ internal static class TypeScriptEmitter {
         double.NegativeInfinity => "Number.NEGATIVE_INFINITY",
         _ => number.ToString("R", CultureInfo.InvariantCulture)
     };
+
+    private static string LocalizedLiteral(string text, string? argument = null) =>
+        $"/* @__PURE__ */ Catalog.text({StringLiteral(text)}{(argument is null ? "" : ", " + argument)})";
 
     private static string StringLiteral(string text) {
         var literal = new StringBuilder("\"");

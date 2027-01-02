@@ -24,6 +24,11 @@ internal sealed partial class Device {
     /// Runs one setup intent, publishing the setup it leaves.
     public void Handle(SetupDraftIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
+    /// A draft Space keeps its own edits even if an import happens to repeat its identity.
+    internal bool EditsIncomingSpace(Guid id) {
+        lock (gate) return setupFlow?.Review?.Brings(id) == true && setupDraft?.Spaces.Any(space => space.SpaceId == id) != true;
+    }
+
     /// Keeps the setup `revise` makes of the one in progress, and publishes it.
     /// Throws `Rejected` with `NoManualSetup` when none is in progress.
     internal void ReviseSetup(ChangeFeed changes, Func<SetupDraft, SetupDraft> revise) {

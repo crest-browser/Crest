@@ -121,7 +121,6 @@ export class SidebarMenus {
                 spaceId,
                 context,
                 tidyIsReady: false,
-                canTidy: false,
                 surface: null,
             }),
         );

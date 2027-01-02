@@ -1,14 +1,14 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { SpectrumHue } from "@crest/contracts";
+    import { Catalog, SpectrumHue } from "@crest/contracts";
     import { entranceScale, motion as tokens } from "@crest/design";
 
     import { Presence } from "../animation/Presence";
     import { Timed } from "../animation/Timed";
     import { BrandColorStyle } from "../appearance/BrandColorStyle";
     import { CommandTooltip } from "../keys/CommandTooltip.svelte";
-    import type { CoreConnection } from "../Session";
+    import type { QueryConnection } from "../Session";
     import SymbolIcon from "../SymbolIcon.svelte";
     import AngleKnob from "./AngleKnob.svelte";
     import { BrightnessSliderValue } from "./BrightnessSliderValue.svelte";
@@ -33,7 +33,7 @@
         well,
         flush,
     }: {
-        session: CoreConnection;
+        session: QueryConnection;
         well: EditedFill;
         flush: { current: (() => void) | null };
     } = $props();
@@ -43,6 +43,9 @@
         untrack(() => well),
         untrack(() => flush),
     );
+    const removeTitle = Catalog.text("Remove Color");
+    const addTitle = Catalog.text("Add Color");
+    const linkTitle = $derived(draft.isLinked ? Catalog.text("Unlink Colors") : Catalog.text("Link Colors"));
     const reduced = $derived(Timed.reducesMotion());
     const selectionMotion = $derived(reduced ? { duration: 0 } : tokens.selection);
     const brightness = new BrightnessSliderValue(draft);
@@ -60,20 +63,20 @@
                 <button
                     type="button"
                     class="color-popover-button"
-                    aria-label="Remove Color"
+                    aria-label={removeTitle}
                     disabled={!draft.canRemove}
                     onclick={() => draft.remove()}
-                    {@attach CommandTooltip.of(() => ({ title: "Remove Color" }))}
+                    {@attach CommandTooltip.of(() => ({ title: removeTitle }))}
                 >
                     <SymbolIcon name="minus" size={17} strokeWidth={2.25} />
                 </button>
                 <button
                     type="button"
                     class="color-popover-button"
-                    aria-label="Add Color"
+                    aria-label={addTitle}
                     disabled={!draft.canAdd}
                     onclick={() => draft.add()}
-                    {@attach CommandTooltip.of(() => ({ title: "Add Color" }))}
+                    {@attach CommandTooltip.of(() => ({ title: addTitle }))}
                 >
                     <SymbolIcon name="plus" size={17} strokeWidth={2.25} />
                 </button>
@@ -101,10 +104,10 @@
                         type="button"
                         class={["color-link", draft.isLinked && "on"]}
                         data-testid="color-link"
-                        aria-label={draft.isLinked ? "Unlink Colors" : "Link Colors"}
+                        aria-label={linkTitle}
                         aria-pressed={draft.isLinked}
                         onclick={() => draft.toggleLink()}
-                        {@attach CommandTooltip.of(() => ({ title: draft.isLinked ? "Unlink Colors" : "Link Colors" }))}
+                        {@attach CommandTooltip.of(() => ({ title: linkTitle }))}
                     >
                         <SymbolIcon name="link" size={16} strokeWidth={2.25} />
                     </button>
@@ -116,7 +119,7 @@
     {#if well.texture !== null}
         <ColorSlider input={texture} />
     {/if}
-    <div class="color-spectrum" role="group" aria-label="Spectrum">
+    <div class="color-spectrum" role="group" aria-label={Catalog.text("Spectrum")}>
         {#each SpectrumHue.all as hue (hue.name)}
             {@const selected = draft.isPicked(hue)}
             <span class="color-spectrum-slot">

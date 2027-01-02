@@ -14,18 +14,25 @@ internal sealed class LayoutCommandButton(LayoutPiece piece) : LayoutComponent(p
 
     private IReadOnlyList<LayoutActionCell> Cells => Piece.Actions?.Cells ?? [];
 
-    private IEnumerable<CommandButton> Buttons => Cells.Select(cell => cell.Command?.Button).OfType<CommandButton>();
-
     /// How its split arranges every button it holds, which sizes it.
     private LayoutCellArrangement Arrangement => Piece.Actions?.Arrangement ?? LayoutCellArrangement.Whole;
 
     /// Zero, the last of all, where any of its commands' is.
-    public override int FoldPriority =>
-        Buttons.Select(button => button.FoldPriority).DefaultIfEmpty(Kind.FoldPriority).MaxBy(order => order == 0 ? int.MaxValue : order);
+    public override int FoldPriority {
+        get {
+            int? latest = null;
+            for (var i = 0; i < Cells.Count; i++) {
+                if (Cells[i].Command?.Button is not { } button) continue;
+                if (button.FoldPriority == 0) return 0;
+                latest = Math.Max(latest ?? 0, button.FoldPriority);
+            }
+            return latest ?? Kind.FoldPriority;
+        }
+    }
 
-    public override bool OffersMenuRow => Buttons.Any(button => button.View.WorksFromMenu);
+    public override bool OffersMenuRow => Cells.Any(WorksFromMenu);
 
-    public override bool KeepsWindowCorner => base.KeepsWindowCorner || Buttons.Any(button => button.KeepsWindowCorner);
+    public override bool KeepsWindowCorner => base.KeepsWindowCorner || Cells.Any(cell => cell.Command?.Button?.KeepsWindowCorner == true);
 
     public override bool MaySpanBarRows => Piece.Actions?.IsGroup == true;
 
@@ -57,6 +64,20 @@ internal sealed class LayoutCommandButton(LayoutPiece piece) : LayoutComponent(p
     #endregion
 
     #region Actions - Placing
+
+    private static bool WorksFromMenu(LayoutActionCell cell) => cell.Command?.Button?.View.WorksFromMenu == true;
+
+    /// Leave out anchored controls, unknown commands and buttons currently
+    /// hidden. A group with one remaining button keeps its cell's identity.
+    public override LayoutPiece? InMore(IReadOnlyList<Guid> hidden) {
+        if (Piece.Actions is not { } actions) return null;
+        bool Offers(LayoutActionCell cell) => WorksFromMenu(cell) && !(cell.Hides && hidden.Contains(cell.Id));
+        if (Cells.Count == 0) return null;
+        if (Cells.Count == 1) return Offers(Cells[0]) ? Piece : null;
+        var buttons = actions.Keeping(Offers);
+        if (buttons is null || buttons.Cells.Count == 0) return null;
+        return buttons == actions ? Piece : Piece with { Actions = buttons with { Stays = true } };
+    }
 
     /// Where each button stands where `facts` say the piece draws, without
     /// those `hidden`: the rest fill the piece, which keeps its size, as its

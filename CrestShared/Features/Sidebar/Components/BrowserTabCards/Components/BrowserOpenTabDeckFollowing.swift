@@ -102,7 +102,7 @@ struct BrowserOpenTabDeckFollowing: ViewModifier {
             course.carriedCard = true
             if let carried = state?.lift?.item {
                 course.carriedItem = carried.id
-                course.carriedTabID = carried.rowPicks.tabIDs.first
+                course.carriedTabID = carried.firstSelectionID?.tabID
                 course.carriedFrom = carriedPlace
             }
         }

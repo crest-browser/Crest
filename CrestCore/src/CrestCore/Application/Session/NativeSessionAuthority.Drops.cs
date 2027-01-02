@@ -21,16 +21,9 @@ public sealed partial class NativeSessionAuthority {
 
     #region Actions - Drops
 
-    /// Throws the rule that refuses the lift itself, whatever it drops on: the
-    /// window no longer shows the Space or the selection changed, the Space
-    /// takes no edits, or pinned tabs lift with others.
-    internal void CheckLift(Guid windowId, Guid spaceId, TabSelection selection) {
-        ArgumentNullException.ThrowIfNull(selection);
-        lock (Gate) _ = Lifting(IntentBasis(), windowId, spaceId, selection);
-    }
-
     /// Throws the rule that refuses the lift itself on `basis`, whatever it
-    /// drops on.
+    /// drops on: the window no longer shows the Space or the selection changed,
+    /// the Space takes no edits, or pinned tabs lift with others.
     internal void CheckLift(SessionState basis, Guid windowId, Guid spaceId, TabSelection selection) {
         ArgumentNullException.ThrowIfNull(basis);
         ArgumentNullException.ThrowIfNull(selection);

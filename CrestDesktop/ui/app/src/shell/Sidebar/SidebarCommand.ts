@@ -1,42 +1,23 @@
-import type { BrowserCommand } from "@crest/contracts";
+import type { KeyCombination } from "@crest/contracts";
 
-// #region Types
-
-/** The Windows key code and modifiers for a sidebar keystroke. */
-export interface SidebarKeyStroke {
-    readonly code: number;
-    readonly control: boolean;
-    readonly shift: boolean;
-    readonly alt: boolean;
-}
-
-// #endregion
-
-/** Lets each attached sidebar take a window command while its selection owns the keys. */
+/** Lets a mounted sidebar claim the keys that brought a command from the shell. */
 export class SidebarCommand extends Event {
     // #region Static Variables
 
-    /** The DOM event the containing window sends to its mounted sidebars. */
     public static readonly eventName = "crest-sidebar-command";
 
     // #endregion
 
     // #region Variables
 
-    /** The command the window is about to run. */
-    public readonly command: BrowserCommand;
-
-    /** The command's chord on this device, if bound. */
-    public readonly keys: SidebarKeyStroke | null;
+    public readonly keys: KeyCombination;
 
     // #endregion
 
     // #region Constructors
 
-    /** Creates an event a sidebar can cancel to take the command. */
-    public constructor(command: BrowserCommand, keys: SidebarKeyStroke | null) {
+    public constructor(keys: KeyCombination) {
         super(SidebarCommand.eventName, { cancelable: true });
-        this.command = command;
         this.keys = keys;
     }
 

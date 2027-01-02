@@ -26,8 +26,8 @@ export class ChromeButtonPress {
 
     // #region Variables
 
-    private readonly listeners = new AbortController();
-    private releasePointer: AbortController | null = null;
+    private active?: AbortController;
+    private pointer?: number;
     private animation: Animation | null = null;
     private curve = ChromeButtonPress.curve;
     private from = 1;
@@ -58,32 +58,28 @@ export class ChromeButtonPress {
     }
 
     private observe(): () => void {
-        const { signal } = this.listeners;
-        this.element.addEventListener("pointerdown", (event) => this.pointerDown(event), { signal });
-        this.element.addEventListener("keydown", (event) => this.keyDown(event), { signal });
-        this.element.addEventListener("keyup", (event) => this.keyUp(event), { signal });
-        this.element.addEventListener("blur", () => this.release(), { signal });
-        window.addEventListener("blur", () => this.release(), { signal });
+        const pointer = (event: PointerEvent): void => this.pointerDown(event);
+        const key = (event: KeyboardEvent): void => this.keyDown(event);
+        this.element.addEventListener("pointerdown", pointer);
+        this.element.addEventListener("keydown", key);
         return () => {
-            this.listeners.abort();
-            this.releasePointer?.abort();
+            this.element.removeEventListener("pointerdown", pointer);
+            this.element.removeEventListener("keydown", key);
+            this.active?.abort();
             this.animation?.cancel();
             this.element.removeAttribute("data-crest-pressed");
         };
     }
 
     private pointerDown(event: PointerEvent): void {
-        if (!event.isPrimary || event.button !== 0 || this.releasePointer) return;
-        this.releasePointer = new AbortController();
-        const { signal } = this.releasePointer;
-        const release = (end: PointerEvent): void => {
-            if (end.pointerId !== event.pointerId) return;
-            this.releasePointer?.abort();
-            this.releasePointer = null;
-            this.update();
-        };
-        window.addEventListener("pointerup", release, { signal, capture: true });
-        window.addEventListener("pointercancel", release, { signal, capture: true });
+        if (!event.isPrimary || event.button !== 0 || this.pointer !== undefined) return;
+        this.pointer = event.pointerId;
+        this.update();
+    }
+
+    private pointerUp(event: PointerEvent): void {
+        if (event.pointerId !== this.pointer) return;
+        this.pointer = undefined;
         this.update();
     }
 
@@ -103,8 +99,7 @@ export class ChromeButtonPress {
     }
 
     private release(): void {
-        this.releasePointer?.abort();
-        this.releasePointer = null;
+        this.pointer = undefined;
         this.key = null;
         this.update();
     }
@@ -114,9 +109,22 @@ export class ChromeButtonPress {
     // #region Actions - Presentation
 
     private update(): void {
-        const pressed =
-            (this.releasePointer !== null || this.key !== null) &&
-            !this.element.matches(':disabled, [aria-disabled="true"]');
+        const held = this.pointer !== undefined || this.key !== null;
+        if (held && !this.active) {
+            this.active = new AbortController();
+            const { signal } = this.active;
+            const end = (event: PointerEvent): void => this.pointerUp(event);
+            window.addEventListener("pointerup", end, { signal, capture: true });
+            window.addEventListener("pointercancel", end, { signal, capture: true });
+            this.element.addEventListener("keyup", (event) => this.keyUp(event), { signal });
+            this.element.addEventListener("blur", () => this.release(), { signal });
+            window.addEventListener("blur", () => this.release(), { signal });
+        }
+        if (!held) {
+            this.active?.abort();
+            this.active = undefined;
+        }
+        const pressed = held && !this.element.matches(':disabled, [aria-disabled="true"]');
         this.element.toggleAttribute("data-crest-pressed", pressed);
         if (this.pressedScale === 1 || Timed.reducesMotion()) {
             this.animation?.cancel();

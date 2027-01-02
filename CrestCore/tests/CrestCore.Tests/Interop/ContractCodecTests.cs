@@ -387,7 +387,7 @@ public sealed unsafe class ContractCodecTests {
     [Fact]
     public void MalformedMessagesAndStaleHandlesAreStatusErrorsNotRejections() {
         var app = new AppClient();
-        var acknowledge = AppClient.Encode(writer => ContractCodec.WriteIntent(writer, new AcknowledgeDownloads(Guid.NewGuid())));
+        var acknowledge = AppClient.Encode(writer => ContractCodec.WriteIntent(writer, new AcknowledgeDownloads(new(Guid.NewGuid(), Guid.NewGuid(), 0))));
         Assert.Equal(CoreStatus.Ok, app.Dispatch(acknowledge).Status);
         Assert.Equal(CoreStatus.InvalidMessage, app.Dispatch([]).Status);
         // A tag no intent or query has, however many the contract gains.
@@ -403,7 +403,7 @@ public sealed unsafe class ContractCodecTests {
     [Fact]
     public void AMessageLongerThanItsTypesLimitIsRefusedBeforeItIsRead() {
         using var app = new AppClient();
-        var acknowledge = AppClient.Encode(writer => ContractCodec.WriteIntent(writer, new AcknowledgeDownloads(Guid.NewGuid())));
+        var acknowledge = AppClient.Encode(writer => ContractCodec.WriteIntent(writer, new AcknowledgeDownloads(new(Guid.NewGuid(), Guid.NewGuid(), 0))));
         var oversized = new byte[MessageLimitAttribute.DefaultBytes + 1];
         acknowledge.CopyTo(oversized);
         Assert.Equal(CoreStatus.LimitExceeded, app.Dispatch(oversized).Status);

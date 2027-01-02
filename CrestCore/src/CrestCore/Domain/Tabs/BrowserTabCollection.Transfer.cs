@@ -153,11 +153,13 @@ public sealed partial class BrowserTabCollection {
     /// lists it, which the destination keeps however its sections first take
     /// the moved rows: a picked folder moves whole as `TransferFolderTo` moves
     /// it, and a picked tab alone, leaving its split. Answers the tab the window shows
-    /// here next, `fallback` in place of `shown` when it moved. Refused with
+    /// here next, `fallback` in place of `shown` when it moved. A drop
+    /// keeps the fresh identities of the roots it moved in `movedFolders`. Refused with
     /// `CannotMoveSplitAcrossSpaces` for a split member picked with anything
     /// else, and as `TransferTo`, `TransferFolderTo` and `FileSelected` refuse.
     public Guid? FileSelectedInto(BrowserTabCollection destination, ResolvedSelection selection, TabPlacement placement,
-        Guid? folder, Guid? before, Guid? beforeFolder, Guid? shown, Guid? fallback, IIdSource ids, DateTimeOffset now) {
+        Guid? folder, Guid? before, Guid? beforeFolder, Guid? shown, Guid? fallback, IIdSource ids, DateTimeOffset now,
+        IDictionary<Guid, Guid>? movedFolders) {
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(placement);
@@ -168,6 +170,7 @@ public sealed partial class BrowserTabCollection {
         foreach (var root in selection.Roots) {
             if (root.IsFolder) {
                 (shown, var moved, var made) = TransferFolderTo(destination, root.Id, shown, fallback, ids, now);
+                movedFolders?.Add(root.Id, made);
                 folderIds.Add(made);
                 memberIds.AddRange(moved);
                 order.Add(made);

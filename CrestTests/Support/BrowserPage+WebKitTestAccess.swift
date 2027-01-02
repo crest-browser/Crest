@@ -25,10 +25,8 @@ extension BrowserPage {
         spaceID: UUID,
         profileID: UUID,
         spaceName: String,
-        contentRuleList: WKContentRuleList? = nil,
         allowsCredentialAccess: Bool = true,
         isCredentialAccessEnabled: Bool = true,
-        defaultPageZoom: CGFloat = BrowserDefaultPageZoomStore.defaultLevel,
         loadHTTPAuthenticationCredential:
             @escaping BrowserHTTPAuthenticationSession.LoadCredential = { _ in nil },
         saveHTTPAuthenticationCredential:
@@ -42,7 +40,6 @@ extension BrowserPage {
             corePage: corePage,
             engine: BrowserWebKitPageAdapter(
                 page: webKitPage,
-                contentRuleList: contentRuleList,
                 geolocationService: geolocationService,
                 recoverGeolocationSystemAuthorization: recoverGeolocationSystemAuthorization
             ),
@@ -58,7 +55,6 @@ extension BrowserPage {
             spaceName: spaceName,
             allowsCredentialAccess: allowsCredentialAccess,
             isCredentialAccessEnabled: isCredentialAccessEnabled,
-            defaultPageZoom: defaultPageZoom,
             loadHTTPAuthenticationCredential: loadHTTPAuthenticationCredential,
             saveHTTPAuthenticationCredential: saveHTTPAuthenticationCredential,
             openModifiedLink: openModifiedLink,

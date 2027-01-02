@@ -44,11 +44,11 @@ export class LibrarySearchModel {
     }
 
     public get searchText(): string {
-        return this.presentation.searchText;
+        return this.presentation.shows(this.space) ? this.presentation.searchText : "";
     }
 
     public get hasSearchText(): boolean {
-        return this.presentation.hasSearchText;
+        return this.searchText.length > 0;
     }
 
     public get clearLabel(): string {
@@ -70,7 +70,7 @@ export class LibrarySearchModel {
     // #region Actions - Search
 
     public search(text: string): void {
-        this.presentation.search(text);
+        if (this.presentation.shows(this.space)) this.presentation.search(text);
     }
 
     public clear(): void {

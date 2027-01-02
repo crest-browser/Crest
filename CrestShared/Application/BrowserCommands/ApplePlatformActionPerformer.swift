@@ -11,6 +11,19 @@ protocol ApplePlatformActionPerformer: AnyObject, PlatformActionPerformer {
 
     var browser: BrowserStore { get }
     var pages: Pages { get }
+    var shownPage: BrowserPlatformPage? { get }
+
+    var quickWindowSource: BrowserQuickWindowRequest? { get }
+
+    /// A platform can replace one native step without replacing how the command reaches it.
+    func presentQuickWindow(_ url: URL?, in space: SpaceModel)
+    func beginPrivateBrowsing()
+    func openPrivately(_ url: URL)
+    func focusUtilitySearch() -> Bool
+    func presentSelectedTab()
+    func reloadShownTab()
+    func presentSiteControls(_ destination: SiteControlsPage?, for page: BrowserPlatformPage)
+    func chooseLocalDocuments(in assignment: BrowserSpaceRuntimeAssignment, format: BrowserPageArchiveFormat)
 
     /// The loaded page the core calls `id`, while the place shows it.
     func page(_ id: UUID) -> BrowserPlatformPage?
@@ -41,9 +54,42 @@ extension ApplePlatformActionPerformer {
     }
 }
 
+// MARK: - Actions - Windows
+
+extension ApplePlatformActionPerformer {
+    var quickWindowSource: BrowserQuickWindowRequest? { nil }
+
+    /// An empty request opens an address field. A named Space or a link
+    /// that has gone away must never become a different, empty request.
+    func openQuickWindow(_ value: OpenQuickWindow) {
+        guard let space = spaceForQuickWindow(value.spaceID) else { return }
+        guard let address = value.initialURL else { return presentQuickWindow(nil, in: space) }
+        guard let url = URL(string: address), ExternalWebLink.accepts(url) else { return }
+        presentQuickWindow(url, in: space)
+    }
+
+    private func spaceForQuickWindow(_ id: UUID?) -> SpaceModel? {
+        if let source = quickWindowSource, id == nil || id == source.spaceID {
+            return browser.spaceModel(matching: source.assignment)
+        }
+        if let id { return browser.spaceModel(id) }
+        return browser.shownSpace
+    }
+
+    func openPrivateWindow(_ value: OpenPrivateWindow) {
+        guard let address = value.initialURL else { return beginPrivateBrowsing() }
+        guard let url = URL(string: address) else { return }
+        openPrivately(url)
+    }
+}
+
 // MARK: - Actions - Pages
 
 extension ApplePlatformActionPerformer {
+    func page(_ id: UUID) -> BrowserPlatformPage? {
+        pages.host.livePages.first { $0.corePage.id == id }
+    }
+
     func reloadHostPage(_ value: ReloadHostPage) {
         reload(value.pageID, with: .standard)
     }
@@ -75,7 +121,7 @@ extension ApplePlatformActionPerformer {
         let zoom = CGFloat(value.factor)
         if page.zoomSession.isDefault(zoom) { _ = page.enginePage.resetPageScale() }
         page.zoomSession.showChosen(zoom)
-        show(.pageZoom(zoom.pageZoomPercentage))
+        show(.pageZoom("\(value.percent)%"))
     }
 
     func toggleReaderMode(_ value: ToggleReaderMode) {
@@ -141,45 +187,6 @@ extension ApplePlatformActionPerformer {
     }
 }
 
-// MARK: - Actions - What a menu's own row does
-
-// The sidebar's menus show a name for editing, a picker or a question on the
-// very row they opened from, which only that row can: see
-// `BrowserSidebarMenuTurn`.
-extension ApplePlatformActionPerformer {
-    func addFolderToSidebarSelection(_ value: AddFolderToSidebarSelection) {}
-    func addTabToSidebarSelection(_ value: AddTabToSidebarSelection) {}
-    func beginFolderRename(_ value: BeginFolderRename) {}
-    func beginSavedAddressEdit(_ value: BeginSavedAddressEdit) {}
-    func beginSplitGroupRename(_ value: BeginSplitGroupRename) {}
-    func beginTabRename(_ value: BeginTabRename) {}
-    func confirmDeleteFolder(_ value: ConfirmDeleteFolder) {}
-    func pickFolderColor(_ value: PickFolderColor) {}
-    func pickFolderIcon(_ value: PickFolderIcon) {}
-    func pickSplitGroupColor(_ value: PickSplitGroupColor) {}
-    func pickSplitGroupIcon(_ value: PickSplitGroupIcon) {}
-    func pickTabIcon(_ value: PickTabIcon) {}
-    func refreshHostPageIcon(_ value: RefreshHostPageIcon) {}
-    func selectAllSidebarItems(_ value: SelectAllSidebarItems) {}
-    func stopHostTabSharing(_ value: StopHostTabSharing) {}
-    /// `BrowserSpaceHeaderActionsMenu` does these on the sidebar it is in.
-    func showPasswords(_ value: ShowPasswords) {}
-    func tidyOpenTabs(_ value: TidyOpenTabs) {}
-    /// `BrowserSidebarBackgroundInteractionView` does these on the sidebar it is
-    /// in.
-    func beginSpaceRename(_ value: BeginSpaceRename) {}
-    func openSpaceAppearance(_ value: OpenSpaceAppearance) {}
-    /// `BrowserSpaceMenuFollower` does these on the Settings page it is in.
-    func beginSpaceLockRemoval(_ value: BeginSpaceLockRemoval) {}
-    func confirmDeleteSpace(_ value: ConfirmDeleteSpace) {}
-    func confirmDeleteSpaceWithSubSpaces(_ value: ConfirmDeleteSpaceWithSubSpaces) {}
-    func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup) {}
-    func confirmSeparateSpace(_ value: ConfirmSeparateSpace) {}
-    func showArtworkCredits(_ value: ShowArtworkCredits) {}
-    /// `BrowserLibraryRowMenu` filters the list it is in.
-    func chooseUtilityFilter(_ value: ChooseUtilityFilter) {}
-}
-
 // MARK: - Actions - What the window's own parts follow
 
 // The window's store, its pages and its sidebar each follow what they hold,
@@ -194,33 +201,42 @@ extension ApplePlatformActionPerformer {
     func offerClearUndo(_ value: OfferClearUndo) {}
     /// `BrowserSidebarInteractionState` scrolls to the row.
     func revealSidebarTab(_ value: RevealSidebarTab) {}
-    /// `BrowserPageOwner.followPutAwayPages` lets the pages go and loads them.
-    func loadHostTab(_ value: LoadHostTab) {}
-    func unloadHostTabs(_ value: UnloadHostTabs) {}
 }
 
-// MARK: - Actions - Menus and dialogs the app still draws itself
+// MARK: - Actions - Platform-specific requests
 
-// Only a row of a menu, a dialog or a settings page the core lays out asks
-// for these. Windows and Linux show those; the Mac, iPhone and iPad draw
-// their own, which do the work where they are.
+// Only a platform that offers a request supplies its implementation. Keep
+// every exception explicit so a new request still needs a decision here or
+// in each performer, and an unsupported delivery fails in a debug build.
 extension ApplePlatformActionPerformer {
+    func addPageToHomeScreen(_ value: AddPageToHomeScreen) { neverAsked(value) }
     func checkForUpdates(_ value: CheckForUpdates) { neverAsked(value) }
     func closeExtensionSidePanel(_ value: CloseExtensionSidePanel) { neverAsked(value) }
+    func closePrivateBrowsing(_ value: ClosePrivateBrowsing) { neverAsked(value) }
+    func closeSidebarSelection(_ value: CloseSidebarSelection) { neverAsked(value) }
     func confirmRemoveExtension(_ value: ConfirmRemoveExtension) { neverAsked(value) }
     func copyFullPageCapture(_ value: CopyFullPageCapture) { neverAsked(value) }
+    func hideCompactToolbar(_ value: HideCompactToolbar) { neverAsked(value) }
+    func openBlankWindow(_ value: OpenBlankWindow) { neverAsked(value) }
     func openExtensionSidePanel(_ value: OpenExtensionSidePanel) { neverAsked(value) }
     func openGettingStarted(_ value: OpenGettingStarted) { neverAsked(value) }
+    func openNextExtension(_ value: OpenNextExtension) { neverAsked(value) }
     func openWebLink(_ value: OpenWebLink) { neverAsked(value) }
     func performStandardMenuAction(_ value: PerformStandardMenuAction) { neverAsked(value) }
+    func presentExtensions(_ value: PresentExtensions) { neverAsked(value) }
+    func presentLayoutEditor(_ value: PresentLayoutEditor) { neverAsked(value) }
     func presentSamplePeek(_ value: PresentSamplePeek) { neverAsked(value) }
-    func presentSetup(_ value: PresentSetup) { neverAsked(value) }
     func promotePeekToSpace(_ value: PromotePeekToSpace) { neverAsked(value) }
     func refreshExtensionActions(_ value: RefreshExtensionActions) { neverAsked(value) }
     func savePortraitCapture(_ value: SavePortraitCapture) { neverAsked(value) }
     func selectDeveloperViewport(_ value: SelectDeveloperViewport) { neverAsked(value) }
     func showAbout(_ value: ShowAbout) { neverAsked(value) }
+    func showSpaceForShortcut(_ value: ShowSpaceForShortcut) { neverAsked(value) }
+    func showWebInspector(_ value: ShowWebInspector) { neverAsked(value) }
     func showWebInspectorPanel(_ value: ShowWebInspectorPanel) { neverAsked(value) }
+    func toggleDeveloperToolbar(_ value: ToggleDeveloperToolbar) { neverAsked(value) }
+    func togglePageCapture(_ value: TogglePageCapture) { neverAsked(value) }
+    func togglePageOnly(_ value: TogglePageOnly) { neverAsked(value) }
     func translateHostPage(_ value: TranslateHostPage) { neverAsked(value) }
     func verifySpaceProtection(_ value: VerifySpaceProtection) { neverAsked(value) }
 }

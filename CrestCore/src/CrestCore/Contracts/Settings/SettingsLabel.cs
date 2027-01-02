@@ -127,6 +127,12 @@ public sealed class SettingsLabel {
     public static readonly SettingsLabel UsableShortcutNumbers = new(name: "usableShortcutNumbers",
         text: "Use a number from 1 to 9 with Ctrl, Alt, or Shift.");
 
+    /// The same guidance on a keyboard with a Command key.
+    public static readonly SettingsLabel UsableCommandKeys = new(name: "usableCommandKeys",
+        text: "Use a function key, or a key with Command, Option, Control, or Shift.");
+    public static readonly SettingsLabel UsableCommandNumbers = new(name: "usableCommandNumbers",
+        text: "Use a number from 1 to 9 with Command, Option, Control, or Shift.");
+
     /// Button that looks for a shortcut by pressing its keys.
     public static readonly SettingsLabel FindByKeys = new(name: "findByKeys", text: "Find by Keys");
 
@@ -408,6 +414,10 @@ public sealed class SettingsLabel {
     public static readonly SettingsLabel ClearBrowsingDataMessage = new(name: "clearBrowsingDataMessage",
         text: "%@: %@. Other Spaces aren’t affected.");
 
+    /// The group shares the history and profile the person is about to clear.
+    public static readonly SettingsLabel ClearGroupBrowsingDataMessage = new(name: "clearGroupBrowsingDataMessage",
+        text: "%@: %@. This affects every Space in this group.");
+
     /// The button that confirms clearing.
     public static readonly SettingsLabel Clear = new(name: "clear", text: "Clear");
 
@@ -580,6 +590,10 @@ public sealed class SettingsLabel {
 
     public static readonly SettingsLabel Left = new(name: "left", text: "Left");
 
+    public static readonly SettingsLabel Layout = new(name: "layout", text: "Layout");
+    public static readonly SettingsLabel OpenSpaceManager = new(name: "openSpaceManager", text: "Open the Space manager");
+    public static readonly SettingsLabel CustomizeWindow = new(name: "customizeWindow", text: "Customize the window’s layout");
+
     public static IReadOnlyList<SettingsLabel> All { get; } = [
         Instant, Milliseconds, ClearLearnedChoicesQuestion, ClearLearnedChoicesMessage, ClearLearnedChoices,
         Customized, FilterListUpdateFailed, FilterListUpdating, FilterListNotYetUpdated, FilterListUpdateNow,
@@ -608,7 +622,8 @@ public sealed class SettingsLabel {
         SeparateShortcutsWithCommas, ProviderKind, ProviderName, SearchUrl, SuggestionsUrl, Optional, ProviderColor,
         SearchWordsPlaceholder, RemoveProvider, UnlockSpacesToExport,
         ImportedBrowserData, ImportedOneHistoryEntry, ImportedHistoryEntries, AppsAllowed, AppsBlocked,
-        Auto, Centered, AtTheField, Left
+        Auto, Centered, AtTheField, Left, UsableCommandKeys, UsableCommandNumbers, Layout, OpenSpaceManager, CustomizeWindow,
+        ClearGroupBrowsingDataMessage
     ];
 
     #endregion

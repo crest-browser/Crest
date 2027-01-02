@@ -147,6 +147,13 @@ internal sealed class KeptTabPages {
 
     #region Actions - Forgetting
 
+    /// Drops a tab's old page and any engine reply still owed for it.
+    internal void ForgetTab(Guid workspaceId, Guid tabId) {
+        tabs.Remove((workspaceId, tabId));
+        foreach (var (pageId, page) in closing)
+            if (page.WorkspaceId == workspaceId && page.TabId == tabId) closing.Remove(pageId);
+    }
+
     /// Forgets everything the tabs of a workspace that closed kept.
     internal void ForgetWorkspace(Guid workspaceId) {
         foreach (var key in closing.Where(page => page.Value.WorkspaceId == workspaceId).Select(page => page.Key).ToArray())

@@ -12,6 +12,12 @@ import type { Timing } from "./MotionTypes";
  * bounce, which `@crest/design` draws; a curve is the cubic Bézier it names.
  */
 export class Timed {
+    // #region Static Variables
+
+    private static readonly resolved = new WeakMap<Timing, Timed>();
+
+    // #endregion
+
     // #region Variables
 
     /** How long it takes, in milliseconds. */
@@ -48,6 +54,14 @@ export class Timed {
 
     /** A token's duration, delay and easing in the forms Svelte and the compositor take. */
     public static of(timing: Timing): Timed {
+        const cached = this.resolved.get(timing);
+        if (cached) return cached;
+        const result = this.resolve(timing);
+        this.resolved.set(timing, result);
+        return result;
+    }
+
+    private static resolve(timing: Timing): Timed {
         const delay = Math.round((timing.delay ?? 0) * 1000);
         // A design token is a spring, which says so, or a curve; it is read once here.
         if ("type" in timing) {

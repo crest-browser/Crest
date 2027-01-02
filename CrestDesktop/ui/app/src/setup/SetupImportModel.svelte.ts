@@ -1,11 +1,14 @@
 import {
     BeginImportCommit,
-    ContinueImport,
     FailImport,
     FinishImportCommit,
     type ImportLeftOut,
+    type ImportPageSnapshot,
+    type ImportPageSource,
     ImportReviewedSpaces,
     type ImportSource,
+    type IncludeAllImportExtensions,
+    type IncludeAllImportPasswords,
     type InstalledImportProfile,
     InstalledImportProfiles,
     InstalledImportSources,
@@ -13,23 +16,46 @@ import {
     OfferImportSources,
     ReadInstalledImport,
     ReviewImport,
+    SelectImportSource,
     SetupFailureReason,
     type SetupFlowState,
+    SetupImportList,
+    type SetupImportListAnswer,
+    type SetupImportRow,
     SetupLabel,
     SetupPhase,
-    type SetupReviewSpace,
     SetupSourcePlace,
     ShowImportSpace,
     ShowSetupPlace,
     TextFormat,
-    ToggleImportSource,
 } from "@crest/contracts";
 
+import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import type { Session } from "../Session";
 import { SetupRefusal } from "./SetupRefusal";
 
+// #region Types
+
+export interface BringSources {
+    readonly snapshot: ImportPageSnapshot | null;
+    look(): Promise<void>;
+    choose(source: ImportPageSource): Promise<void>;
+    leaveOut(source: ImportPageSource): Promise<void>;
+    retry(): Promise<void>;
+}
+
+export interface ImportRows {
+    readonly title: string;
+    readonly list: SetupImportListAnswer | null;
+    isShowing(row: SetupImportRow): boolean;
+    show(row: SetupImportRow): Promise<void>;
+    send(intent: IncludeAllImportPasswords | IncludeAllImportExtensions): Promise<void>;
+}
+
+// #endregion
+
 /** The installed-source and profile steps of the Mac's BrowserOnboardingFlow. */
-export class SetupImportModel {
+export class SetupImportModel implements BringSources, ImportRows {
     // #region Variables
 
     private readonly session: Session;
@@ -38,24 +64,38 @@ export class SetupImportModel {
         return this.session.core.state.setupFlow;
     });
 
-    private profileSource = $state.raw<ImportSource | null>(null);
     private chosenProfile = $state<InstalledImportProfile | null>(null);
     public profiles = $state.raw<readonly InstalledImportProfile[]>([]);
-    public searching = $state(false);
-    public looked = $state(false);
-    public working = $state(false);
-    public error = $state<string | null>(null);
+    private searching = $state(false);
+    private looked = $state(false);
+    private working = $state(false);
+    private error = $state<string | null>(null);
 
-    public readonly sources = $derived(this.looked ? (this.flow?.offered ?? []) : []);
-    public readonly noBrowsers = $derived(this.looked && this.sources.length === 0);
+    public readonly busy = $derived(this.working || this.searching);
     public readonly review = $derived(this.flow?.review ?? null);
     public readonly spaces = $derived(this.review?.spaces.filter((space) => space.included) ?? []);
-    public readonly incoming = $derived(this.spaces.filter((space) => space.destinationId === null));
-    public readonly reading = $derived(this.flow?.phase === SetupPhase.reading);
+    public readonly title = $derived(this.review?.title ?? "");
+    public readonly list: SetupImportListAnswer | null;
+    private readonly reading = $derived(this.flow?.phase === SetupPhase.reading);
     public readonly applying = $derived(this.flow?.phase === SetupPhase.committing);
     public readonly failure = $derived(this.flow?.failure?.detail ?? this.error);
-    public readonly canRetry = $derived(this.failure !== null && this.profileSource !== null);
-    public readonly showProfiles = $derived(this.profiles.length > 0 && !this.review?.hasIncludedSpaces);
+    public readonly snapshot = $derived<ImportPageSnapshot>({
+        working: this.busy,
+        looked: this.looked,
+        reading: this.reading || this.searching,
+        failure: this.failure,
+        spaceCount: this.review?.includedSpaceCount ?? 0,
+        tabCount: this.review?.includedTabCount ?? 0,
+        sources: this.looked
+            ? (this.flow?.offered ?? []).map((application) => ({
+                  application,
+                  title: application.title,
+                  selected: this.isChosen(application),
+                  icon: null,
+              }))
+            : [],
+    });
+    public readonly showProfiles = $derived(this.profiles.length > 0 && !this.review?.includedSpaceCount);
     public readonly shownSpace = $derived(this.spaces.find((space) => this.review?.shownSpaceId === space.source.id));
     public readonly previewSpaceId = $derived(this.shownSpace?.destinationId ?? this.shownSpace?.source.id ?? null);
     public readonly shownTabs = $derived.by(() => {
@@ -71,6 +111,10 @@ export class SetupImportModel {
 
     public constructor(session: Session) {
         this.session = session;
+        const answer = new CoreAnswer(session, () =>
+            this.flow && "source" in this.flow.place ? SetupImportList({ workspaceId: session.workspaceId }) : null,
+        );
+        this.list = $derived(answer.current);
     }
 
     // #endregion
@@ -79,7 +123,7 @@ export class SetupImportModel {
 
     /** Checks only which known data folders exist on this device. */
     public async look(): Promise<void> {
-        if (this.searching || this.working) return;
+        if (this.busy) return;
         this.searching = true;
         this.error = null;
         const { core } = this.session;
@@ -95,8 +139,8 @@ export class SetupImportModel {
     }
 
     /** Opens a ready review or looks up the source's profile names. */
-    public async choose(source: ImportSource): Promise<void> {
-        if (this.working || this.searching) return;
+    public async choose({ application: source }: ImportPageSource): Promise<void> {
+        if (this.busy) return;
         if (this.isReady(source)) {
             try {
                 await this.openReview(source);
@@ -105,17 +149,22 @@ export class SetupImportModel {
             }
             return;
         }
+        await this.select(source);
+    }
+
+    public async leaveOut({ application: source }: ImportPageSource): Promise<void> {
+        if (!this.busy && this.isChosen(source)) await this.select(null);
+    }
+
+    private async select(source: ImportSource | null): Promise<void> {
         this.working = true;
-        this.profileSource = source;
-        this.chosenProfile = null;
-        this.profiles = [];
         this.error = null;
         const { core } = this.session;
         try {
-            for (const chosen of this.flow?.selected ?? []) {
-                await core.send(ToggleImportSource({ source: chosen }));
-            }
-            await core.send(ToggleImportSource({ source }));
+            await core.send(SelectImportSource({ source, read: false }));
+            this.chosenProfile = null;
+            this.profiles = [];
+            if (!source || !this.isChosen(source)) return;
             this.profiles = await core.query(InstalledImportProfiles({ source }));
             if (this.profiles.length === 0) {
                 const detail = TextFormat.shared.format(SetupLabel.importNoProfiles.text, [source.title]);
@@ -128,33 +177,17 @@ export class SetupImportModel {
         }
     }
 
-    /** Clears the selection and the review when the person leaves this browser out. */
-    public async leaveOut(source: ImportSource): Promise<void> {
-        if (this.working || this.searching || !this.isChosen(source)) return;
-        this.working = true;
-        try {
-            await this.session.core.send(ToggleImportSource({ source }));
-            this.profileSource = null;
-            this.chosenProfile = null;
-            this.profiles = [];
-            this.error = null;
-        } catch (failure) {
-            this.error = SetupRefusal.of(failure).message;
-        } finally {
-            this.working = false;
-        }
-    }
-
     /** Reads only the chosen profile and hands the shared flow the review. */
     public async read(profile: InstalledImportProfile): Promise<void> {
-        const source = this.profileSource;
-        if (!source || this.working || this.searching) return;
+        const source = this.flow?.source;
+        if (!source || this.busy) return;
         this.working = true;
         this.chosenProfile = profile;
         this.error = null;
         const { core } = this.session;
         try {
-            await core.send(ContinueImport());
+            await core.send(SelectImportSource({ source, read: true }));
+            if (!this.reading || !this.isChosen(source)) return;
             const imported = await core.query(ReadInstalledImport({ source, profileId: profile.id }));
             await core.send(
                 ReviewImport({
@@ -183,7 +216,7 @@ export class SetupImportModel {
 
     public async retry(): Promise<void> {
         if (this.chosenProfile) return this.read(this.chosenProfile);
-        if (this.profileSource) await this.choose(this.profileSource);
+        if (!this.busy && this.flow?.source) await this.select(this.flow.source);
     }
 
     private async openReview(source: ImportSource): Promise<void> {
@@ -194,55 +227,45 @@ export class SetupImportModel {
 
     // #region Actions - Review
 
-    public isChosen(source: ImportSource): boolean {
-        return this.flow?.selected.includes(source) === true;
+    private isChosen(source: ImportSource): boolean {
+        return this.flow?.source === source;
     }
 
-    public isReady(source: ImportSource): boolean {
-        return this.review?.source === source && this.review.hasIncludedSpaces;
+    private isReady(source: ImportSource): boolean {
+        return this.review?.source === source && this.review.includedSpaceCount > 0;
     }
 
-    public status(source: ImportSource): string | null {
-        if (!this.isChosen(source)) return null;
-        if (this.working && !this.review) return SetupLabel.importReading.text;
-        if (!this.isReady(source) || !this.review) return null;
-        return this.counts(SetupLabel.importReady, this.spaces.length, this.review.includedTabCount);
+    public static status(snapshot: ImportPageSnapshot): string | null {
+        if (snapshot.working && !snapshot.spaceCount) return SetupLabel.importReading.text;
+        return snapshot.spaceCount ? this.counts(SetupLabel.importReady, snapshot.spaceCount, snapshot.tabCount) : null;
     }
 
-    public detail(space: SetupReviewSpace): string {
+    /** An import option and its count, or a skipped item and the reason. */
+    public static summary(title: string, detail: string | number): string {
+        return TextFormat.shared.format(SetupLabel.importReady.text, [title, detail]);
+    }
+
+    public static detail(row: SetupImportRow): string {
         const format = TextFormat.shared;
-        const count = space.includedTabIds.length;
-        const tabs = format.plural({ one: SetupLabel.importOneTab.text, other: SetupLabel.importTabs.text }, count, [
-            count,
-        ]);
-        const destination = space.destinationId
-            ? this.session.core.state.space(this.session.workspaceId, space.destinationId)
-            : undefined;
-        if (destination) return format.format(SetupLabel.importJoinsSpace.text, [destination.settings.name, tabs]);
-        const lead = this.spaces.find((candidate) => candidate.source.id === space.source.membership?.primaryId);
-        if (lead) return format.format(SetupLabel.importSubSpace.text, [lead.shownName, tabs]);
-        return format.format(SetupLabel.importNewSpace.text, [tabs]);
+        const tabs = format.plural(
+            { one: SetupLabel.importOneTab.text, other: SetupLabel.importTabs.text },
+            row.tabCount,
+            [row.tabCount],
+        );
+        return format.format(row.detail.text, row.relatedSpace === null ? [tabs] : [row.relatedSpace, tabs]);
     }
 
-    public isShowing(space: SetupReviewSpace): boolean {
-        return this.review?.shownSpaceId === space.source.id;
+    public isShowing(row: SetupImportRow): boolean {
+        return this.review?.shownSpaceId === row.id;
     }
 
-    public async show(space: SetupReviewSpace): Promise<void> {
+    public show(row: SetupImportRow): Promise<void> {
+        return this.send(ShowImportSpace({ sourceSpaceId: row.id }));
+    }
+
+    public async send(intent: IncludeAllImportPasswords | IncludeAllImportExtensions | ShowImportSpace): Promise<void> {
         try {
-            await this.session.core.send(ShowImportSpace({ sourceSpaceId: space.source.id }));
-        } catch (failure) {
-            this.error = SetupRefusal.of(failure).message;
-        }
-    }
-
-    /** Shows an incoming Space from the Spaces step. */
-    public async openSpace(space: SetupReviewSpace): Promise<void> {
-        const source = this.review?.source;
-        if (!source) return;
-        try {
-            await this.session.core.send(ShowImportSpace({ sourceSpaceId: space.source.id }));
-            await this.openReview(source);
+            await this.session.core.send(intent);
         } catch (failure) {
             this.error = SetupRefusal.of(failure).message;
         }
@@ -252,7 +275,7 @@ export class SetupImportModel {
         return messageOfRejection(item.reason) ?? SetupLabel.unexplained.text;
     }
 
-    private counts(label: SetupLabel, spaces: number, tabs: number): string {
+    private static counts(label: SetupLabel, spaces: number, tabs: number): string {
         const format = TextFormat.shared;
         return format.format(label.text, [
             format.plural({ one: SetupLabel.importOneSpace.text, other: SetupLabel.importSpaces.text }, spaces, [
@@ -286,7 +309,9 @@ export class SetupImportModel {
         }
         await core.send(FinishImportCommit({ passwordCount: 0, unsavedPasswordCount: 0 }));
         const summary = core.state.setupFlow?.summary;
-        return summary ? this.counts(SetupLabel.importFinished, summary.spaceCount, summary.tabCount) : null;
+        return summary
+            ? SetupImportModel.counts(SetupLabel.importFinished, summary.spaceCount, summary.tabCount)
+            : null;
     }
 
     // #endregion

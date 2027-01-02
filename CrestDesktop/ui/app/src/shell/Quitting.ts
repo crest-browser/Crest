@@ -1,4 +1,3 @@
-import { AppPreferencesOf } from "@crest/contracts";
 import { CoreFailure, CoreStatus } from "@crest/core-client";
 
 import type { Session } from "../Session";
@@ -90,7 +89,8 @@ export class Quitting {
         const holding = setInterval(() => void shell.holdClose().catch(() => undefined), Quitting.holdInterval);
         let quitSent = false;
         try {
-            if (await this.ask()) {
+            const questions = WindowPrompts.of(this.session)?.quitting;
+            if (questions && (await QuitPreparation.prepare(this.session, questions))) {
                 const reply = await shell.quit();
                 if (reply.status !== CoreStatus.ok) throw new CoreFailure(reply.status, "Quitting Crest");
                 quitSent = true;
@@ -103,26 +103,6 @@ export class Quitting {
                 this.underway = false;
             }
         }
-    }
-
-    /** Asks the person where they chose to be asked, then the core; answers whether Crest may quit. */
-    private async ask(): Promise<boolean> {
-        const questions = WindowPrompts.of(this.session)?.quitting;
-        if (!questions) return false;
-        if ((await this.confirms()) && !(await questions.confirm())) return false;
-        return QuitPreparation.prepare(this.session, questions);
-    }
-
-    /**
-     * Whether the person chose to be asked before quitting (Ask before
-     * quitting), as the core reads it for this window's workspace: the
-     * private window's keeps no app preferences of its own and follows the
-     * person's own, which its read model doesn't hold.
-     */
-    private async confirms(): Promise<boolean> {
-        const { core, workspaceId } = this.session;
-        const preferences = await core.query(AppPreferencesOf({ workspaceId })).catch(() => null);
-        return preferences?.confirmsQuit ?? true;
     }
 
     // #endregion

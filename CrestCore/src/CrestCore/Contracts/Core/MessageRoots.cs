@@ -37,7 +37,14 @@ public abstract record Change {
 }
 
 /// The rule that refused an intent or a query.
-public abstract record Rejection;
+public abstract record Rejection {
+    #region Variables
+
+    /// A command stopped by this rule waits for the window or page to change.
+    internal virtual CommandAvailability Availability => CommandAvailability.Waiting;
+
+    #endregion
+}
 
 /// Settings the host hands the core once: when it creates it, or when an
 /// engine binding registers. A configuration is not a message: it has no wire

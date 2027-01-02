@@ -16,6 +16,10 @@ public sealed record CarryInsert(CarrySection Section, CarryRowId? Before, int I
 
     #region Actions - Landing
 
+    /// The list gap the interface opens, even while a nearby row is lit.
+    internal SidebarListGap? Gap(Guid liftedSpaceId) => Section.Tabs is { } tabs
+        ? new(tabs, Section.ParentFolderId, Before?.Id, SpaceId == liftedSpaceId ? null : SpaceId) : null;
+
     internal override bool IsOffered(CarryLift lift) => Section.List(lift.Targets, SpaceId) is not null;
 
     internal override Rejection? Refusal(CarryLift lift, Func<SidebarLandingPlace, Rejection?> check) =>

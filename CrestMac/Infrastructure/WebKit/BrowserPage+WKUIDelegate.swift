@@ -1,8 +1,5 @@
 import AppKit
-import Combine
 import Foundation
-import Observation
-import UniformTypeIdentifiers
 import WebKit
 
 extension BrowserPage: WKUIDelegate {
@@ -48,26 +45,6 @@ extension BrowserPage: WKUIDelegate {
         refreshMediaActivity()
     }
 
-    /// WebKit offers beforeunload confirmation only through this desktop SPI;
-    /// without it every dirty page would leave silently. It covers ordinary
-    /// navigations as well as a close the page's engine asked to prepare.
-    @objc(_webView:runBeforeUnloadConfirmPanelWithMessage:initiatedByFrame:completionHandler:)
-    func webView(
-        _ webView: WKWebView,
-        runBeforeUnloadConfirmPanelWithMessage message: String,
-        initiatedByFrame frame: WKFrameInfo,
-        completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
-    ) {
-        let engine = webKitEngine
-        if engine?.hasAgreedToLeave == true { return completionHandler(true) }
-        engine?.beforeUnloadPanelWillAppear()
-        askScriptDialog(.beforeUnload, message: message, defaultText: nil, frame: frame) { [weak self] leaving, _ in
-            completionHandler(leaving)
-            engine?.beforeUnloadPanelDidFinish(leaving: leaving)
-            if !leaving { self?.navigationReporter?.stayed() }
-        }
-    }
-
     /// Native PiP's Restore action asks the embedder to reveal its document,
     /// and WebKit returns the video inline itself. The ordinary Close action
     /// does not send this callback. Fullscreen also uses it, so only a
@@ -106,47 +83,6 @@ extension BrowserPage: WKUIDelegate {
         }
     }
 
-    /// The page's script asked to close its window, as `window.close()` does,
-    /// once its document agreed to go. The core decides, as it does for every
-    /// engine: only a page another page opened closes what owns it.
-    func webViewDidClose(_ webView: WKWebView) {
-        // A close Crest prepared reports its approval here, not a script close.
-        if webKitEngine?.webViewDidClose() == true { return }
-        corePage.report(PageCloseRequested(pageID: corePage.id))
-    }
-
-    func webView(
-        _ webView: WKWebView,
-        runJavaScriptAlertPanelWithMessage message: String,
-        initiatedByFrame frame: WKFrameInfo,
-        completionHandler: @escaping @MainActor @Sendable () -> Void
-    ) {
-        askScriptDialog(.alert, message: message, defaultText: nil, frame: frame) { _, _ in completionHandler() }
-    }
-
-    func webView(
-        _ webView: WKWebView,
-        runJavaScriptConfirmPanelWithMessage message: String,
-        initiatedByFrame frame: WKFrameInfo,
-        completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
-    ) {
-        askScriptDialog(.confirm, message: message, defaultText: nil, frame: frame) { accepted, _ in
-            completionHandler(accepted)
-        }
-    }
-
-    func webView(
-        _ webView: WKWebView,
-        runJavaScriptTextInputPanelWithPrompt prompt: String,
-        defaultText: String?,
-        initiatedByFrame frame: WKFrameInfo,
-        completionHandler: @escaping @MainActor @Sendable (String?) -> Void
-    ) {
-        askScriptDialog(.prompt, message: prompt, defaultText: defaultText, frame: frame) { accepted, text in
-            completionHandler(accepted ? text ?? "" : nil)
-        }
-    }
-
     func webView(
         _ webView: WKWebView,
         runOpenPanelWith parameters: WKOpenPanelParameters,
@@ -175,25 +111,5 @@ extension BrowserPage: WKUIDelegate {
                 }
             }
         )
-    }
-
-    func webView(
-        _ webView: WKWebView,
-        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
-        initiatedByFrame frame: WKFrameInfo,
-        type: WKMediaCaptureType,
-        decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void
-    ) {
-        answerMediaCapture(type, origin: origin, in: webView, decisionHandler: decisionHandler)
-    }
-
-    @available(macOS 27.0, *)
-    func webView(
-        _ webView: WKWebView,
-        requestGeolocationPermissionFor origin: WKSecurityOrigin,
-        initiatedByFrame frame: WKFrameInfo,
-        decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void
-    ) {
-        answerLocation(origin: origin, frame: frame, in: webView, decisionHandler: decisionHandler)
     }
 }

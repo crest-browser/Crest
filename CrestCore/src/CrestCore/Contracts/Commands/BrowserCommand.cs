@@ -37,11 +37,10 @@ internal sealed record CommandPageToggle(MenuLabel Label, string Symbol, bool Is
 public sealed partial class BrowserCommand {
     #region Types
 
-    /// Each platform performs a command with its own code until it adopts
-    /// `PerformCommand`, so platform code can still dispatch on the kind.
-    /// Every numbered command selects what the core's numbered-selection rule
-    /// says, so they share one kind. The order of the kinds decides between two
-    /// commands, as `InPrecedence` says.
+    /// The order of the kinds breaks ties between shortcuts and palette
+    /// matches in `InPrecedence`. Numbered commands share one kind.
+    /// `PerformCommand` runs the command, which can ask the host to
+    /// perform a `PlatformAction`.
     public enum Kinds {
         NewWindow,
         NewBlankWindow,
@@ -138,6 +137,9 @@ public sealed partial class BrowserCommand {
     #region Variables
 
     public Kinds Kind { get; }
+
+    /// The command's immutable call, shared by each window's readings.
+    internal CommandCall Call { get; }
 
     /// The spelling the device store keys the person's choice for the command by.
     public string Name { get; }
@@ -333,7 +335,8 @@ public sealed partial class BrowserCommand {
         Func<DevicePlatform, bool>? supportedOn = null,
         IReadOnlyList<CommandNeed>? needs = null, Func<CommandPlace, CommandFace?>? faced = null,
         bool reservedFromPages = false, ShortcutPreference? whenPageUsesKeys = null, bool optionAlternate = false,
-        bool actsOnPage = false, bool managesPalette = false, bool closesFront = false, bool waitsInPaletteUntilAvailable = false,
+        bool actsOnPage = false, bool managesPalette = false, bool closesFront = false,
+        bool waitsInPaletteUntilAvailable = false,
         AdjacentDirection? recentTabDirection = null, CommandReach? withoutWindow = null,
         Func<DevicePlatform, CommandPageFacts?, Page?, CommandPageToggle?>? pageToggle = null,
         AdjacentDirection? spaceDirection = null, IReadOnlyList<string>? formerNames = null, string? shortTitle = null,
@@ -342,6 +345,7 @@ public sealed partial class BrowserCommand {
         IReadOnlyList<CommandTag>? tags = null, bool namesSide = false, CommandSwitch? turns = null,
         bool needsSeveralWindows = false) {
         Kind = kind;
+        Call = new(this);
         Name = name;
         FormerNames = formerNames ?? [];
         Section = section;
@@ -447,12 +451,16 @@ public sealed partial class BrowserCommand {
 
     /// The first thing the command needs that `conditions` don't meet, or null
     /// while it can run.
-    internal CommandNeed? Missing(CommandConditions conditions) => needs.FirstOrDefault(need => !need.IsMet(conditions));
+    internal CommandNeed? Missing(CommandConditions conditions) {
+        for (var i = 0; i < needs.Count; i++)
+            if (!needs[i].IsMet(conditions)) return needs[i];
+        return null;
+    }
 
     /// What the command is called and drawn with at `place` now, or null for
     /// its own title and symbol.
-    internal CommandFace? FaceAt(CommandPlace place) =>
-        ToggleAt(place) is { } toggle ? new(new MenuLabelTitle(toggle.Label), toggle.Symbol, toggle.IsActive)
+    internal CommandFace? FaceAt(CommandPlace place, CommandPageToggle? toggle) =>
+        toggle is not null ? new(new MenuLabelTitle(toggle.Label), toggle.Symbol, toggle.IsActive)
             : faced?.Invoke(place);
 
     /// The command's live toggle presentation at `place`, when the platform uses it.

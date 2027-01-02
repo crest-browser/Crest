@@ -28,6 +28,9 @@ internal sealed class FilterLibrary {
     /// uBlock Origin's own syntax, which the engine reads.
     private static readonly string[] WebKitConditions = ["env_safari", "ext_ublock"];
 
+    /// The longest Chromium's requests wait for the first filter.
+    private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(2);
+
     #endregion
 
     #region Variables
@@ -58,10 +61,11 @@ internal sealed class FilterLibrary {
     /// memory without one. `languages` decide the regional lists that are on
     /// by default; `preferences` answers the person's own choices, the lists
     /// they added and their own filters. Tests may name resources of their own
-    /// with their digest, `resourcesDigest`.
+    /// with their digest, `resourcesDigest`, and the longest requests wait for
+    /// the first filter, `longestWait`.
     public FilterLibrary(string? storageDirectory, DevicePlatform platform, IReadOnlyList<string>? languages,
         Func<FilterPreferences> preferences, Action<Change> announce, IClock clock, string? resourcesUrl = null,
-        string? resourcesDigest = null) {
+        string? resourcesDigest = null, TimeSpan? longestWait = null) {
         ArgumentNullException.ThrowIfNull(platform);
         ArgumentNullException.ThrowIfNull(preferences);
         ArgumentNullException.ThrowIfNull(announce);
@@ -72,7 +76,7 @@ internal sealed class FilterLibrary {
         copies = new(gate, folder, languages, preferences, clock, resourcesUrl, resourcesDigest);
         workers = new(gate);
         contentRules = new(gate, copies, folder, workers, new HashSet<string>([.. WebKitConditions, .. platform.FilterConditions]), announce);
-        engineFilter = new(gate, copies, folder, workers, engineConditions);
+        engineFilter = new(gate, copies, folder, workers, engineConditions, longestWait ?? LongestWait);
         protectedScriptlets = new(gate, copies, folder, workers, engineConditions);
     }
 
@@ -96,6 +100,9 @@ internal sealed class FilterLibrary {
             return new(chosen.Level, copies.Customizes(chosen), [.. catalog], [.. custom], chosen.CustomFilters);
         }
     }
+
+    /// When the updater should ask for downloads, without claiming them.
+    public FilterUpdateSchedule Schedule() => copies.Schedule();
 
     /// The downloads due now: each one in force whose copy is missing or due,
     /// unless one was handed out moments ago. Handing them out keeps them
@@ -180,11 +187,13 @@ internal sealed class FilterLibrary {
     #region Actions - Content rules
 
     /// The content rule lists a page that blocks applies now. The first call
-    /// finds the rules a previous launch converted, or starts converting.
+    /// finds the rules a previous launch converted, or waits for the first local conversion.
     public ContentRuleListSet Rules() {
         if (!contentRules.Request()) Rebuild();
         return contentRules.Lists;
     }
+
+    internal IReadOnlyList<string> UnusedRules(IReadOnlyList<string> installed) => contentRules.Unused(installed);
 
     /// The source of the compiled list `identifier`, which the current or a
     /// recent set names. Throws `Rejected` for one the core no longer holds,
@@ -200,13 +209,11 @@ internal sealed class FilterLibrary {
     #region Actions - Engine filter
 
     /// The address of the slot an engine that checks each request itself
-    /// checks against with `crest_content_filter_slot_check`. The first ask
-    /// makes it, with the compiled filter in it; the slot lives as long as the
-    /// core.
+    /// checks against with `crest_content_filter_slot_check`. Only request
+    /// checks wait for the first local build, never the attaching host.
     public nint SlotAddress() {
-        nint address = engineFilter.SlotAddress();
         RebuildFilters();
-        return address;
+        return engineFilter.SlotAddress();
     }
 
     /// What a document at `url` hides beyond what its engine blocks: on the

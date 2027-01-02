@@ -33,13 +33,15 @@ struct BrowserLibraryFilterEditor: View {
 
     // MARK: - Variables
 
+    let browser: BrowserStore
+    let draft: LibraryDraft?
     let surface: BrowserUtilitySurface
     let chips: [LibraryChip]
     let editing: LibraryChip?
-    let websites: [String]
-    let apply: (LibraryChip) -> Void
+    let apply: (LibraryFilterEdit) -> Void
     let close: () -> Void
 
+    @State private var offered: (question: LibraryFilterOptions, rows: [LibraryFilterOption])?
     @State private var page: Page
     @State private var goesBack = false
     @State private var value: String
@@ -70,13 +72,15 @@ struct BrowserLibraryFilterEditor: View {
     // MARK: - Initializers
 
     init(
-        surface: BrowserUtilitySurface, chips: [LibraryChip], websites: [String], chip: LibraryChip?,
-        apply: @escaping (LibraryChip) -> Void, close: @escaping () -> Void
+        browser: BrowserStore, draft: LibraryDraft?, surface: BrowserUtilitySurface, chips: [LibraryChip],
+        chip: LibraryChip?,
+        apply: @escaping (LibraryFilterEdit) -> Void, close: @escaping () -> Void
     ) {
+        self.browser = browser
+        self.draft = draft
         self.surface = surface
         self.chips = chips
         editing = chip
-        self.websites = websites
         self.apply = apply
         self.close = close
         let opened: Page =
@@ -88,7 +92,7 @@ struct BrowserLibraryFilterEditor: View {
         _page = State(initialValue: opened)
         // A website is picked from the list, which opens unfiltered; text
         // opens as it was typed, to change it.
-        _value = State(initialValue: chip.map { $0.field.suggestsHosts ? "" : $0.value } ?? "")
+        _value = State(initialValue: chip?.field.namesText == true ? chip?.value ?? "" : "")
         _excluded = State(initialValue: chip?.excluded ?? false)
         let calendar = Calendar.autoupdatingCurrent
         let today = calendar.startOfDay(for: .now)
@@ -106,6 +110,7 @@ struct BrowserLibraryFilterEditor: View {
                 .transition(transition)
         }
         .animation(CrestMotion.navigation.unlessReducingMotion(reduceMotion), value: page)
+        .task(id: question) { await loadOptions() }
         .environment(\.siteControlsMetrics, metrics)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(surface.filterLabel))
@@ -143,10 +148,10 @@ struct BrowserLibraryFilterEditor: View {
             case .field(let field):
                 header(Text(field.label), back: true)
                 fieldPage(field)
-            case .range(let field):
+            case .range:
                 header(
                     Text("Custom Range"), subtitle: Text(verbatim: rangeTitle), back: true,
-                    applyRange: { applyRange(field) })
+                    applyRange: applyRange)
                 SiteControlsRowGroup {
                     BrowserLibraryDateRange(start: $rangeStart, end: $rangeEnd)
                         .padding(.vertical, CrestSpacing.extraSmall)
@@ -210,10 +215,10 @@ struct BrowserLibraryFilterEditor: View {
     /// The view's fields, a short set the page shows whole, so it never
     /// scrolls.
     private var fieldsPage: some View {
-        let fields = surface.core.fields
-        return VStack(spacing: metrics.tileSpacing) {
-            fieldGroup(fields.filter { $0.suggestsHosts || $0.offersRange })
-            fieldGroup(fields.filter { !$0.suggestsHosts && !$0.offersRange })
+        VStack(spacing: metrics.tileSpacing) {
+            ForEach(surface.fieldGroups, id: \.self) { fields in
+                fieldGroup(fields)
+            }
         }
     }
 
@@ -254,14 +259,13 @@ struct BrowserLibraryFilterEditor: View {
                 .controlSize(.large)
             #endif
         }
-        if field.choices.isEmpty {
+        if field.acceptsText {
             entry(field)
         }
-        let rows = optionRows(field)
-        if !rows.isEmpty {
+        if let offered, offered.question == question, !offered.rows.isEmpty {
             scrollingCard {
-                ForEach(rows, id: \.self) { option in
-                    optionRow(option, in: field)
+                ForEach(offered.rows, id: \.chip) { option in
+                    optionRow(option)
                 }
             }
         }
@@ -280,61 +284,53 @@ struct BrowserLibraryFilterEditor: View {
         }
     }
 
-    /// One row a field's page offers: one of its choices, a website the
-    /// Space knows, or the text typed, which Return also applies.
-    private enum Option: Hashable {
-        case choice(UtilityFilter)
-        case host(String)
-        case typed(String)
+    /// The questions for the previous field, text or Space cannot supply
+    /// rows for this one, even if a long history is still being searched.
+    private var question: LibraryFilterOptions? {
+        guard case .field(let field) = page, let draft else { return nil }
+        return LibraryFilterOptions(
+            workspaceID: browser.family.workspaceID, spaceID: draft.spaceID, surface: surface, field: field,
+            text: value, excluded: excluded, visit: draft.visit, websiteLimit: nil)
     }
 
-    private func optionRows(_ field: LibraryField) -> [Option] {
-        if !field.choices.isEmpty { return field.choices.map(Option.choice) }
-        let typed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        let hosts =
-            field.suggestsHosts ? websites.filter { typed.isEmpty || $0.localizedStandardContains(typed) } : []
-        let offersTyped = !typed.isEmpty && !hosts.contains { $0.caseInsensitiveCompare(typed) == .orderedSame }
-        return (offersTyped ? [.typed(typed)] : []) + hosts.map(Option.host)
-    }
-
-    @ViewBuilder
-    private func optionRow(_ option: Option, in field: LibraryField) -> some View {
-        switch option {
-        case .choice(let choice):
-            let isApplied = chips.contains { $0.field == field && $0.choice == choice && $0.excluded == excluded }
-            let chip = LibraryChip(
-                field: field, choice: choice, value: "", excluded: excluded, start: nil, until: nil)
-            SiteControlsRow(
-                title: Text(choice.title), symbol: choice.symbol, action: { apply(chip) },
-                trailing: { mark(isApplied) })
-        case .host(let host):
-            let isApplied = chips.contains { $0.field == field && $0.value == host && $0.excluded == excluded }
-            SiteControlsRow(title: Text(verbatim: host), symbol: "globe", action: { submit(field, host) }) {
-                mark(isApplied)
-            }
-            .help(host)
-        case .typed(let text):
-            let chip = LibraryChip(field: field, choice: nil, value: text, excluded: excluded, start: nil, until: nil)
-            SiteControlsRow(
-                title: Text(verbatim: chip.title), symbol: field.symbol, symbolTint: CrestBrandTheme.accentText,
-                action: { submit(field, text) }
-            ) {
-                Image(systemName: "return")
-                    .font(metrics.valueFont)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-            }
-            .accessibilityHint("Add Filter")
+    private func loadOptions() async {
+        guard let question else {
+            offered = nil
+            return
         }
+        let rows = await Task.detached(priority: .userInitiated) { [core = browser.core] in
+            (try? core.query(question)) ?? []
+        }.value
+        guard !Task.isCancelled else { return }
+        offered = (question, rows)
     }
 
     @ViewBuilder
-    private func mark(_ isApplied: Bool) -> some View {
-        if isApplied {
-            Image(systemName: "checkmark")
-                .font(metrics.valueFont.weight(.semibold))
-                .foregroundStyle(CrestBrandTheme.accentText)
-                .accessibilityLabel("Applied")
+    private func optionRow(_ option: LibraryFilterOption) -> some View {
+        let chip = option.chip
+        let row = SiteControlsRow(
+            title: Text(verbatim: option.typed ? chip.title : chip.name), symbol: option.symbol,
+            symbolTint: option.typed ? CrestBrandTheme.accentText : nil,
+            action: { apply(.pickLibraryFilter(PickLibraryFilter(chip: chip, fromWebsiteMenu: false))) },
+            trailing: {
+                if option.typed {
+                    Image(systemName: "return")
+                        .font(metrics.valueFont)
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                } else if option.applied {
+                    Image(systemName: "checkmark")
+                        .font(metrics.valueFont.weight(.semibold))
+                        .foregroundStyle(CrestBrandTheme.accentText)
+                        .accessibilityLabel("Applied")
+                }
+            })
+        if option.typed {
+            row.accessibilityHint("Add Filter")
+        } else if chip.field.suggestsHosts {
+            row.help(chip.value)
+        } else {
+            row
         }
     }
 
@@ -422,14 +418,13 @@ struct BrowserLibraryFilterEditor: View {
     }
 
     private func submit(_ field: LibraryField, _ text: String) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        apply(LibraryChip(field: field, choice: nil, value: trimmed, excluded: excluded, start: nil, until: nil))
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        apply(.typeLibraryFilter(TypeLibraryFilter(field: field, text: text, excluded: excluded)))
     }
 
     /// Applies the days chosen, both ends included: the chip keeps the
     /// midnight after the last, even across a daylight saving change.
-    private func applyRange(_ field: LibraryField) {
+    private func applyRange() {
         guard let rangeStart else { return }
         let calendar = Calendar.autoupdatingCurrent
         let first = calendar.startOfDay(for: rangeStart)
@@ -437,6 +432,6 @@ struct BrowserLibraryFilterEditor: View {
             let until = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: rangeEnd ?? rangeStart)),
             first < until
         else { return }
-        apply(LibraryChip(field: field, choice: nil, value: "", excluded: false, start: first, until: until))
+        apply(.setLibraryDateRange(SetLibraryDateRange(start: first, until: until)))
     }
 }

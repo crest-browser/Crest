@@ -29,6 +29,16 @@ public sealed class CommandFrontTests {
     }
 
     [Fact]
+    public void NewTabRespectsWhichPaletteTheWindowAlreadyShows() {
+        using var mac = new Host();
+        using var desktop = new Host(DevicePlatform.Windows);
+        Assert.Equal([new DismissPalette()], mac.Run(BrowserCommand.NewTab, mac.Behind(CommandFront.Palette)));
+        var editing = desktop.Behind(CommandFront.Palette);
+        Assert.Equal([new OpenNewTabPalette(null)], desktop.Run(BrowserCommand.NewTab, editing));
+        Assert.Equal([new DismissPalette()], desktop.Run(BrowserCommand.NewTab, editing with { On = [CommandSwitch.NewTabPalette] }));
+    }
+
+    [Fact]
     public void CloseClosesAPeekAndThenTheSelectionBeforeTheTab() {
         using var host = new Host();
         Assert.Equal([new ClosePeek()], host.Run(BrowserCommand.CloseTabOrWindow,
@@ -68,7 +78,7 @@ public sealed class CommandFrontTests {
     [Fact]
     public void ACommandWithoutABrowserWindowRunsOnlyWhereItReaches() {
         using var host = new Host();
-        Assert.Equal([new OpenNormalWindow(null, null)], host.Run(BrowserCommand.NewWindow, Host.Without()));
+        Assert.Equal([new OpenNormalWindow()], host.Run(BrowserCommand.NewWindow, Host.Without()));
         Assert.Equal([new PresentLayoutEditor()], host.Run(BrowserCommand.CustomizeLayout, Host.Without()));
         Assert.Empty(host.Run(BrowserCommand.CloseWindow, Host.Without()));
         Assert.Empty(host.Run(BrowserCommand.OpenLocation, Host.Without()));
@@ -109,9 +119,9 @@ public sealed class CommandFrontTests {
 
         internal bool HasTab => device.Authority.Current.KnownSpace(space).Tabs.Any(candidate => candidate.Id == tab);
 
-        internal Host() {
+        internal Host(DevicePlatform? platform = null) {
             var session = SavedSession().Document["session"]!;
-            device = new(session);
+            device = new(session, platform: platform);
             space = SpaceId(session["spaces"]![0]!);
             window = device.Open(space);
             device.Send(new OpenTab(device.Workspace, window, space, tab, new TabContent("https://open.example/", null, "Open"),

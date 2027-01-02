@@ -28,6 +28,6 @@ struct BrowserLayoutSpaceItem: View {
     /// How far a group's Spaces show the item alike: as far as each of its
     /// pieces.
     private var sharing: SpaceSidebarBands.Sharing {
-        BrowserLayoutPlan.pieces(in: item).map { BrowserLayoutRole($0.kind.role).sharing }.min() ?? .group
+        BrowserLayoutPlan.pieces(in: item).map(\.kind.role.sharing).min() ?? .group
     }
 }

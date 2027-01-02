@@ -30,6 +30,7 @@ import { WindowNotices } from "../../WindowNotices";
 import { CommandReadings } from "../CommandReadings.svelte";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
 import { NavigationButtonsModel } from "../NavigationButtonsModel.svelte";
+import { PageAddressModel } from "../Sidebar/PageAddressModel.svelte";
 import type { SidebarMenus } from "../Sidebar/SidebarMenus";
 import type { WindowSidebar } from "../Sidebar/WindowSidebar.svelte";
 import type { WindowAppMenu } from "../WindowAppMenu.svelte";
@@ -78,6 +79,9 @@ export class LayoutPieces {
     private readonly source: LayoutPiecesSource;
     private readonly spaceNavigation: SpaceNavigation;
     private readonly readings: CommandReadings;
+
+    /** One address and Site Controls presentation across the window's fields and buttons. */
+    public readonly address: PageAddressModel;
 
     /** The page's history and load, which its buttons share wherever the layout parts them. */
     public readonly navigation: NavigationButtonsModel;
@@ -194,6 +198,7 @@ export class LayoutPieces {
         const { browsing, session, projection } = source;
         this.spaceNavigation = new SpaceNavigation(session, SpacePager.shared, PageStills.shared);
         this.readings = new CommandReadings(session, () => source.commands.context.current());
+        this.address = new PageAddressModel(this);
         this.navigation = new NavigationButtonsModel({
             browsing,
             menus: source.menus,
@@ -246,14 +251,12 @@ export class LayoutPieces {
 
     /** Whether `command` can run now. */
     public canRun(command: BrowserCommand): boolean {
-        const reading = this.readings.of(command);
-        return reading !== null && reading.obstacle === null;
+        return this.readings.of(command)?.availability.canRun ?? false;
     }
 
     /** Whether `command` can't run now but may in a moment, rather than never on this page. */
     public waits(command: BrowserCommand): boolean {
-        const reading = this.readings.of(command);
-        return reading !== null && reading.obstacle !== null && !reading.obstacleLasts;
+        return this.readings.of(command)?.availability.waits ?? false;
     }
 
     /** Whether what `command` shows is showing, or null where it shows nothing. */

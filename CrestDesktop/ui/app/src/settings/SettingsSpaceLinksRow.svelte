@@ -3,7 +3,7 @@
 
     import MenuIconView from "../shell/ContextMenu/MenuIconView.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
-    import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import type { SettingsPageModel } from "./SettingsPageModel";
 
     /**
      * One row for each of the window's Spaces (`SettingsSpaceLinksControl`), each

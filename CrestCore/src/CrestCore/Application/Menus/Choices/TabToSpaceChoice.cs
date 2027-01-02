@@ -9,8 +9,7 @@ public sealed record TabToSpaceChoice(Guid WorkspaceId, Guid SpaceId, Guid TabId
 
     /// The row that moves `subject`'s tab to `destination`, named and drawn
     /// as the Space, dimmed while the session would refuse it.
-    internal static MenuRow Row(TabMenuSubject subject, SpaceState destination) => new MenuActionRow(
-        new MenuLiteralTitle(destination.Settings.Name), destination.MenuIcon,
+    internal static MenuRow Row(TabMenuSubject subject, SpaceState destination) => destination.MenuRow(
         new TabToSpaceChoice(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id, destination.Id),
         subject.Scope.Allows(Moving(subject, destination.Id)));
 

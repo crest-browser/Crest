@@ -62,7 +62,9 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         } else {
             button()
                 .disabled(
-                    windowCommands.map { !BrowserLayoutCommandAction.isReady(command, in: context, for: $0.actions) }
+                    windowCommands.map {
+                        !BrowserLayoutCommandAction.availability(command, in: context, for: $0.actions).canRun
+                    }
                         ?? true)
         }
     }

@@ -57,12 +57,11 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
         Guid? selected;
         SessionTabEvents? events = null;
         if (action.KeepsTab) {
-            var returns = workspace.ClosePolicy(turn.Basis, tab.Placement) == SavedTabClosePolicy.ReturnToSavedUrl
-                && (tab.SavedUrl ?? tab.Url) is not null;
-            var restoresImage = returns && tab.State.ReturnRestoresImage;
-            selected = edited.CloseDurable(tab.Id, shown, fallback, returns);
+            var away = workspace.PutAway(turn, WindowId, space.Id, tab.State);
+            var restoresImage = !away.KeepsState && tab.State.ReturnRestoresImage;
+            selected = edited.CloseDurable(tab.Id, shown, fallback, returnToSavedUrl: !away.KeepsState);
             events = SessionTabEvents.None with {
-                PutAways = [new(WindowId, space.Id, tab.Id, KeepsState: !returns)],
+                PutAways = [away],
                 SavedImages = restoresImage ? [new(tab.Id, TabSavedImageChange.Restore, tab.State.SavedFaviconUrl)] : null
             };
         } else {

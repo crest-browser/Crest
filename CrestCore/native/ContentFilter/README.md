@@ -8,6 +8,15 @@ managed side. It compiles EasyList-, uBlock Origin- and AdGuard-style filter
 lists into one filter, checks requests against it, describes what a page hides,
 and converts lists into WebKit content rules.
 
+## First request
+
+The core gives Chromium a slot immediately. Its request workers wait for the
+first local filter before deciding eligible requests, including redirects.
+Page resources and host attachment never wait. A failed first build, or one
+that takes longer than two seconds, releases the workers with an empty slot. Later builds leave the installed filter in
+use until the replacement is ready. Standalone slots created through the
+public C API start empty and ready.
+
 ## How builds get it
 
 A Mac build of Crest needs Rust only when the crate's sources differ from the published key. `artifact.lock.json` names that key. Its `content-filter-<key>` release holds one archive per platform family (`apple`, `windows` and `linux`) of the family's static libraries and the header, each with a `.sha256` manifest and a build-provenance attestation from the `Content filter` workflow. The core's builds run `filter:fetch`, which downloads the family's archive once, checks it against its manifest and with `gh attestation verify` against an attestation the workflow made in a run on `main` or in its merge queue, and keeps it under `CrestCore/artifacts/content-filter`. The manifest comes from the same release, so the attestation is what vouches for the archive: without an authenticated GitHub CLI (`gh auth login`) the build compiles the library from source instead, which needs Rust (`mise install` provides it). The core's tests load a dynamic library linked from the verified macOS static library; on Linux, where no prebuilt library runs, they compile the crate, which needs Rust.

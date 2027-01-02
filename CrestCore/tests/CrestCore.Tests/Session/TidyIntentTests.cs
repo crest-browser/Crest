@@ -4,6 +4,7 @@ using CrestCore.Contracts;
 using Xunit;
 
 using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
 
 namespace CrestCore.Tests;
 
@@ -13,6 +14,75 @@ namespace CrestCore.Tests;
 /// changing anything.
 public sealed class TidyIntentTests {
     #region Actions - Tests
+
+    /// Description starts before the menu enables. Both the menu and its
+    /// choice follow only the remaining loose pages, even if a menu is stale.
+    [Fact]
+    public void TidyOffersOnlyLooseWebPagesAndRechecksTheSuggestedPagesOnCommit() {
+        var f = new BatchSpace();
+        var blank = Guid.NewGuid();
+        f.Session["spaces"]![0]!["tabs"]!.AsArray().Add(TabOf(blank, url: "about:blank"));
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.Open));
+        var profile = device.Authority.Current.Spaces[0].ProfileId;
+        var query = new TidyCandidates(device.Workspace, f.Space, profile);
+        var menu = new SpaceHeaderMenu(device.Workspace, f.Space, ContextFor(window), TidyIsReady: true);
+        MenuActionRow Tidy() => Assert.Single(device.Query(menu).Rows.OfType<MenuActionRow>(),
+            row => row.Choice is SpaceMenuChoice choice && choice.Action == SpaceMenuAction.TidyOpenTabs);
+
+        Assert.Empty(device.Query(query).TabIds);
+        var first = Opened(device, window, f.Space, 2);
+        Assert.Equal(4, device.Query(query).TabIds.Count);
+        Assert.False(Tidy().IsEnabled);
+        var last = Opened(device, window, f.Space, 2);
+        var choice = new ChooseMenuEntry(Tidy().Choice, menu.Context);
+        Assert.True(Tidy().IsEnabled);
+        Assert.Equal([new TidyOpenTabs(f.Space)], MenuRepliesIn(device.Send(choice)));
+
+        var candidates = device.Query(query);
+        var pages = device.Authority.Current.Spaces[0].Tabs.Where(tab => candidates.TabIds.Contains(tab.Id))
+            .Select(tab => new TidyPage(tab.Id, tab.Title, tab.Url!)).ToArray();
+        Assert.Equal(6, candidates.TidiedCount);
+        Assert.Equal(pages.Select(page => page.TabId), candidates.TabIds);
+        Assert.Empty(device.Query(query with { ProfileId = Guid.NewGuid() }).TabIds);
+        Assert.IsType<TabCannotBeTidied>(Assert.Throws<Rejected>(() => device.Send(
+            new TidyTabs(device.Workspace, f.Space, [new("Blank", [blank, f.Open])]))).Rejection);
+
+        // A title and even the query of an address changed while the model
+        // worked. Leave both out and drop the topic left with only one tab.
+        var snapshot = new TidySnapshot(profile, [.. pages.Select(page => page.TabId == first[0] ? page with { Title = "Old" }
+            : page.TabId == last[0] ? page with { Address = page.Address + "?old" } : page)]);
+        device.Send(new TidyTabs(device.Workspace, f.Space,
+            [new("Reading", [f.Open, first[0], f.Last]), new("Recipes", last)], snapshot));
+        var result = device.Authority.Current.Spaces[0];
+        Assert.Equal([f.Open, f.Last], Filed(result, Assert.Single(result.Folders, folder => folder.MadeByTidy).Id));
+        Assert.False(Tidy().IsEnabled);
+        Assert.Empty(PlatformActionsIn(device.Send(choice)));
+    }
+
+    /// A run sorts the first 200 pages only. Private and locked Spaces
+    /// disclose no candidates and refuse even a direct request to file them.
+    [Fact]
+    public void TidyLimitsLargeSpacesAndProtectsPrivateAndLockedTabs() {
+        var (space, profile) = (Guid.NewGuid(), Guid.NewGuid());
+        var ids = Enumerable.Range(0, 201).Select(_ => Guid.NewGuid()).ToArray();
+        var session = SessionOf(SpaceOf(space, profile, tabs: [.. ids.Select(id => TabOf(id))]));
+        using var device = new TestDevice(session);
+        var query = new TidyCandidates(device.Workspace, space, profile);
+        var edit = new TidyTabs(device.Workspace, space, [new("Reading", ids[..2])]);
+        var selection = device.Query(query);
+        Assert.Equal(ids, selection.TabIds);
+        Assert.Equal(200, selection.TidiedCount);
+
+        device.Send(new SetSpaceAccess(device.Workspace, space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Assert.Empty(device.Query(query).TabIds);
+        Assert.IsType<SpaceLocked>(Assert.Throws<Rejected>(() => device.Send(edit)).Rejection);
+
+        using var secret = new TestDevice(session, WorkspaceKind.Private);
+        Assert.Empty(secret.Query(query with { WorkspaceId = secret.Workspace }).TabIds);
+        Assert.IsType<UnavailableWhilePrivate>(Assert.Throws<Rejected>(() =>
+            secret.Send(edit with { WorkspaceId = secret.Workspace })).Rejection);
+    }
 
     /// Each topic becomes a group Tidy made, where its first tab was. A later
     /// Tidy fills that group, opening it, but makes its own group beside one a

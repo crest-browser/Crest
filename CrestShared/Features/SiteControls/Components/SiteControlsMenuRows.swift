@@ -12,7 +12,6 @@ struct SiteControlsMenuRows<Question: Query>: View where Question.Answer == Menu
 
     var body: some View {
         CoreMenuAnswerRows(
-            core: model.core, question: model.prepared.flatMap { question($0.target) },
-            space: { model.space(of: $0)?.identity }, choose: model.choose)
+            core: model.core, question: model.prepared.flatMap { question($0.target) }, choose: model.choose)
     }
 }

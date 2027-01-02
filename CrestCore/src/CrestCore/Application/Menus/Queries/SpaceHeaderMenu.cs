@@ -4,16 +4,14 @@ namespace CrestCore.Contracts;
 
 /// The menu of a Space's header in the window `Context` names, on every
 /// platform: what the device offers here, with private browsing's note in
-/// place of the passwords it turns off. Whether the device's Tidy is ready
-/// (`TidyIsReady`), and whether it has enough loose tabs to sort (`CanTidy`),
-/// are the platform's to say. `Surface` says whether it picks tabs by tapping
+/// place of the passwords it turns off. The platform says when the model is
+/// ready for Tidy. `Surface` says whether it picks tabs by tapping
 /// and whether a tab can open from it. A locked Space answers no rows.
 public sealed record SpaceHeaderMenu(
     Guid WorkspaceId,
     Guid SpaceId,
     CommandContext Context,
     bool TidyIsReady = false,
-    bool CanTidy = false,
     SidebarMenuSurface? Surface = null) : Query<MenuAnswer> {
     #region Actions - Answering
 
@@ -29,7 +27,7 @@ public sealed record SpaceHeaderMenu(
             menu.Add(subject.Row(BrowserCommand.NewWindow));
         menu.Add(SpaceMenuAction.NewSavedFolder.Row(scope))
             .Add(subject.Row(BrowserCommand.CollapseAllFolders));
-        if (TidyIsReady) menu.Add(SpaceMenuAction.TidyOpenTabs.Row(scope, CanTidy));
+        if (TidyIsReady) menu.Add(SpaceMenuAction.TidyOpenTabs.Row(scope));
         menu.Add(subject.Row(BrowserCommand.ShowHistory));
         if (platform.SupportsCompactHeaderActions && scope.IsPrivate)
             menu.Add(new MenuNoteRow(MenuLabel.PasswordsOffInPrivateBrowsing.Plain(), new SymbolMenuIcon("key.slash")));

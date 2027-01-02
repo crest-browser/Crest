@@ -25,7 +25,8 @@ public sealed class CatchUpTests {
         using var disposal = app;
         var profile = ProfileOf(app, workspace, space);
         var folder = new SpaceDownloadPreferences(space, AsksWhereToSave: true, new DownloadFolder("Reports", [1, 2, 3]));
-        app.Send(new SetSpaceDownloads(folder));
+        app.Send(new SetSpaceDownloadFolder(space, folder.Folder));
+        app.Send(new SetSpaceAsksWhereToSave(space, folder.AsksWhereToSave));
         app.Send(new SetDefaultPageZoom(1.25));
         app.Send(new ArrangeSiteControlExtensions(["b", "a"]));
 

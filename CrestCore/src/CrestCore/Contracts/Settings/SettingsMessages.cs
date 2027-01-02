@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// The Settings destinations and per-Space tabs this device offers now, in
@@ -5,17 +7,39 @@ namespace CrestCore.Contracts;
 /// Spaces, every offered destination (including Space-hosted and child
 /// destinations), and the per-Space tabs.
 public sealed record SettingsCatalogAnswer(
-    IReadOnlyList<SettingsDestination> Leading,
-    IReadOnlyList<SettingsDestination> Trailing,
+    IReadOnlyList<SettingsSidebarPage> Leading,
+    IReadOnlyList<SettingsWindowRow> OverWindow,
+    IReadOnlyList<SettingsSidebarPage> Trailing,
     IReadOnlyList<SettingsDestination> Offered,
-    IReadOnlyList<SettingsSpaceTab> SpaceTabs);
+    IReadOnlyList<SettingsSpaceTab> SpaceTabs,
+    SettingsDestination Home, SettingsSpaceTab SpaceHome, IReadOnlyList<SettingsPath> Paths);
+
+/// A deep link on this device. A subject held by a Space opens its tab.
+/// A nested page selects its parent's row. An unavailable page returns home.
+public sealed record SettingsPath(SettingsDestination Requested, SettingsDestination Page,
+    SettingsDestination Sidebar, SettingsSpaceTab? SpaceTab);
+
+/// A sidebar page and all the offered pages whose localized words find it.
+public sealed record SettingsSidebarPage(SettingsDestination Destination, IReadOnlyList<SettingsDestination> SearchIn);
+
+/// A Settings row that runs a window command. The host can also match the
+/// words of the associated Settings destination in its own language.
+public sealed record SettingsWindowRow(string Identifier, BrowserCommand Command, string Symbol, SettingsText Title,
+    SettingsText Help, SettingsDestination? Destination);
 
 #region Pages
 
 /// A Settings page as this device offers it now: its title and its groups of
 /// rows, in order. A row or group whose feature this device or its engines do
 /// not offer is absent rather than disabled.
-public sealed record SettingsPageContentAnswer(SettingsText Title, IReadOnlyList<SettingsPageSection> Sections);
+public sealed record SettingsPageContentAnswer(SettingsText Title, IReadOnlyList<SettingsPageSection> Sections,
+    SettingsLinkRoutes? Routing = null);
+
+/// Only the names and IDs needed for the picker. Routes stay private while
+/// any destination is locked.
+public sealed record SettingsLinkRoutes(IReadOnlyList<LinkRoute> Routes, IReadOnlyList<SettingsRouteSpace> Spaces, Guid SelectedSpaceId);
+
+public sealed record SettingsRouteSpace(Guid Id, string Name);
 
 /// One group of rows on a page: its heading and the note under it, where it
 /// has them, its rows in order, and what the group's one Reset commits:
@@ -48,16 +72,27 @@ public sealed record SettingsRowNote(SettingsText Text, bool Applies, bool Keeps
 /// draws every case through its visitor, so a case added here fails to
 /// compile until each platform draws it.
 [ContractUnion(HasVisitor = true)]
-public abstract record SettingsControl;
+public abstract record SettingsControl {
+    internal virtual SettingsCommit? Offering(SettingsPageContext context, Intent edit) => null;
+}
 
 /// A switch that is on or off, and what turning it the other way commits.
-public sealed record SettingsSwitchControl(bool IsOn, SettingsCommit Toggle) : SettingsControl;
+public sealed record SettingsSwitchControl(bool IsOn, SettingsCommit Toggle) : SettingsControl {
+    internal override SettingsCommit? Offering(SettingsPageContext context, Intent edit) =>
+        Toggle.Offers(edit) ? Toggle : null;
+}
 
 /// A choice from a menu of options, in order, one of which may be selected.
-public sealed record SettingsMenuControl(IReadOnlyList<SettingsOption> Options) : SettingsControl;
+public sealed record SettingsMenuControl(IReadOnlyList<SettingsOption> Options) : SettingsControl {
+    internal override SettingsCommit? Offering(SettingsPageContext context, Intent edit) =>
+        Options.FirstOrDefault(option => option.Select.Offers(edit))?.Select;
+}
 
 /// A row the platform draws by hand.
-public sealed record SettingsSurfaceControl(SettingsSurface Surface) : SettingsControl;
+public sealed record SettingsSurfaceControl(SettingsSurface Surface) : SettingsControl {
+    internal override SettingsCommit? Offering(SettingsPageContext context, Intent edit) =>
+        Surface.Offering(context, edit);
+}
 
 /// A number chosen with a slider: its value now, between `Minimum` and
 /// `Maximum`, moving in `Step` from `Minimum` or freely where `Step` is null,
@@ -77,7 +112,10 @@ public sealed record SettingsNumberControl(double Value, double Minimum, double 
 /// commits, and whether it stands at the row's end, as Appearance's Reset
 /// All does, rather than at its start.
 public sealed record SettingsActionControl(SettingsText Title, string? Symbol, bool IsDestructive, SettingsCommit Action,
-    bool StandsAtEnd) : SettingsControl;
+    bool StandsAtEnd) : SettingsControl {
+    internal override SettingsCommit? Offering(SettingsPageContext context, Intent edit) =>
+        Action.Offers(edit) ? Action : null;
+}
 
 /// A row that opens another Settings page, `Destination`, as Settings opens
 /// any destination, with the SF Symbol drawn beside its title where it has
@@ -87,7 +125,10 @@ public sealed record SettingsDestinationControl(SettingsDestination Destination,
 /// A row that leaves Settings for a page on the web: the whole row is pressed,
 /// and an arrow at its end says it leaves, as About's community and support
 /// rows are. `Open` is what pressing it commits.
-public sealed record SettingsLinkControl(SettingsCommit Open) : SettingsControl;
+public sealed record SettingsLinkControl(SettingsCommit Open) : SettingsControl {
+    internal override SettingsCommit? Offering(SettingsPageContext context, Intent edit) =>
+        Open.Offers(edit) ? Open : null;
+}
 
 /// One option of a menu: its title, the icon drawn beside it where it has
 /// one, whether it is the one chosen now, what choosing it commits, and, for
@@ -99,7 +140,10 @@ public sealed record SettingsOption(SettingsText Title, MenuIcon? Icon, bool IsS
 /// A choice among a few options shown side by side, one of which may be
 /// selected, as a segmented control shows them; choosing one commits what
 /// it says.
-public sealed record SettingsSegmentedControl(IReadOnlyList<SettingsOption> Options) : SettingsControl;
+public sealed record SettingsSegmentedControl(IReadOnlyList<SettingsOption> Options) : SettingsControl {
+    internal override SettingsCommit? Offering(SettingsPageContext context, Intent edit) =>
+        Options.FirstOrDefault(option => option.Select.Offers(edit))?.Select;
+}
 
 /// One row for each of the window's Spaces, in order, each of which opens
 /// that Space's own tab in Settings, as the Mac's Privacy page leads to each
@@ -123,16 +167,22 @@ public sealed record SettingsSpaceLink(Guid SpaceId, SettingsText Name, MenuIcon
 /// through its performer, so a case added here fails to compile until each
 /// platform performs it.
 [ContractUnion(HasPerformer = true)]
-public abstract record SettingsCommit;
+public abstract record SettingsCommit {
+    internal virtual bool Offers(Intent edit) => false;
+}
 
 /// Sends `Intent` at once.
-public sealed record SettingsImmediateCommit(Intent Intent) : SettingsCommit;
+public sealed record SettingsImmediateCommit(Intent Intent) : SettingsCommit {
+    internal override bool Offers(Intent edit) => Intent == edit;
+}
 
 /// Asks first, in a dialog with `Title`, `Message` and a confirm button
 /// titled `ConfirmTitle`, drawn as destructive when `IsDestructive`, and sends
 /// `Intent` once the person confirms.
 public sealed record SettingsConfirmedCommit(SettingsText Title, SettingsText Message, SettingsText ConfirmTitle, bool IsDestructive,
-    Intent Intent) : SettingsCommit;
+    Intent Intent) : SettingsCommit {
+    internal override bool Offers(Intent edit) => Intent == edit;
+}
 
 /// Does each of `Commits` in order, as one press, as a group's Reset puts
 /// back each of its rows that moved with that row's own reset.

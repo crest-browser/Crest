@@ -67,7 +67,7 @@ internal sealed class HostedHttpAuthentication(CrestApp app, LoginVault vault, G
     }
 
     internal void Finish(Guid page, bool succeeded) {
-        lock (app.Gate) {
+        using (new CrestApp.PasswordEdit(app, vault)) {
             if (challenge is not { } request || request.Page != page) return;
             try {
                 if (!succeeded || pending is not { } submitted || assignment is not { } expected

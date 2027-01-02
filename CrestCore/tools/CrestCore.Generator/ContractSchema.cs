@@ -237,6 +237,8 @@ internal sealed record ContractMember(ContractRecord Record, int Tag, FieldType?
     public string Name => Record.Name;
 }
 
+internal sealed record ContractRefresh(string Field, ContractSet Scope, IReadOnlyDictionary<string, string[]> Cases);
+
 internal sealed record ContractEnum(Type Type, bool IsFlags, IReadOnlyList<KeyValuePair<string, int>> Members) {
     public string Name => Type.Name;
 }
@@ -529,6 +531,7 @@ internal sealed class ContractSchema {
     private readonly Dictionary<ContractRoot, List<ContractMember>> roots = [];
     private readonly Dictionary<ContractRoot, IReadOnlyList<TextCase>> textCases = [];
     private readonly Dictionary<Type, IReadOnlyList<ContractMember>> refreshedBy = [];
+    private readonly Dictionary<Type, ContractRefresh> scopedRefresh = [];
     private readonly HashSet<Type> textCaseRecordTypes = [];
     private readonly HashSet<Type> receiveOnlyRecords = [];
     private readonly HashSet<ContractRoot> receiveOnlyRoots = [];
@@ -637,7 +640,8 @@ internal sealed class ContractSchema {
         var candidates = given.Where(type => type is { IsClass: true, IsAbstract: false }).ToList();
         var allRoots = AllRoots(given);
         var schema = Describing(ApplicationContract, candidates, allRoots, allRoots,
-            candidates.Where(typeof(Configuration).IsAssignableFrom), candidates.Where(IsFixedSet), describesData: true);
+            candidates.Where(type => typeof(Configuration).IsAssignableFrom(type) || type.IsDefined(typeof(PagePayloadAttribute))),
+            candidates.Where(IsFixedSet), describesData: true);
         if (candidates.FirstOrDefault(type => type.IsDefined(typeof(ObservedAttribute), false) && !schema.records.ContainsKey(type))
             is { } unreached)
             throw new ContractSchemaException($"{unreached.Name}: an [Observed] record must be one a contract message carries.");
@@ -1261,6 +1265,16 @@ internal sealed class ContractSchema {
             }
             listed.Sort((left, right) => StringComparer.Ordinal.Compare(left.Name, right.Name));
             refreshedBy[query.Record.Type] = listed;
+            if (attribute.Scope is not { } scope) continue;
+            var fields = query.Record.Fields.Where(field => field.Type == new SetField(scope)).ToList();
+            if (fields.Count != 1 || !sets.TryGetValue(scope, out var set) || set.IsOpen)
+                throw new ContractSchemaException($"{query.Name}: refresh scope needs one closed {scope.Name} field.");
+            var cases = new Dictionary<string, string[]>();
+            foreach (var change in listed) {
+                string[] names = [.. set.Members.Where(item => attribute.Includes(item.Tag, change.Record.Type)).Select(item => item.Name)];
+                if (names.Length < set.Members.Count) cases.Add(change.Name, names);
+            }
+            scopedRefresh[query.Record.Type] = new(fields[0].Name, set, cases);
         }
     }
 
@@ -1618,6 +1632,10 @@ internal sealed class ContractSchema {
     /// The root's concrete types in tag order.
     public IReadOnlyList<ContractMember> Members(ContractRoot root) => roots[root];
 
+    /// The isolated editor and its host share one allowlist and the ordinary query tags.
+    public IReadOnlyList<ContractMember> LookEditorQueries =>
+        [.. Members(ContractRoot.Query).Where(query => query.Record.Type.IsDefined(typeof(LookEditorQueryAttribute)))];
+
     /// The concrete types a union field holds, in tag order: every member of
     /// its root, or those that derive from its base.
     public IReadOnlyList<ContractMember> Members(RootField union) =>
@@ -1641,6 +1659,8 @@ internal sealed class ContractSchema {
         ArgumentNullException.ThrowIfNull(query);
         return refreshedBy.GetValueOrDefault(query.Record.Type);
     }
+
+    public ContractRefresh? RefreshScope(ContractMember query) => scopedRefresh.GetValueOrDefault(query.Record.Type);
 
     /// Whether `type` is a concrete case record of a text-resolving union,
     /// which platforms decode directly into text rather than a struct.

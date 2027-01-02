@@ -63,9 +63,7 @@ internal sealed partial class Device {
     /// What `text` finds in the shortcut settings among what `filter` lists, in
     /// the order of `BrowserCommand.All`, where the bindings come in the order
     /// that decides between two of them.
-    internal ShortcutMatches FindShortcuts(string text, ShortcutFilter filter, IReadOnlyList<BrowserCommand> offered) {
-        ShortcutsChanged shown;
-        lock (gate) shown = Shortcuts(offered);
+    internal ShortcutMatches FindShortcuts(string text, ShortcutFilter filter, ShortcutsChanged shown) {
         var listed = BrowserCommand.All.Join(shown.Bindings, command => command, binding => binding.Command, (_, binding) => binding);
         return words.Find(text, filter.Listing([.. listed]), filter.Listing(shown.Fixed), platform);
     }

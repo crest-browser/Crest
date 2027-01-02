@@ -128,7 +128,7 @@ export class WindowPeek implements PeekExit {
             for (const peek of this.peeks.values()) peek.icon.follow(session);
         });
         $effect(() => {
-            const enabled = session.state.links?.dragsLinksToPeek;
+            const enabled = session.links()?.dragsLinksToPeek;
             if (enabled === undefined || enabled === this.linkPullPreference) return;
             this.linkPullPreference = enabled;
             void session.shell?.setLinkPullPreference(enabled).catch(() => undefined);

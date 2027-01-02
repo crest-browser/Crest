@@ -40,24 +40,11 @@ public sealed partial class TabMenuAction {
         (subject, _) => new ReplaceSavedAddress(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id),
         offers: EditsSavedAddress, enables: subject => subject.Tab.IsAwayFromSavedAddress);
 
-    /// Takes a pinned or saved tab that has wandered back to its saved
-    /// address, and its page there with it, as Return to Saved URL does for
-    /// the tab a window shows. A platform that hosts its pages itself does
-    /// both, and shows the tab.
+    /// A tab's own menu offers a return once the tab has left its saved page.
     public static readonly TabMenuAction ReturnToSavedUrl = new(name: "returnToSavedUrl", MenuLabel.ReturnToSavedUrl,
         symbol: "arrow.uturn.backward", offers: EditsSavedAddress,
-        allows: subject => subject.Tab.IsAwayFromSavedAddress
-            && subject.Scope.Allows(new ReturnToSavedAddress(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id)),
-        perform: (subject, turn) => {
-            if (!subject.Scope.Platform.Tabs.ManagesTabPageResidency) {
-                turn.Request(new ReturnHostTabToSavedAddress(subject.SpaceId, subject.Tab.Id));
-                return;
-            }
-            if (!turn.TryCommit(new ReturnToSavedAddress(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id), announces: false))
-                return;
-            if (subject.Tab.SavedAddress is { } saved && subject.Page is { } page && page.Live.PendingUrl != saved)
-                turn.Commit(new LoadAddress(page.Id, saved));
-        });
+        allows: subject => subject.Tab.IsAwayFromSavedAddress && subject.SavedReturn is { } returning && subject.Scope.Allows(returning),
+        perform: (subject, turn) => subject.SavedReturn?.Perform(turn));
 
     /// Asks the tab's loaded page for its icon again. A row runs only while it
     /// is enabled, so the page is there when it does.

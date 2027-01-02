@@ -8,12 +8,25 @@ import SwiftUI
 struct BrowserLibraryRowActions: Equatable {
     let browser: BrowserStore
     let assignment: BrowserSpaceRuntimeAssignment
-    let surface: BrowserUtilitySurface
-    /// Narrows the list to a website, or leaves the website out.
-    let filter: @MainActor (LibraryChip) -> Void
+    let draft: LibraryDraft
+
+    func page(for item: BrowserUtilityListItem) -> LibraryPageChoice? {
+        switch item {
+        case .archive(let row): LibraryPageChoice(visit: draft.visit, rowID: row.id, isArchive: true)
+        case .history(let row): LibraryPageChoice(visit: draft.visit, rowID: row.id, isArchive: false)
+        case .download: nil
+        }
+    }
+
+    @MainActor func open(_ item: BrowserUtilityListItem, then didOpen: (() -> Void)?) {
+        guard let choice = page(for: item) else { return }
+        let before = browser.shownTab?.id
+        browser.chooseInWindow(.libraryPageChoice(choice))
+        if let didOpen, let selected = browser.shownTab?.id, selected != before { didOpen() }
+    }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.browser === rhs.browser && lhs.assignment == rhs.assignment && lhs.surface == rhs.surface
+        lhs.browser === rhs.browser && lhs.assignment == rhs.assignment && lhs.draft.visit == rhs.draft.visit
     }
 }
 
@@ -39,37 +52,23 @@ struct BrowserLibraryRowMenu: ViewModifier {
     }
 
     @ViewBuilder private func rows(in library: BrowserLibraryRowActions) -> some View {
-        switch item {
-        case .archive(let entry, _, _, let visits):
-            page(history: visits, archive: LibraryRecord(id: entry.tab.id, date: entry.archivedAt), in: library)
-        case .history(let entry):
-            page(history: [LibraryRecord(id: entry.id, date: entry.lastVisitedAt)], archive: nil, in: library)
-        case .download(let row):
+        if let page = library.page(for: item) {
+            CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
+                LibraryRowMenu(visit: page.visit, rowID: page.rowID, isArchive: page.isArchive)
+            }
+        } else if case .download(let row) = item {
             CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
                 DownloadRowMenu(
                     workspaceID: library.browser.family.workspaceID, windowID: library.browser.windowID,
-                    spaceID: library.assignment.spaceID, downloadID: row.download.id, surface: library.surface.core)
+                    spaceID: library.assignment.spaceID, downloadID: row.id, surface: library.draft.surface)
             }
-        }
-    }
-
-    /// The menu of a page's row, which in All can hold an archived tab and
-    /// every visit that joined it.
-    private func page(
-        history: [LibraryRecord], archive: LibraryRecord?, in library: BrowserLibraryRowActions
-    ) -> some View {
-        CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
-            LibraryRowMenu(
-                workspaceID: library.browser.family.workspaceID, windowID: library.browser.windowID,
-                spaceID: library.assignment.spaceID, surface: library.surface.core, history: history,
-                archive: archive)
         }
     }
 
     // MARK: - Actions - Following
 
-    /// Filters the list the row stands in, which holds its own filters.
-    private func follow(_ action: PlatformAction) {
-        if case .chooseUtilityFilter(let chosen) = action, let website = chosen.website { library?.filter(website) }
+    private func follow(_ action: MenuReply) {
+        guard case .chooseUtilityFilter(let chosen) = action else { return }
+        library?.browser.library.accept(chosen.draft)
     }
 }

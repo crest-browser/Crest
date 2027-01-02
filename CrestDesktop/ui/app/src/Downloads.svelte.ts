@@ -35,7 +35,7 @@ export class Downloads {
 
     /** A profile's downloads, newest first. */
     public of(profileId: string): readonly DownloadState[] {
-        return this.session.core.state.downloads.filter((download) => download.profileId === profileId);
+        return this.session.transfers.downloads.filter((download) => download.profileId === profileId);
     }
 
     /**
@@ -85,7 +85,7 @@ export class Downloads {
      * away once it may no longer name that profile's files.
      */
     public announceFinished(downloadId: string, offersOpen: boolean): void {
-        const download = this.session.core.state.downloads.find((candidate) => candidate.id === downloadId);
+        const download = this.session.core.state.downloadRows.get(downloadId)?.download;
         if (!download) return;
         WindowNotices.shared.post({
             key: download.profileId,
@@ -124,14 +124,14 @@ export class Downloads {
 
     /** Shares a finished download, as the Mac shares the saved file. */
     public shareFile(downloadId: string): void {
-        const download = this.session.core.state.downloads.find((candidate) => candidate.id === downloadId);
+        const download = this.session.core.state.downloadRows.get(downloadId)?.download;
         if (download) this.file(downloadId)?.share(download.filename);
     }
 
     /** The saved file of the download `downloadId`, once it has one and the shell is here to take it. */
     private file(downloadId: string): DownloadedFile | null {
         const shell = this.session.shell;
-        const path = this.session.core.state.downloads.find((candidate) => candidate.id === downloadId)?.destination;
+        const path = this.session.core.state.downloadRows.get(downloadId)?.download?.destination;
         return shell && path ? new DownloadedFile(shell, path) : null;
     }
 

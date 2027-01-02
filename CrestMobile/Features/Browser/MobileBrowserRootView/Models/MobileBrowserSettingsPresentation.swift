@@ -44,7 +44,8 @@ final class MobileBrowserSettingsPresentation {
     func open(at destination: BrowserSettingsDestination) {
         open()
         guard showsSheet || browser.shownTab?.nativeTabContent == .settings else { return }
-        state.show(destination)
+        guard let path = browser.core.state.settingsCatalog?.path(to: destination) else { return }
+        state.show(path.page)
     }
 
     @discardableResult

@@ -36,7 +36,7 @@ export class WindowLayers {
         return (
             !this.layout.sidebar.isCollapsed &&
             !this.palette.isOpen &&
-            !this.recentTabs.held &&
+            !this.recentTabs.isHolding &&
             !this.sidebar.dialog &&
             !this.questions.current
         );

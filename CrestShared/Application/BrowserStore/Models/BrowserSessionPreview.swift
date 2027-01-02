@@ -1,16 +1,11 @@
 import Foundation
 
-/// A session no workspace holds, as the previews draw it: its Spaces as the
-/// read model would hold them, and the images their tabs would wear. Nothing
-/// the core publishes ever reaches it.
+/// The session setup would leave, with each tab's image for its live preview.
 @MainActor
 struct BrowserSessionPreview {
     // MARK: - Variables
 
-    let spaces: [SpaceModel]
-    let favicons: FaviconAssets
-    /// The session as the core gave it, before anything the preview wears.
-    let session: SessionState
+    private let session: SessionState
     /// The image each tab wears, by tab.
     let images: [UUID: Data]
 
@@ -28,24 +23,12 @@ struct BrowserSessionPreview {
                 kept[tab.id] = images.image(of: copies[tab.id] ?? tab.id)
             }
         }
-        spaces = preview.session.spaces.map(SpaceModel.init)
-        favicons = FaviconAssets()
-        favicons.adopt(kept, holding: { _ in true })
         session = preview.session
         self.images = kept
     }
 
-    // MARK: - Actions - Reading
+    // MARK: - Actions - Setup
 
-    /// The Space the session holds with this identity.
-    func space(id: UUID) -> SpaceModel? {
-        spaces.first { $0.id == id }
-    }
-}
-
-// MARK: - Setup
-
-extension BrowserSessionPreview {
     /// The session as a new window of Crest would open over it, with each
     /// Space the manual setup `draft` holds wearing the name, icon and look
     /// the setup gave it.
@@ -58,35 +41,5 @@ extension BrowserSessionPreview {
                 customization.branding, symbol: customization.symbol, name: customization.name)
         }
         return seed
-    }
-
-    /// The preview with each Space the manual setup `draft` holds wearing the
-    /// name, icon and look the setup gave it, as finishing setup would apply
-    /// them.
-    func wearing(_ draft: SetupDraft?) -> BrowserSessionPreview {
-        guard let draft else { return self }
-        for entry in draft.spaces {
-            guard let space = space(id: entry.spaceID) else { continue }
-            space.settings.update(space.settings.value.wearing(entry.customization))
-        }
-        return self
-    }
-}
-
-extension SpaceSettings {
-    /// These settings with `customization`'s name, symbol, accent and look.
-    /// The paint the core resolved stays the settings' own: nothing on Apple
-    /// platforms draws from it yet, and a preview that does must ask the core
-    /// for the customized look's paint.
-    fileprivate func wearing(_ customization: SpaceCustomization) -> SpaceSettings {
-        SpaceSettings(
-            name: customization.name, symbol: customization.symbol, accent: customization.accent,
-            branding: customization.branding, browsingPreferences: browsingPreferences,
-            credentialPreferences: credentialPreferences, accessPolicy: accessPolicy,
-            isSavedTabsExpanded: isSavedTabsExpanded, savedTabsExpansionModifiedAt: savedTabsExpansionModifiedAt,
-            credentialsEnabledModifiedAt: credentialsEnabledModifiedAt, accessPolicyModifiedAt: accessPolicyModifiedAt,
-            separatesPinnedTabs: separatesPinnedTabs, separatesPinnedTabsModifiedAt: separatesPinnedTabsModifiedAt,
-            protectionModifiedAt: protectionModifiedAt, look: customization.branding, paint: paint,
-            requiresAuthentication: requiresAuthentication)
     }
 }

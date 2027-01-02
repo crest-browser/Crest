@@ -57,7 +57,7 @@ public sealed record JoinSpace(Guid WorkspaceId, Guid SpaceId, Guid GroupSpaceId
         app.Access.Changing(changes, authority => [.. authority.Extend(primary, joining),
             .. group.Members.SelectMany(member => authority.Extend(joining, new(member.Id, member.OwnProfileId)))]);
         app.Device.ShareAgents(joined.Id, group.Primary.Id, changes);
-        app.Device.ShareSitePermissions(joined.Id, changes);
+        app.Device.ShareSitePermissions(joined.Id);
     }
 
     #endregion

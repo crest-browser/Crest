@@ -82,6 +82,16 @@ public sealed class TabPlacement {
     /// The row a palette search shows a tab of the section as.
     public PaletteRowKind PaletteRow { get; }
 
+    /// A pinned tile has no trailing button. A saved row can offer deletion
+    /// only by button and only while its page is away.
+    public SidebarTabAction? LoadedButton => this == Pinned ? null : LoadedMiddleClick;
+    public SidebarTabAction? UnloadedButton => this == Saved ? SidebarTabAction.Delete : KeptButton;
+    public SidebarTabAction? KeptButton => IsDurable ? null : SidebarTabAction.Close;
+
+    /// A middle click never deletes a saved or pinned tab.
+    public SidebarTabAction LoadedMiddleClick => IsDurable ? SidebarTabAction.Unload : SidebarTabAction.Close;
+    public SidebarTabAction? UnloadedMiddleClick => IsDurable ? null : SidebarTabAction.Close;
+
     private readonly Func<AppPreferences, SavedTabClosePolicy>? closePolicy;
 
     #endregion
@@ -123,6 +133,11 @@ public sealed class TabPlacement {
         ArgumentNullException.ThrowIfNull(other);
         return Rank <= other.Rank ? this : other;
     }
+
+    internal SidebarTabAction? Button(bool loaded, bool keepUnloaded) =>
+        loaded ? LoadedButton : keepUnloaded ? KeptButton : UnloadedButton;
+
+    internal SidebarTabAction? MiddleClick(bool loaded) => loaded ? LoadedMiddleClick : UnloadedMiddleClick;
 
     /// Whether the section can hold `count` tabs in one Space.
     public bool Holds(int count) => Capacity is not { } capacity || count <= capacity;

@@ -63,7 +63,7 @@ public sealed class DeviceAppearanceTests {
             Assert.Equal(kept with { SidebarRevealDelay = 330 }, Appearance(again));
 
             var layout = app.Send(new ChoosePinLayout(PinLayout.OnePerRow));
-            var color = app.Send(new SetAppearanceColor(AppearanceColor.TabColor, Value: null));
+            var color = app.Send(new SetAppearanceAccent(Value: null));
             var side = app.Send(new SetAppearanceSwitch(AppearanceSwitch.SidebarOnRight, IsOn: false));
             edited = Appearance(side);
             List<Change> changes = [.. adopted, .. again, .. layout, .. color, .. side, .. app.Drain()];
@@ -80,7 +80,8 @@ public sealed class DeviceAppearanceTests {
             SidebarRevealDelay = 330,
             PinLayout = PinLayout.OnePerRow,
             SidebarOnRight = false,
-            Tabs = kept.Tabs with { Color = null }
+            Tabs = kept.Tabs with { Color = null },
+            Address = kept.Address with { Color = null }
         }, edited);
         Assert.Equal(edited, Appearance(relaunched.Send(new AdoptDeviceAppearance(kept))));
     }
@@ -174,19 +175,12 @@ public sealed class DeviceAppearanceTests {
     }
 
     [Fact]
-    public void ResettingALookAndFeelGroupPutsBackThatGroupAlone() {
+    public void ResettingAppearanceLeavesTheChoicesOtherSettingsOffer() {
         using var directory = new StorageDirectory();
         var (app, _, _) = DeviceApp(directory);
         using var disposal = app;
         var changed = Appearance(app.Send(new AdoptDeviceAppearance(EveryAppearanceChoiceChanged())));
 
-        var statusReset = Appearance(app.Send(new ResetLookAndFeelGroup(LookAndFeelGroup.TabStatus)));
-        Assert.Equal(changed with { Tabs = changed.Tabs with { StatusStyle = TabStatusStyle.Badge, ShowsAudioVisualizer = true } },
-            statusReset);
-        var foldersReset = Appearance(app.Send(new ResetLookAndFeelGroup(LookAndFeelGroup.Folders)));
-        Assert.Equal(statusReset with { Folders = DeviceAppearance.Default.Folders }, foldersReset);
-
-        // Reset All leaves the choices other settings offer.
         Assert.Equal(DeviceAppearance.Default with {
             PeekSize = changed.PeekSize,
             PeekOpenLength = changed.PeekOpenLength,

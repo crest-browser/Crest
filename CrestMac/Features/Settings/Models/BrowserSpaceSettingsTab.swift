@@ -20,10 +20,6 @@ extension SettingsSpaceTab: Identifiable {
 
     // MARK: - Actions - Lookup
 
-    static func holding(_ destination: SettingsDestination) -> SettingsSpaceTab? {
-        all.first { $0.destination == destination }
-    }
-
     @MainActor
     static func provided(in state: CoreState) -> [SettingsSpaceTab] {
         state.settingsCatalog?.spaceTabs ?? []

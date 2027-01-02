@@ -32,7 +32,7 @@ final class BrowserAddressEdit {
         return isCollapsing || model.requestedResults && (!model.groups.isEmpty || !model.providerChips.isEmpty)
     }
 
-    var selectedResult: BrowserCommandPaletteItem? {
+    var selectedResult: PaletteRankedRow? {
         guard showsResults, !isCollapsing, let model, model.items.indices.contains(model.selectedResultIndex) else {
             return nil
         }

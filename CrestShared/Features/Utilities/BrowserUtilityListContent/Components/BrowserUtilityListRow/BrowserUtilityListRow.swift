@@ -5,6 +5,8 @@ struct BrowserUtilityListRow: View {
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
 
+    @Environment(\.libraryRowActions) private var library
+    @Environment(\.libraryDownloadSource) private var downloads
     @Environment(\.browserFavicons) private var favicons
 
     var body: some View {
@@ -13,14 +15,15 @@ struct BrowserUtilityListRow: View {
         // or switching All <-> History <-> Archive updates labels in place
         // without tearing down and recreating 24 row subtrees.
         VStack(alignment: .leading, spacing: 0) {
-            if case .download(let row) = item {
+            if case .download(let entry) = item, let row = downloads?.downloadRow(entry.id) {
                 BrowserUtilityDownloadRow(
+                    item: item,
                     row: row,
                     assignment: assignment,
                     actions: actions
                 )
                 .modifier(BrowserLibraryRowMenu(item: item))
-            } else if let page = PageRowItem(item) {
+            } else if let page {
                 pageRow(for: page)
             }
         }
@@ -29,20 +32,7 @@ struct BrowserUtilityListRow: View {
         )
     }
 
-    private enum PageRowItem {
-        case archive(ArchivedTabState)
-        case history(HistoryEntryState)
-
-        init?(_ item: BrowserUtilityListItem) {
-            switch item {
-            case .archive(let archived, _, _, _): self = .archive(archived)
-            case .history(let entry): self = .history(entry)
-            case .download: return nil
-            }
-        }
-    }
-
-    private func pageRow(for page: PageRowItem) -> some View {
+    private struct Page {
         let title: String
         let subtitle: Text
         let favicon: BrowserTabFaviconSubject
@@ -50,127 +40,65 @@ struct BrowserUtilityListRow: View {
         let trailingStyle: AnyShapeStyle
         let accessibilityLabel: String
         let accessibilityID: String
-        switch page {
-        case .archive(let archived):
-            title = archived.tab.shownTitle
-            if case .archive(_, _, let history?, _) = item {
-                subtitle = Text("\(Text(archived.reason.title)) · \(historySubtitle(history))")
-            } else {
-                subtitle = archiveSubtitle(archived)
-            }
-            favicon = BrowserTabFaviconSubject(
-                tab: archived.tab,
-                image: favicons?.icon(of: archived.tab.id)
-            )
-            trailingSymbol = "arrow.uturn.backward"
-            trailingStyle = AnyShapeStyle(.secondary)
-            if case .archive(_, _, .some, _) = item {
-                accessibilityLabel = String(localized: "Restore \(archived.tab.shownTitle), also in History")
-            } else {
-                accessibilityLabel = String(localized: "Restore \(archived.tab.shownTitle)")
-            }
-            accessibilityID = BrowserTabAccessibilityID.archivedRow(archived.tab.id)
-        case .history(let entry):
-            title = entry.title
-            subtitle = historySubtitle(entry)
-            favicon = BrowserTabFaviconSubject(visit: entry)
-            trailingSymbol = "arrow.up.forward"
-            trailingStyle = AnyShapeStyle(.tertiary)
-            accessibilityLabel = String(localized: "Open \(entry.title)")
-            accessibilityID = BrowserUtilityAccessibilityID.historyRow(entry.id)
+    }
+
+    private var page: Page? {
+        switch item {
+        case .archive(let row):
+            let tab = row.archivedTab.tab
+            return Page(
+                title: tab.shownTitle,
+                subtitle: archiveSubtitle(row),
+                favicon: BrowserTabFaviconSubject(tab: tab, image: favicons?.icon(of: row.id)),
+                trailingSymbol: row.trailingSymbol,
+                trailingStyle: AnyShapeStyle(.secondary),
+                accessibilityLabel: row.accessibilityLabel,
+                accessibilityID: BrowserTabAccessibilityID.archivedRow(row.id))
+        case .history(let row):
+            return Page(
+                title: row.title,
+                subtitle: Text(verbatim: row.subtitle),
+                favicon: BrowserTabFaviconSubject(visit: row),
+                trailingSymbol: row.trailingSymbol,
+                trailingStyle: AnyShapeStyle(.tertiary),
+                accessibilityLabel: row.accessibilityLabel,
+                accessibilityID: BrowserUtilityAccessibilityID.historyRow(row.id))
+        case .download:
+            return nil
         }
-        return Button {
-            switch page {
-            case .archive(let archived):
-                actions.restoreArchivedTab(archived.tab.id, assignment)
-            case .history(let entry):
-                actions.openHistoryEntry(entry, assignment)
-            }
+    }
+
+    private func pageRow(for page: Page) -> some View {
+        Button {
+            library?.open(item, then: actions.didOpenPage)
         } label: {
             BrowserUtilityListRowLabel(
-                title: title,
-                subtitle: subtitle
+                title: page.title,
+                subtitle: page.subtitle
             ) {
                 TabFaviconView(
-                    subject: favicon,
+                    subject: page.favicon,
                     profileID: assignment.profileID
                 )
                 .browserLibraryBadge(item)
             } trailing: {
-                Image(systemName: trailingSymbol)
-                    .foregroundStyle(trailingStyle)
+                Image(systemName: page.trailingSymbol)
+                    .foregroundStyle(page.trailingStyle)
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(accessibilityLabel)
-        .accessibilityIdentifier(accessibilityID)
+        .accessibilityLabel(page.accessibilityLabel)
+        .accessibilityIdentifier(page.accessibilityID)
         .modifier(BrowserLibraryRowMenu(item: item))
     }
 
-    /// Why the tab was archived, in the row's own ink so it reads on every
-    /// Space's colors, after a mark in the reason's tone.
-    private func archiveSubtitle(_ archived: ArchivedTabState) -> Text {
-        let mark = Image(systemName: archived.reason.symbol)
-        let icon = CrestStatusTone(archived.reason.tone).map { Text(mark).foregroundStyle($0.color) } ?? Text(mark)
-        let status = Text(archived.reason.title)
-        if let rawURL = archived.tab.url, let host = Self.fastHost(of: rawURL) {
-            return Text("\(icon) \(status) · \(host)")
-        }
-        return Text("\(icon) \(status)")
+    private func archiveSubtitle(_ row: ArchiveUtilityRow) -> Text {
+        let subtitle = Text(verbatim: row.subtitle)
+        if row.hasHistory { return subtitle }
+        let mark = Text(Image(systemName: row.subtitleSymbol))
+        let icon = CrestStatusTone(row.subtitleTone).map { mark.foregroundStyle($0.color) } ?? mark
+        return Text("\(icon) \(subtitle)")
     }
-
-    private func historySubtitle(_ entry: HistoryEntryState) -> Text {
-        let host = Self.fastHost(of: entry.url) ?? entry.url
-        guard entry.visitCount > 1 else { return Text(verbatim: host) }
-        // A resolved string, so a host such as www.example.com reads as text
-        // rather than a link the way a Markdown resource would draw it.
-        return Text(
-            String(
-                localized: BrowserUtilityPresentation.historyVisits(
-                    host: host,
-                    count: entry.visitCount
-                )
-            )
-        )
-    }
-
-    /// Extracts the host of a standard `http(s)` URL without constructing a
-    /// `Foundation.URL` on every row render, falling back for uncommon forms.
-    private static func fastHost(of rawURL: String) -> String? {
-        let utf8 = rawURL.utf8
-        guard let colon = utf8.firstIndex(of: UInt8(ascii: ":")) else {
-            return URL(string: rawURL)?.host()
-        }
-        let afterColon = utf8.index(after: colon)
-        guard afterColon < utf8.endIndex, utf8[afterColon] == UInt8(ascii: "/") else {
-            return URL(string: rawURL)?.host()
-        }
-        let afterFirstSlash = utf8.index(after: afterColon)
-        guard afterFirstSlash < utf8.endIndex, utf8[afterFirstSlash] == UInt8(ascii: "/") else {
-            return URL(string: rawURL)?.host()
-        }
-        let hostStart = utf8.index(after: afterFirstSlash)
-        guard hostStart < utf8.endIndex, utf8[hostStart] != UInt8(ascii: "[") else {
-            return URL(string: rawURL)?.host()
-        }
-        var cursor = hostStart
-        while cursor < utf8.endIndex {
-            let byte = utf8[cursor]
-            if byte == UInt8(ascii: "/") || byte == UInt8(ascii: "?") || byte == UInt8(ascii: "#") {
-                break
-            }
-            if byte == UInt8(ascii: "@") || byte == UInt8(ascii: "%") || byte >= 0x80 {
-                return URL(string: rawURL)?.host()
-            }
-            if byte == UInt8(ascii: ":") {
-                break
-            }
-            cursor = utf8.index(after: cursor)
-        }
-        guard cursor > hostStart else { return nil }
-        return String(rawURL[hostStart..<cursor])
-    }
-
 }
 
 extension BrowserUtilityListRow: @MainActor Equatable {
@@ -180,6 +108,7 @@ extension BrowserUtilityListRow: @MainActor Equatable {
 }
 
 private struct BrowserUtilityDownloadRow: View {
+    let item: BrowserUtilityListItem
     let row: DownloadRowPresentation
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
@@ -220,7 +149,7 @@ private struct BrowserUtilityDownloadRow: View {
         BrowserDownloadRowLabel(
             row: row,
             picture: BrowserDownloadThumbnail(row: row, style: .row).browserDownloadPickUpPicture()
-                .browserLibraryBadge(.download(row))
+                .browserLibraryBadge(item)
                 // A little larger than a page's icon, the picture stands
                 // centred in the same column, so every row's title lines up.
                 .frame(width: BrowserUtilityListMetrics.iconSize, height: BrowserUtilityListMetrics.iconSize))

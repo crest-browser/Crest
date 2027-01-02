@@ -21,6 +21,7 @@ internal sealed partial class LoginVault {
 
     #region Variables
 
+    internal long Revision { get; private set; }
     private readonly string path;
     private readonly ILoginVaultProtection protection;
 
@@ -307,6 +308,7 @@ internal sealed partial class LoginVault {
             database.Execute("PRAGMA trusted_schema = OFF; PRAGMA synchronous = FULL;");
             LoginVaultStatus status = LoginVaultStatus.Unavailable;
             database.InTransaction(() => (status = body(database)) == LoginVaultStatus.Success);
+            if (status == LoginVaultStatus.Success && database.WroteVaultRows) Revision++;
             return status;
         } catch (OperationCanceledException) when (cancellation.IsCancellationRequested) {
             return LoginVaultStatus.Cancelled;

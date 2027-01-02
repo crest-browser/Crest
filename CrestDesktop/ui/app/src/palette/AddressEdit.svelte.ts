@@ -68,7 +68,7 @@ export class AddressEdit {
 
     public get selectedResult(): PaletteRankedRow | undefined {
         if (!this.showsResults || this.closing) return undefined;
-        return this.model.rows.find((item) => item.id === this.model.selectedId);
+        return this.model.selected;
     }
 
     // #endregion

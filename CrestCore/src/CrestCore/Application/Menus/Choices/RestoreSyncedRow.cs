@@ -9,8 +9,7 @@ public sealed record RestoreSyncedRow(Guid WorkspaceId, Guid SpaceId, SyncedTabR
 
     internal override void Perform(CommandTurn turn) {
         if (turn.WindowId is not { } windowId || MenuSpace.Unlocked(turn.App, WorkspaceId, windowId, SpaceId) is null) return;
-        if (turn.TryCommit(new RestoreSyncedTabs(WorkspaceId, windowId, SpaceId, Restore), announces: true))
-            turn.Request(new ShowRestoredTab(SpaceId, Restore.TabId));
+        turn.SelectTab(new RestoreSyncedTabs(WorkspaceId, windowId, SpaceId, Restore), SpaceId, Restore.TabId);
     }
 
     #endregion

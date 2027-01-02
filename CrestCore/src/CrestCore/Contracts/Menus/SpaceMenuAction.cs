@@ -91,12 +91,6 @@ public sealed partial class SpaceMenuAction {
         ? new MenuActionRow(title(scope), new SymbolMenuIcon(Symbol), Choice(scope), allows(scope), IsDestructive)
         : null;
 
-    /// The row for `scope`, enabled only while `isReady` holds too, for a row
-    /// whose readiness only the platform knows.
-    internal MenuRow? Row(MenuSpace scope, bool isReady) => offers(scope)
-        ? new MenuActionRow(title(scope), new SymbolMenuIcon(Symbol), Choice(scope), isReady && allows(scope), IsDestructive)
-        : null;
-
     /// The row for `scope` as a toggle, checked when `isChecked`, or null when
     /// its menu does not hold it.
     internal MenuRow? ToggleRow(MenuSpace scope, bool isChecked) => offers(scope)
@@ -131,22 +125,33 @@ public sealed partial class SpaceMenuAction {
             title, announces: announces);
     }
 
-    /// A row that asks the platform for the action `action` makes, enabled
+    /// A row that delivers what `action` makes, enabled
     /// when `enables` holds.
-    private static SpaceMenuAction Requesting(string name, MenuLabel label, string symbol, Func<MenuSpace, PlatformAction?> action,
+    private static SpaceMenuAction Requesting(string name, MenuLabel label, string symbol, Func<MenuSpace, IMenuRequest?> action,
         Func<MenuSpace, bool> offers, Func<MenuSpace, bool>? enables = null, Func<MenuSpace, MenuTitle>? title = null,
         bool isDestructive = false) =>
         Requesting(name, label, symbol, (scope, _) => action(scope), offers, enables, title, isDestructive);
 
-    /// A row that asks the platform for the action `action` makes in the turn
+    /// A row that delivers what `action` makes in the turn
     /// it was chosen in, enabled when `enables` holds, doing nothing when
     /// `action` returns null.
     private static SpaceMenuAction Requesting(string name, MenuLabel label, string symbol,
-        Func<MenuSpace, CommandTurn, PlatformAction?> action, Func<MenuSpace, bool> offers, Func<MenuSpace, bool>? enables = null,
+        Func<MenuSpace, CommandTurn, IMenuRequest?> action, Func<MenuSpace, bool> offers, Func<MenuSpace, bool>? enables = null,
         Func<MenuSpace, MenuTitle>? title = null, bool isDestructive = false) =>
         new(name, label, symbol, offers, enables ?? (_ => true), (scope, turn) => {
-            if (action(scope, turn) is { } requested) turn.Request(requested);
+            if (action(scope, turn) is { } requested) requested.Deliver(turn);
         }, title, isDestructive);
+
+    /// Settings and the sidebar differ in which Spaces they offer. Both
+    /// create the Sub-Space beside its parent and ask once for its name.
+    private static SpaceMenuAction MakingSubSpace(string name, Func<MenuSpace, bool> offers, Func<MenuSpace, bool>? enables = null) =>
+        Committing(name, MenuLabel.NewSubSpace, symbol: "plus.square.on.square",
+            (scope, ids) => new AddSubSpace(scope.WorkspaceId, scope.WindowId ?? Guid.Empty, ids.Next(), scope.Space.Id),
+            offers, enables, then: (_, turn, committed) => Opening(turn, committed.SpaceId), announces: true);
+
+    /// Opens the new Space's appearance settings with its name ready to type.
+    private static void Opening(CommandTurn turn, Guid spaceId) =>
+        turn.Reply(new BeginSpaceRename(spaceId, OpensAppearance: true));
 
     /// A row that moves the Space one place in the workspace's order, enabled
     /// while it can move that way.

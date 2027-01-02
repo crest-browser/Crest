@@ -43,7 +43,7 @@ struct BrowserSidebarTabRowPicture: View {
     private var interaction: BrowserSidebarTabRowInteractionContext {
         BrowserSidebarTabRowInteractionContext(
             isHovering: .constant(false), isRenaming: false, draftTitle: .constant(""),
-            isChoosingIcon: .constant(false), activate: {}, beginRenaming: {}, beginChangingIcon: {},
+            isChoosingIcon: .constant(false), activate: {}, beginRenaming: {},
             setEmojiIcon: { _ in }, resetIcon: {}, commitTitle: {}, cancelTitleEditing: {},
             dismissFromAuxiliaryClick: {})
     }

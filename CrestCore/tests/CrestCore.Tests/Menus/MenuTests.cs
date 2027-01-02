@@ -278,9 +278,23 @@ public sealed class MenuTests {
         windows.Choose(Choice(ShortcutMenuAction.ClearShortcut));
         Assert.Equal(new KeyCombination?[9], Keys());
         windows.Device.Send(new AssignShortcut(BrowserCommand.PrintPage, second));
-        var refusal = Assert.Throws<Rejected>(() => windows.Choose(Choice(ShortcutMenuAction.ResetToDefault))).Rejection;
-        Assert.Equal([BrowserCommand.PrintPage], Assert.IsType<ShortcutInUse>(refusal).Commands);
+        ShortcutRowAnswered Answer(MenuChoice choice) =>
+            Assert.IsType<ShortcutRowAnswered>(Assert.Single(windows.Choose(choice).OfType<MenuReplied>()).Reply);
+        ShortcutEdit Replacement() =>
+            Assert.IsType<ShortcutEdit>(Answer(Choice(ShortcutMenuAction.ResetToDefault)).Question?.Replacement);
+        var edit = Replacement();
         Assert.Equal(new KeyCombination?[9], Keys());
+
+        // The second key changed hands while the row was asking. Only a
+        // fresh confirmation may take it from its new holder.
+        windows.Device.Send(new ReassignShortcut(BrowserCommand.NewTab, second));
+        windows.Device.Send(new ApplyShortcutEdit(edit));
+        Assert.Equal(new KeyCombination?[9], Keys());
+        windows.Device.Send(new ApplyShortcutEdit(Replacement()));
+        Assert.Equal(second, Keys()[1]);
+
+        var recording = Answer(new RecordShortcutChoice(BrowserCommand.SelectTab2)).Recording;
+        Assert.Equal(new ShortcutSubject(BrowserCommand.SelectTab2, AllNumbers: false), recording?.Subject);
     }
 
     [Theory]
@@ -483,6 +497,34 @@ public sealed class MenuTests {
         Assert.Empty(binding.Commands.OfType<ClosePage>());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WebsiteFilterAnswersOnlyTheChoosingWindowWhileItShowsTheSameSpace(bool excluded) {
+        using var fixture = MenuFixture.Build();
+        var (window, space, profile) = (fixture.Window, fixture.Space, fixture.Profile);
+        var show = new ShowWindowLibrary(window, space, profile, UtilitySurface.History);
+        var view = Assert.Single(fixture.Device.Send(show).OfType<LibraryDraftChanged>()).Draft;
+        var choice = new FilterLibraryWebsite(window, view.Visit.ViewId, "shown.example", excluded);
+        var change = Assert.IsType<MenuReplied>(Assert.Single(fixture.Choose(choice)));
+        Assert.Equal(window, change.WindowId);
+        var draft = Assert.IsType<ChooseUtilityFilter>(change.Reply).Draft;
+        Assert.Equal((space, profile, show.Surface), (draft.SpaceId, draft.ProfileId, draft.Surface));
+        Assert.Equal(new LibraryChip(LibraryField.Website, null, choice.Host, excluded, null, null), Assert.Single(draft.Chips));
+
+        var other = fixture.Device.Open(space, (space, fixture.Shown));
+        var next = Assert.Single(fixture.Device.Send(show with { WindowId = other }).OfType<LibraryDraftChanged>()).Draft;
+        Assert.Empty(fixture.Device.Send(new ChooseMenuEntry(choice, ContextFor(other))));
+        Assert.Empty(fixture.Choose(choice with { ViewId = next.Visit.ViewId }));
+        fixture.Device.Send(new ShowSpace(window, fixture.OtherSpace));
+        Assert.Empty(fixture.Choose(choice));
+
+        var second = new ChooseMenuEntry(choice with { WindowId = other, ViewId = next.Visit.ViewId }, ContextFor(other));
+        var answer = Assert.IsType<MenuReplied>(Assert.Single(fixture.Device.Send(second)));
+        Assert.Equal(other, answer.WindowId);
+        Assert.Equal(draft.Chips, Assert.IsType<ChooseUtilityFilter>(answer.Reply).Draft.Chips);
+    }
+
     [Fact]
     public void WindowsLockChoiceAsksToVerifyBeforeProtectingTheSpace() {
         using var windows = MenuFixture.Build(DevicePlatform.Windows);
@@ -521,7 +563,7 @@ public sealed class MenuTests {
                         Assert.True(changes.All(Announces), $"{name} row {index} ({choice}) changes something while dimmed");
                     }
                     // A row that changed what the core holds is answered again in a state of its own.
-                    if (changes.Any(change => change is not PlatformActionRequested)) {
+                    if (changes.Any(change => change is not (PlatformActionRequested or MenuReplied))) {
                         fixture.Dispose();
                         fixture = MenuFixture.Build(platform);
                     }
@@ -653,7 +695,7 @@ public sealed class MenuTests {
             fixture.Device.Send(new CollapseSplit(fixture.Workspace, fixture.Space, fixture.Split, IsCollapsed: true));
             var row = Row(fixture, TabMenuAction.NewSavedFolder);
             Assert.True(row.IsEnabled);
-            var named = Assert.IsType<BeginFolderRename>(Assert.Single(PlatformActionsIn(fixture.Choose(row.Choice))));
+            var named = Assert.IsType<BeginFolderRename>(Assert.Single(MenuRepliesIn(fixture.Choose(row.Choice))));
 
             var saved = Tab(fixture, fixture.Second);
             Assert.Equal((TabPlacement.Saved, named.FolderId, null), (saved.Placement, saved.FolderId, saved.SplitGroupId));
@@ -675,7 +717,7 @@ public sealed class MenuTests {
     public void SelectAllUsesTheScopeNamedByTheTabAndFolderMenus() {
         using var fixture = MenuFixture.Build(DevicePlatform.Windows);
         SelectAllSidebarItems Run(MenuChoice choice) {
-            var action = Assert.IsType<SelectAllSidebarItems>(Assert.Single(PlatformActionsIn(fixture.Choose(choice))));
+            var action = Assert.IsType<SelectAllSidebarItems>(Assert.Single(MenuRepliesIn(fixture.Choose(choice))));
             Assert.Equal(fixture.Space, action.SpaceId);
             return action;
         }
@@ -927,7 +969,7 @@ public sealed class MenuTests {
             Assert.Contains(FolderMenuAction.AddToSelection, FolderActions(windows));
             Assert.Contains(FolderMenuAction.SelectAllItems, FolderActions(windows));
             Assert.Contains(windows.Choose(new TabMenuChoice(windows.Workspace, windows.Space, windows.Shown, TabMenuAction.StopSharing)),
-                change => change is PlatformActionRequested { Action: StopHostTabSharing });
+                change => change is MenuReplied { Reply: StopHostTabSharing });
             Assert.Contains(DownloadDestination.RevealInExplorer, Destinations(windows));
             Assert.Contains(DownloadDestination.Share, Destinations(windows));
             Assert.Contains(windows.Choose(Destination(windows, DownloadDestination.Share)),
@@ -988,7 +1030,7 @@ public sealed class MenuTests {
         var select = new TabMenuChoice(fixture.Workspace, fixture.Space, fixture.Shown, TabMenuAction.Select);
         Assert.Empty(fixture.Choose(select));
         Assert.Equal([new AddTabToSidebarSelection(fixture.Space, fixture.Shown)],
-            PlatformActionsIn(fixture.Device.Send(new ChooseMenuEntry(select, fixture.Context(), touch))));
+            MenuRepliesIn(fixture.Device.Send(new ChooseMenuEntry(select, fixture.Context(), touch))));
 
         IReadOnlyList<SpaceMenuAction> Header(SidebarMenuSurface? surface) => Actions<SpaceMenuChoice, SpaceMenuAction>(
             fixture.Answer(new SpaceHeaderMenu(fixture.Workspace, fixture.Space, fixture.Context(), Surface: surface)),
@@ -1019,11 +1061,24 @@ public sealed class MenuTests {
 
         var shown = fixture.Device.Authority.Current.Space(fixture.Space);
         var asked = fixture.Context() with { SpaceId = fixture.OtherSpace, FolderTitles = new("Neuer Ordner", "Neue Gruppe") };
-        var made = Assert.IsType<BeginFolderRename>(Assert.Single(PlatformActionsIn(fixture.Device.Send(new ChooseMenuEntry(
+        var made = Assert.IsType<BeginFolderRename>(Assert.Single(MenuRepliesIn(fixture.Device.Send(new ChooseMenuEntry(
             new SpaceMenuChoice(fixture.Workspace, fixture.OtherSpace, SpaceMenuAction.NewSavedFolder), asked)))));
         Assert.Equal(fixture.OtherSpace, made.SpaceId);
         Assert.Equal("Neuer Ordner", fixture.Device.Authority.Current.Space(fixture.OtherSpace)!.Folders.Single(folder => folder.Id == made.FolderId).Title);
         Assert.Equal(shown, fixture.Device.Authority.Current.Space(fixture.Space));
+    }
+
+    /// A Space or Sub-Space made from a menu opens one editor on the
+    /// Space that was just made, never another for its parent.
+    [Fact]
+    public void ANewSpaceAsksOnceToNameTheSpaceItMade() {
+        foreach (var choice in new[] { SpaceMenuAction.NewSpace, SpaceMenuAction.NewSubSpace, SpaceMenuAction.NewSubSpaceHere }) {
+            using var fixture = MenuFixture.Build();
+            var before = fixture.Device.Authority.Current.Spaces.Select(space => space.Id).ToHashSet();
+            var changes = fixture.Choose(new SpaceMenuChoice(fixture.Workspace, fixture.Space, choice));
+            var added = Assert.Single(fixture.Device.Authority.Current.Spaces, space => !before.Contains(space.Id));
+            Assert.Equal(new BeginSpaceRename(added.Id, OpensAppearance: true), Assert.Single(MenuRepliesIn(changes)));
+        }
     }
 
     /// The bar over the picks holds its five buttons whatever is picked. All
@@ -1097,14 +1152,17 @@ public sealed class MenuTests {
             PageSnapshot.Blank with { Url = "https://pinned.example/" });
 
         var unload = SelectionRow(fixture, [fixture.Shown, fixture.Pinned], [], SelectionMenuAction.Unload);
-        Assert.Empty(PlatformActionsIn(fixture.Choose(unload, 3)));
+        var waiting = fixture.Choose(unload, 3);
+        Assert.Empty(waiting.OfType<TabPagesUnloadRequested>());
+        Assert.Empty(PlatformActionsIn(waiting));
         Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
 
         var agreed = fixture.Device.Report(new BeforeUnloadAnswered(page, Proceeds: true));
         Assert.Equal(fixture.Pinned, Assert.Single(agreed.OfType<TabPagePutAway>()).TabId);
-        var asked = PlatformActionsIn(agreed);
-        Assert.Equal([fixture.Shown], Assert.Single(asked.OfType<UnloadHostTabs>()).TabIds);
-        Assert.Equal(new ClearSidebarSelection(fixture.Space, 3), asked[^1]);
+        var release = Assert.Single(agreed.OfType<TabPagesUnloadRequested>());
+        Assert.Equal(fixture.Window, release.WindowId);
+        Assert.Equal([fixture.Shown], release.TabIds);
+        Assert.Equal(new ClearSidebarSelection(fixture.Space, 3), Assert.Single(PlatformActionsIn(agreed)));
     }
 
     /// A folder that took another tab while its pages were asked keeps that
@@ -1212,6 +1270,22 @@ public sealed class MenuTests {
 
         fixture.Choose(right.Choice);
         Assert.Equal([fixture.OtherSpace, fixture.Space], fixture.Device.Authority.Current.Spaces.Select(space => space.Id));
+    }
+
+    /// A Peek may move to another profile only when that was the one offered.
+    [Fact]
+    public void APeekCannotMoveToASpaceThatChangedProfilesSinceTheMenuOpened() {
+        using var fixture = MenuFixture.Build();
+        var menu = new PeekDestinationMenu(fixture.Workspace);
+        PeekDestinationChoice Destination() => Assert.Single(
+            Choosable(fixture.Answer(menu).Rows).Select(row => row.Choice).OfType<PeekDestinationChoice>(),
+            choice => choice.SpaceId == fixture.OtherSpace);
+
+        var before = Destination();
+        fixture.Device.Send(new JoinSpace(fixture.Workspace, fixture.OtherSpace, fixture.Space));
+
+        Assert.Empty(PlatformActionsIn(fixture.Choose(before)));
+        Assert.Equal([new PromotePeekToSpace(fixture.OtherSpace)], PlatformActionsIn(fixture.Choose(Destination())));
     }
 
     /// A page's context menu holds Crest's rows as the Mac places them around
@@ -1338,7 +1412,8 @@ public sealed class MenuTests {
         Assert.False(off.IsChecked);
         fixture.Choose(off.Choice);
 
-        Assert.True(fixture.Device.Query(new AppPreferencesOf(fixture.Workspace)).ChecksSpelling);
+        var authority = fixture.Device.Authority;
+        Assert.True(authority.Preferences(authority.Current).ChecksSpelling);
         Assert.True(Spelling().IsChecked);
         Assert.DoesNotContain(fixture.Device.Query(query with { CanCheckSpelling = false }).Trailing,
             row => row is MenuSubmenuRow);

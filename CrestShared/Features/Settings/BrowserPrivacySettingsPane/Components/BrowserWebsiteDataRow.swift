@@ -3,7 +3,7 @@ import SwiftUI
 /// One site that keeps data in a Space: its name, what it keeps, and Remove.
 struct BrowserWebsiteDataRow: View {
     let site: StoredSite
-    let list: BrowserWebsiteDataList
+    let list: BrowserSpaceBrowsingData
     let remove: () -> Void
 
     var body: some View {

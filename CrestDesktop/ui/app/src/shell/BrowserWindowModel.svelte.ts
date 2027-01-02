@@ -22,6 +22,7 @@ import { WindowNotices } from "../WindowNotices";
 import { ClearUndo } from "./ClearUndo";
 import { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
+import { WindowMenuReplies } from "./ContextMenu/WindowMenuReplies";
 import { WindowPageMenus } from "./ContextMenu/WindowPageMenus.svelte";
 import { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
 import { WindowExtensionPanels } from "./ExtensionActions/WindowExtensionPanels.svelte";
@@ -36,7 +37,6 @@ import { PageBarGlide } from "./Layout/PageBarGlide.svelte";
 import { WindowEdges } from "./Layout/WindowEdges.svelte";
 import { WindowLayout } from "./Layout/WindowLayout.svelte";
 import { WindowLayoutFacts } from "./Layout/WindowLayoutFacts.svelte";
-import { PageDocuments } from "./PageDocuments";
 import { WindowProcessFailures } from "./PageFailure/WindowProcessFailures.svelte";
 import { PageZoom } from "./PageZoom.svelte";
 import { PopupWindowPresentation } from "./PopupWindowPresentation.svelte";
@@ -49,7 +49,6 @@ import { ArchivedPageSharing } from "./ScreenSharing/ArchivedPageSharing.svelte"
 import { WindowShareSources } from "./ScreenSharing/WindowShareSources.svelte";
 import { SidebarMenus } from "./Sidebar/SidebarMenus";
 import { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
-import { SiteControlsRequests } from "./SiteControl/SiteControlsRequests.svelte";
 import type { CardHost } from "./SpaceCardModel.svelte";
 import { WindowActionPerformer } from "./WindowActionPerformer.svelte";
 import { WindowAppMenu } from "./WindowAppMenu.svelte";
@@ -212,7 +211,7 @@ export class BrowserWindowModel implements CardHost {
         return Boolean(
             this.palette.isOpen ||
             this.layoutEditor.isPresented ||
-            this.recentTabs.held ||
+            this.recentTabs.isHolding ||
             this.windowSidebar.dialog ||
             this.menus.showsMenu ||
             this.windowQuestions.current,
@@ -248,7 +247,7 @@ export class BrowserWindowModel implements CardHost {
 
     /** Downloads from the core read model, which drive the flights. */
     public get liveDownloads(): Session["core"]["state"]["downloads"] {
-        return this.session.state.downloads;
+        return this.session.downloadMembership;
     }
 
     // #endregion
@@ -352,6 +351,11 @@ export class BrowserWindowModel implements CardHost {
             opened,
             commandContext,
             untrack(() => source.menuLayer),
+            new WindowMenuReplies(opened, windowSidebar, {
+                settings: windowSettings,
+                spaces: spaceQuestions,
+                utilities,
+            }),
         );
         const editing = new WindowEditing(opened.shell, commandContext);
         const appMenu = new WindowAppMenu(opened, windowMenus, commandContext, editing);
@@ -388,21 +392,22 @@ export class BrowserWindowModel implements CardHost {
         // Quick Window over this one; a Quick Window presents its own page's.
         new PopupWindowPresentation(opened);
         const cosmetics = new PageCosmetics(opened, projection);
-        const pages = new HostPages(opened, pageFinds);
+        const pages = new HostPages(opened);
+        const browsing = untrack(() => this.browsing);
         $effect(() => opened.state.subscribe((batch) => pages.observe(batch)));
         const layout = new WindowChromeLayout(opened, projection, windowSidebar);
-        new WindowActionPerformer(opened, {
+        new WindowActionPerformer({
+            session: opened,
             window: new HostWindow(opened),
             contents,
-            pages,
-            documents: new PageDocuments(opened),
+            finds: pageFinds,
+            browsing,
             zoom: pageZoom,
             sidebar: windowSidebar,
             palette,
             utilities,
             settings: windowSettings,
             setup: SetupLauncher.shared,
-            spaces: spaceQuestions,
             peek: windowPeek,
             downloads,
             extensions: ExtensionStore.shared,
@@ -411,7 +416,9 @@ export class BrowserWindowModel implements CardHost {
             clipboard,
             clearUndo,
             files: new LocalDocuments(opened),
-            siteControls: SiteControlsRequests.of(opened),
+            get siteControls() {
+                return model.pieces.address.popover;
+            },
             cosmetics,
             reader,
             editing,
@@ -421,7 +428,7 @@ export class BrowserWindowModel implements CardHost {
         });
         if (opened.shell && opened.role.savesWindow) void new ReleasePages(opened).showDue();
         const { pictures } = new WindowPagePictures(projection);
-        this.currentBindings = $derived(this.session.state.shortcuts?.bindings);
+        this.currentBindings = $derived(this.session.shortcuts()?.bindings);
 
         const windowLayout = new WindowLayout(opened, new WindowLayoutFacts(opened, projection, layout));
         $effect(() => {
@@ -487,7 +494,7 @@ export class BrowserWindowModel implements CardHost {
         );
         this.pieces = new LayoutPieces({
             session: opened,
-            browsing: untrack(() => this.browsing),
+            browsing,
             projection,
             layout: windowLayout,
             chrome: layout,

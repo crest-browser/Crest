@@ -20,8 +20,6 @@ final class WebKitContentRules {
     /// Whether the core's lists are still to compile.
     @ObservationIgnored private var isOutdated = true
 
-    /// Whether a page that loads now loads without the rules, and once more when
-    /// they are ready.
     var isAwaitingFirstLists: Bool { balancedRuleLists == nil && errorDescription == nil }
 
     // MARK: - Initializers
@@ -39,6 +37,21 @@ final class WebKitContentRules {
             compiling = Task { await compile() }
         }
         await compiling?.value
+    }
+
+    /// Waits for `prepare()` for at most `limit`. The compile goes on after it.
+    func prepare(within limit: Duration) async {
+        let (ends, ended) = AsyncStream.makeStream(of: Void.self)
+        Task {
+            await prepare()
+            ended.finish()
+        }
+        let timer = Task {
+            try? await Task.sleep(for: limit)
+            ended.finish()
+        }
+        for await _ in ends {}
+        timer.cancel()
     }
 
     /// Compiles the core's lists, and again when they changed meanwhile.

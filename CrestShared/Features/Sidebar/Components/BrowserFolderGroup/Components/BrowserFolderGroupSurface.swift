@@ -181,7 +181,7 @@ private struct BrowserFolderCollapsedVisibilityUpdates: ViewModifier {
                 // new kind keeps when closed, as though it closed now.
                 .onChange(of: configuration.folder.isGroup) { _, _ in
                     configuration.sidebarInteraction.rekeepCollapsedFolder(
-                        configuration.folderRuntimeAssignment, isExpanded: !configuration.folder.isCollapsed,
+                        configuration.runtimeAssignment, isExpanded: !configuration.folder.isCollapsed,
                         selectedTabID: configuration.shownFolderTabID, folderTabIDs: configuration.folderTabIDs,
                         residentFolderTabIDs: configuration.residentFolderTabIDs)
                 }
@@ -228,7 +228,7 @@ private struct BrowserFolderCollapsedVisibilityUpdates: ViewModifier {
                 !configuration.spaceAccess.isLocked(configuration.context.space)
             else { return }
             configuration.sidebarInteraction.reconcileCollapsedFolder(
-                configuration.folderRuntimeAssignment, isExpanded: !configuration.folder.isCollapsed,
+                configuration.runtimeAssignment, isExpanded: !configuration.folder.isCollapsed,
                 selectedTabID: configuration.shownFolderTabID, folderTabIDs: configuration.folderTabIDs,
                 residentFolderTabIDs: configuration.residentFolderTabIDs,
                 loadedFolderTabIDs: configuration.loadedFolderTabIDs)

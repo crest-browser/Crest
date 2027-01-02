@@ -109,12 +109,12 @@ public sealed partial class FolderMenuAction {
             (subject, turn) => turn.TryCommit(intent(subject, turn.App.Ids), announces), isDestructive, announces);
     }
 
-    /// A row that asks the platform for the action `action` makes, enabled
+    /// A row that delivers what `action` makes, enabled
     /// when `enables` holds.
     private static FolderMenuAction Requesting(string name, MenuLabel label, string symbol,
-        Func<FolderMenuSubject, PlatformAction> action, Func<FolderMenuSubject, bool> offers,
+        Func<FolderMenuSubject, IMenuRequest> action, Func<FolderMenuSubject, bool> offers,
         Func<FolderMenuSubject, bool>? enables = null, bool isDestructive = false) =>
-        new(name, label, symbol, offers, enables ?? (_ => true), (subject, turn) => turn.Request(action(subject)), isDestructive);
+        new(name, label, symbol, offers, enables ?? (_ => true), (subject, turn) => action(subject).Deliver(turn), isDestructive);
 
     /// A row that moves the folder, with what it holds, to the top level of
     /// `placement`'s section.

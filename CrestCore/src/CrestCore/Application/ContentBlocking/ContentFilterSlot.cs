@@ -22,9 +22,9 @@ internal sealed class ContentFilterSlot : IDisposable {
 
     #region Constructors
 
-    public ContentFilterSlot() {
+    public ContentFilterSlot(bool waitsForFirstInstall = false) {
         RequireCompatibleLibrary();
-        handle = crest_content_filter_slot_create();
+        handle = waitsForFirstInstall ? crest_content_filter_slot_create_pending() : crest_content_filter_slot_create();
         if (handle.IsInvalid) throw new InvalidOperationException("The content filter could not make a slot.");
     }
 

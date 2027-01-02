@@ -15,9 +15,6 @@ struct BrowserLibraryBadge: ViewModifier {
     private struct Record {
         let surface: BrowserUtilitySurface
         let tint: Color
-        var glyph: String?
-
-        var symbol: String { glyph ?? surface.systemImage }
     }
 
     // MARK: - Static Variables
@@ -44,14 +41,13 @@ struct BrowserLibraryBadge: ViewModifier {
     private var records: [Record] {
         let history = Record(surface: .history, tint: CrestBrandTheme.accent)
         switch item {
-        case .archive(_, _, let visit, _):
+        case .archive(let row):
             let archive = Record(surface: .archive, tint: CrestBrandTheme.label)
-            return visit == nil ? [archive] : [history, archive]
+            return row.hasHistory ? [history, archive] : [archive]
         case .history:
             return [history]
         case .download:
-            // The disc stands in for the list's circle.
-            return [Record(surface: .downloads, tint: CrestColor.success, glyph: "arrow.down")]
+            return [Record(surface: .downloads, tint: CrestColor.success)]
         }
     }
 
@@ -94,7 +90,7 @@ struct BrowserLibraryBadge: ViewModifier {
     }
 
     private func mark(_ record: Record) -> some View {
-        Image(systemName: record.symbol)
+        Image(systemName: record.surface.badgeSymbol)
             .font(.system(size: size * 0.55, weight: .bold))
             .foregroundStyle(CrestBrandTheme.canvas)
             .frame(width: size, height: size)

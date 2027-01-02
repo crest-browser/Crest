@@ -23,14 +23,8 @@ extension BrowserPagePool {
     /// `assignment` names, and shows the last; false when none opened.
     @discardableResult
     func openLocalDocuments(_ urls: [URL], in assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        var selected: URL?
-        for url in urls where ExternalLocalDocument.accepts(url) {
-            guard browser.openNewTab(url: url, matching: assignment) != nil else { continue }
-            selected = url
-        }
-        guard let selected else { return false }
+        guard browser.openLocalDocuments(urls, in: assignment) else { return false }
         select()
-        load(selected)
         return true
     }
 }

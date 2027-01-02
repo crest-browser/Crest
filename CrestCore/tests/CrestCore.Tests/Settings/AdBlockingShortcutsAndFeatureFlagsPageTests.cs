@@ -17,6 +17,38 @@ public sealed class AdBlockingShortcutsAndFeatureFlagsPageTests {
     #region Actions - Ad Blocking
 
     [Fact]
+    public void RenderedBlockingEditsNeedTheLiveRowAndCanOnlyRestoreAnOfferedSite() {
+        using var device = SettingsDevice(DevicePlatform.Desktop);
+        SettingsCommit? Edit(Intent edit) =>
+            device.Query(new SettingsPageEdit(SettingsDestination.AdBlocking, device.Workspace, Guid.Empty, edit)).Change;
+
+        var spaces = device.Session(device.Workspace).Current.Spaces;
+        var off = new SetSiteContentBlocking(spaces[0].Id, new SiteOrigin("https", "example.com", 443), Blocks: false);
+        Assert.Null(Edit(off));
+        device.Send(off);
+        var enable = Assert.Single(device.Query(new BlockingSiteSettings("")).Matches).TurnOn;
+        Assert.Null(Edit(enable with { SpaceId = spaces[1].Id }));
+        device.Send(Assert.IsType<SettingsImmediateCommit>(Edit(enable)).Intent);
+        Assert.Null(Edit(enable));
+
+        var subscription = new AddCustomFilterList(Guid.NewGuid(), "https://example.com/list.txt");
+        var remove = new RemoveCustomFilterList(subscription.Id);
+        Assert.Null(Edit(remove));
+        device.Send(Assert.IsType<SettingsImmediateCommit>(Edit(subscription)).Intent);
+        Assert.Null(Edit(subscription));
+        device.Send(Assert.IsType<SettingsImmediateCommit>(Edit(remove)).Intent);
+        Assert.Null(Edit(remove));
+
+        var list = new SetFilterList(FilterList.EasyList, IsOn: false);
+        Assert.IsType<SettingsImmediateCommit>(Edit(list));
+        device.Send(new SetContentBlockingLevel(ContentBlockingLevel.Off));
+        Assert.Null(Edit(list));
+        Assert.Null(Edit(new SetCustomFilters("example.com##.banner")));
+        Assert.Null(Edit(new RefreshFilterLists()));
+    }
+
+
+    [Fact]
     public void AdBlockingLevelCommitsChangeLevelAndDisableRowsBelowWhenOff() {
         using var device = SettingsDevice(DevicePlatform.Windows);
 
@@ -98,6 +130,51 @@ public sealed class AdBlockingShortcutsAndFeatureFlagsPageTests {
 
         using var mobile = SettingsDevice(DevicePlatform.Mobile);
         Assert.Empty(SettingsPage(mobile, SettingsDestination.Shortcuts).Sections);
+    }
+
+    [Fact]
+    public void ResettingShortcutsRequiresAChangeAndConfirmation() {
+        using var device = SettingsDevice(DevicePlatform.Desktop);
+        SettingsCommit? Edit(Intent edit) =>
+            device.Query(new SettingsPageEdit(SettingsDestination.Shortcuts, device.Workspace, Guid.Empty, edit)).Change;
+
+        var reset = new ResetShortcuts();
+        Assert.Null(Edit(reset));
+        var remove = new UnassignShortcut(BrowserCommand.NewTab);
+        Assert.Null(Edit(remove));
+        device.Send(remove);
+        var list = device.Query(new ReadShortcutSettings("", ShortcutFilter.Everything, Keys: null, Keeping: null));
+        var confirmation = Assert.IsType<SettingsConfirmedCommit>(Edit(reset));
+        Assert.Equal(list.ResetAll, confirmation);
+        Assert.True(confirmation.IsDestructive);
+        device.Send(confirmation.Intent);
+        Assert.Null(Edit(reset));
+    }
+
+    /// A number selected in the menu records on its own, but a recording
+    /// started on the row only takes digits and assigns the entire range.
+    [Fact]
+    public void AShortcutRowKeepsItsPlaceAndOnlyAcceptsItsOwnKeys() {
+        using var device = SettingsDevice(DevicePlatform.Windows);
+        var query = new ReadShortcutSettings("", ShortcutFilter.Everything, Keys: null, Keeping: null);
+        var rows = device.Query(query).Groups.SelectMany(group => group.Rows);
+        var numbers = Assert.Single(rows, row => row.Recording?.Subject.Command.Selects == NumberedSelectionTarget.Tab);
+        var subject = numbers.Recording!.Subject;
+        Assert.True(subject.AllNumbers);
+        var invalid = new ShortcutEdit(subject, new("0", false, ShortcutModifiers.Command), RestoresDefault: false);
+        var refusal = Assert.Single(device.Send(new ApplyShortcutEdit(invalid)).OfType<ShortcutQuestionAsked>());
+        Assert.Null(refusal.Question.Replacement);
+        Assert.Equal(numbers.Recording, refusal.Question.Recording);
+
+        device.Send(new ClearRecordedShortcut(subject));
+        var changed = query with { Filter = ShortcutFilter.Changed };
+        var found = device.Query(changed);
+        var cleared = Assert.Single(found.Groups.SelectMany(group => group.Rows), row => row.Id == numbers.Id);
+        Assert.False(cleared.HasKeys);
+        device.Send(new ApplyShortcutEdit(cleared.Reset!));
+        Assert.DoesNotContain(device.Query(changed).Groups.SelectMany(group => group.Rows), row => row.Id == numbers.Id);
+        var kept = device.Query(changed with { Keeping = found.Matches });
+        Assert.True(Assert.Single(kept.Groups.SelectMany(group => group.Rows), row => row.Id == numbers.Id).HasKeys);
     }
 
     /// The Windows key's shortcuts are the system's, and ⌃ is a key like any other on a Mac.

@@ -36,15 +36,7 @@ extension BrowserStore {
         sendRecords(SweepExpiredRecords(workspaceID: family.workspaceID))
     }
 
-    /// How long an active scene waits between sweeps of each Space's tab
-    /// cleanup and stored-data retention. The policies are hour-granular, so a
-    /// low-frequency sweep keeps up with them; the core spaces the sweeps
-    /// windows ask for together.
-    private static let expiredDataSweepInterval: Duration = .seconds(15 * 60)
-
-    /// Sweeps once for the scene that just became active, then keeps sweeping on
-    /// `expiredDataSweepInterval`, so a session that stays open for days still
-    /// archives.
+    /// Sweeps on activation, then on the core's interval while the scene stays active.
     ///
     /// The caller owns the lifetime: a scene ties this to being active, so the
     /// loop is cancelled — and the sweep suspends — as soon as the scene stops
@@ -53,7 +45,7 @@ extension BrowserStore {
         sweepExpiredBrowsingData()
         while !Task.isCancelled {
             do {
-                try await Task.sleep(for: Self.expiredDataSweepInterval)
+                try await Task.sleep(for: .milliseconds(CurrentTabCleanup.sweepIntervalMilliseconds))
             } catch {
                 return
             }
@@ -74,19 +66,10 @@ extension BrowserStore {
                 tabID: id))
     }
 
-    @discardableResult
-    func restoreArchivedTab(
-        _ id: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard let space = spaceModel(matching: assignment),
-            selectedSpaceID == assignment.spaceID,
-            space.archive.contains(tabID: id)
-        else { return false }
-        return sendRecords(
-            RestoreArchivedTab(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID,
-                tabID: id))
+    func reopenArchivedTab(_ id: UUID, matching assignment: BrowserSpaceRuntimeAssignment) {
+        let choice = ReopenArchiveChoice(
+            workspaceID: family.workspaceID, spaceID: assignment.spaceID, profileID: assignment.profileID, tabID: id)
+        chooseInWindow(.reopenArchiveChoice(choice))
     }
 
     /// Runs a history, archive or retention intent from this window, and

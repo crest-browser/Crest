@@ -474,11 +474,10 @@ struct MobileBrowserDetailView: View {
 
     private var compactDownloadsAccess: MobileDownloadsMenuAccess? {
         guard isCompact, let space = browser.shownSpace, !spaceAccess.isLocked(space) else { return nil }
-        let items = pages.downloadCenter.items(for: space.profileID)
+        let badge = pages.downloadCenter.badge(for: space.profileID)
         return MobileDownloadsMenuAccess(
-            newItemCount: pages.downloadCenter
-                .unacknowledgedItems(for: space.profileID).count,
-            activeProgress: items.notificationProgress,
+            newItemCount: badge?.newCount ?? 0,
+            activeProgress: badge?.progress,
             open: presentCompactDownloads
         )
     }

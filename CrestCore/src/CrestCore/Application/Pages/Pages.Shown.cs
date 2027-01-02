@@ -41,8 +41,7 @@ internal sealed partial class Pages {
     /// show the one another window opened.
     private bool NeedsPage(ShownPage card) =>
         !AwaitsPromotedPage(card.WorkspaceId, card.WindowId, card.TabId)
-        && !open.Values.Any(page => page.WorkspaceId == card.WorkspaceId && page.TabId == card.TabId
-            && (page.WindowId == card.WindowId || !GoesWithItsWindow(page)));
+        && ResidentPage(card.WorkspaceId, card.WindowId, card.TabId) is null;
 
     #endregion
 }

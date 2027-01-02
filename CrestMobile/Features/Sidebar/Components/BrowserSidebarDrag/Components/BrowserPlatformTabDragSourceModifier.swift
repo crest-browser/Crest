@@ -40,7 +40,7 @@ struct BrowserPlatformTabDragSourceModifier: ViewModifier {
                     isEnabled: isEnabled
                 )
                 .browserMobileDraggable(previewShape: shape, isEnabled: isEnabled) {
-                    .lifting(.tab(item), from: section, parentItemID: parentItemID, in: reorder)
+                    .lifting(.tab(item), from: section, in: reorder)
                 } preview: { sourceWidth in
                     BrowserTabDragPreview(
                         tab: tab,

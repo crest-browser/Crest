@@ -46,11 +46,16 @@ struct BrowserSidebarBackgroundInteractionView: View {
     // MARK: - Actions - Following
 
     /// Opens a Space's settings where this sidebar shows them.
-    private func follow(_ action: PlatformAction) {
+    private func follow(_ action: MenuReply) {
         switch action {
         case .beginSpaceRename(let made):
             guard let space = browser.spaceModel(made.spaceID) else { return }
-            chromeActions.presentNewSpace?(BrowserSpaceRuntimeAssignment(space: space))
+            let assignment = BrowserSpaceRuntimeAssignment(space: space)
+            if let present = chromeActions.presentNewSpace {
+                present(assignment)
+            } else {
+                chromeActions.presentSpaceSettings(assignment)
+            }
         case .openSpaceAppearance(let asked):
             guard let space = browser.spaceModel(asked.spaceID) else { return }
             chromeActions.presentSpaceSettings(BrowserSpaceRuntimeAssignment(space: space))

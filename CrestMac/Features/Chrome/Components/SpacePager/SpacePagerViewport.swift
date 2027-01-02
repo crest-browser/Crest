@@ -419,8 +419,6 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
             current.direction = deltaX < 0 ? -1 : 1
             current.target = neighbor(forPhysicalDirection: current.direction)
             if let target = current.target, hosts[target] == nil {
-                // Normal input already has its destination. Only a gesture
-                // outrunning the bounded cache needs this particular page.
                 prepareHosts(around: current.origin.spaceID, retaining: target.spaceID, refreshContent: false)
             }
         }
@@ -961,8 +959,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         around id: UUID, retaining extra: UUID? = nil, refreshContent: Bool = true, refreshingAll: Bool = false
     ) {
         guard let makeRoot, let index = spaces.firstIndex(where: { $0.id == id }) else { return }
-        let neighbors = spaces[max(0, index - 1)...min(spaces.count - 1, index + 1)]
-        var required = Set(neighbors.map { BrowserSpaceRuntimeAssignment(space: $0) })
+        var required = Set([BrowserSpaceRuntimeAssignment(space: spaces[index])])
         if let extra, let key = assignment(for: extra) { required.insert(key) }
         let spare = spaces.enumerated().filter {
             let key = BrowserSpaceRuntimeAssignment(space: $0.element)

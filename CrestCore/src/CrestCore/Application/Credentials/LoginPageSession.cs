@@ -149,7 +149,7 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
 
     /// Records use only after the host confirms the login reached the same live document.
     internal LoginVaultStatus ConfirmFill(LoginPageContext context, LoginVaultRevision version) {
-        lock (app.Gate) {
+        using (new CrestApp.PasswordEdit(app, vault)) {
             if (Scope(context, CredentialUse.Fill) is not { } scope || !scope.Owners.Contains(version.Owner))
                 return LoginVaultStatus.StaleRevision;
             var status = vault.RecordFill(version, scope.Origin, Seconds(app.Clock.Now));
@@ -255,7 +255,7 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
 
     internal LoginVaultStatus Save(LoginPageContext context, CredentialFormFacts facts, Guid handle,
         CancellationToken cancellation = default) {
-        lock (app.Gate) {
+        using (new CrestApp.PasswordEdit(app, vault)) {
             if (submission is not { Offer: { } offer } current) return LoginVaultStatus.StaleRevision;
             try {
                 if (!context.HasTrustedInput || offer.Handle != handle || offer.DocumentId != context.Frame.Id

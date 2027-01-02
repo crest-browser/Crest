@@ -1,11 +1,4 @@
-import {
-    PagePhase,
-    SidebarChromeLabel,
-    type SidebarTabAction,
-    TabPlacement,
-    type TabState,
-    TextFormat,
-} from "@crest/contracts";
+import { SidebarChromeLabel, type SidebarTabAction, TabPlacement, type TabState, TextFormat } from "@crest/contracts";
 
 import { SpecialKey } from "../../core/SpecialKey";
 import type { Session } from "../../Session";
@@ -65,15 +58,12 @@ export class TabRowModel {
 
     /** Whether the tab's page is resident or live in the engine. */
     public get loaded(): boolean {
-        if (this.source.resident) return true;
-        const id = this.source.pageId;
-        return id !== null && this.session.state.pages.get(id)?.phase === PagePhase.live;
+        return this.source.resident || this.session.isPageLive(this.source.pageId);
     }
 
     /** Whether the tab's page is currently loading. */
     public get loading(): boolean {
-        const id = this.source.pageId;
-        return id !== null && this.session.state.pages.get(id)?.live.isLoading === true;
+        return this.session.isPageLoading(this.source.pageId);
     }
 
     /** The scaled icon size in CSS pixels for this row. */

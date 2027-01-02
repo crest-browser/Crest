@@ -10,9 +10,18 @@ internal sealed partial class Device {
     #region Variables
 
     private ShortcutOverrides shortcuts = ShortcutOverrides.None;
-    internal ShortcutOverrides ShortcutOverrides { get => shortcuts; set => shortcuts = value; }
+    internal ShortcutOverrides ShortcutOverrides {
+        get => shortcuts;
+        set {
+            shortcuts = value;
+            ShortcutRevision++;
+        }
+    }
+    /// A confirmation applies only to the choices, defaults and offered commands the person saw.
+    internal int ShortcutRevision { get; private set; }
     /// Which way the platform says its interface reads.
     private InterfaceLayoutDirection layoutDirection = InterfaceLayoutDirection.LeftToRight;
+    private IReadOnlyList<SidebarShortcut>? sidebarShortcuts;
 
     #endregion
 
@@ -28,7 +37,7 @@ internal sealed partial class Device {
             var revised = revise(shortcuts, ShortcutCatalog(turn.Offered));
             if (revised.SameAs(shortcuts)) return;
             var before = Shortcuts(turn.Offered);
-            shortcuts = revised;
+            ShortcutOverrides = revised;
             storage?.EnqueueDevice(Records());
             PublishShortcuts(turn, before);
         }
@@ -38,9 +47,12 @@ internal sealed partial class Device {
     /// publishes the bindings when that changed any of them.
     internal void ReadShortcuts(CoreTurn turn, InterfaceLayoutDirection direction) {
         lock (gate) {
-            var before = Shortcuts(turn.Offered);
+            if (layoutDirection == direction) return;
             layoutDirection = direction;
-            PublishShortcuts(turn, before);
+            ShortcutRevision++;
+            sidebarShortcuts = null;
+            // The selection's arrows turn even when every command is unbound.
+            turn.Changes.Publish(Shortcuts(turn.Offered));
         }
     }
 
@@ -61,7 +73,9 @@ internal sealed partial class Device {
         lock (gate) {
             var previous = Shortcuts(before);
             var next = Shortcuts(offered);
-            return next.Bindings.SequenceEqual(previous.Bindings) ? null : next;
+            if (next.Bindings.SequenceEqual(previous.Bindings)) return null;
+            ShortcutRevision++;
+            return next;
         }
     }
 
@@ -71,22 +85,19 @@ internal sealed partial class Device {
     internal ShortcutsChanged Shortcuts(IReadOnlyList<BrowserCommand> offered) {
         var catalog = ShortcutCatalog(offered);
         return new(shortcuts.Bindings(ShortcutCatalog([.. offered.Where(command => command.OffersInShortcuts)])), shortcuts.Numbered(catalog),
-            shortcuts.Fixed(catalog), shortcuts.IsCustomized);
+            shortcuts.Fixed(catalog), shortcuts.IsCustomized, sidebarShortcuts ??= SidebarShortcut.For(platform, layoutDirection));
     }
 
-    /// Who answers to `keys` over `offered`. Takes the device lock.
-    internal ShortcutHolders ShortcutHolders(KeyCombination keys, IReadOnlyList<BrowserCommand> offered) {
-        var caps = KeyCap.Of(keys, platform);
-        if (ShortcutChord.Usable(keys, platform) is not { } chord) return new(caps, [], Fixed: null);
-        IReadOnlyList<ShortcutBinding> bindings;
-        lock (gate) bindings = Shortcuts(offered).Bindings;
-        IReadOnlyList<BrowserCommand> Answering(Func<ShortcutBinding, bool> answers) =>
-            [.. bindings.Where(answers).Select(binding => binding.Command)];
+    /// Match primary chords before alternates, then include any system shortcut still in effect.
+    internal ShortcutMatches FindShortcuts(KeyCombination keys, ShortcutsChanged shown) {
+        if (ShortcutChord.Usable(keys, platform) is not { } chord) return new([], []);
+        List<CommandMatch> Answering(Func<ShortcutBinding, bool> answers) =>
+            [.. shown.Bindings.Where(answers).Select(binding => new CommandMatch(binding.Command, null))];
         bool IsChord(KeyCombination? held) => held is not null && ShortcutChord.Of(held) == chord;
         var holders = Answering(binding => IsChord(binding.Keys));
         if (holders.Count == 0) holders = Answering(binding => binding.Alternates.Any(alternate => IsChord(alternate.Keys)));
         var kept = FixedShortcut.Holding(chord, platform);
-        return new(caps, holders, kept is { GivesWay: true } && holders.Count > 0 ? null : kept);
+        return new(holders, kept is null || kept.GivesWay && holders.Count > 0 ? [] : [kept]);
     }
 
     /// The chord `keys` spell, `InvalidShortcut` for keys that can never be

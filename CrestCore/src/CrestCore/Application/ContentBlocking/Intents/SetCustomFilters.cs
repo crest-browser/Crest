@@ -6,6 +6,12 @@ namespace CrestCore.Contracts;
 /// that blocks applies beside the lists. Refused for filters longer than the
 /// core keeps.
 public sealed record SetCustomFilters(string Text) : FilterSubscriptionIntent {
+    #region Static Variables
+
+    public const int MaximumTextBytes = Device.MaximumCustomFiltersBytes;
+
+    #endregion
+
     #region Actions - Content blocking
 
     internal override bool Apply(Device device) => device.SetCustomFilters(Text);

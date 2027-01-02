@@ -2,26 +2,24 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// The sidebar tab row's trailing control and middle-click action, as
-/// BrowserSidebarTabTrailingControl and BrowserTabMiddleClickAction offer them.
+/// A sidebar row's dismissal, offered by its placement and checked again on use.
 public sealed class SidebarTabAction {
     #region Static Variables
 
+    /// Keep a second click on Unload from deleting the tab it just put away.
+    public const int DeleteHoldMilliseconds = 600;
+
     public static readonly SidebarTabAction Close = new(name: "close", "xmark", MenuLabel.CloseTab,
-        SidebarChromeLabel.CloseNamedTab, offers: (tab, _, _) => !tab.Placement.IsDurable,
-        showsButton: _ => true, takesMiddleClick: true,
+        SidebarChromeLabel.CloseNamedTab,
         intent: (space, window, tab) => new CloseTab(space.WorkspaceId, window, space.Space.Id, tab.Id),
         command: BrowserCommand.CloseTabOrWindow);
 
     public static readonly SidebarTabAction Unload = new(name: "unload", "minus", MenuLabel.UnloadTab,
-        SidebarChromeLabel.UnloadNamedTab, offers: (tab, loaded, _) => tab.Placement.IsDurable && loaded,
-        showsButton: tab => tab.Placement == TabPlacement.Saved, takesMiddleClick: true,
+        SidebarChromeLabel.UnloadNamedTab,
         intent: (space, window, tab) => new PutAwayTabs(space.WorkspaceId, window, space.Space.Id, [tab.Id]));
 
     public static readonly SidebarTabAction Delete = new(name: "delete", "xmark", MenuLabel.DeleteTab,
         SidebarChromeLabel.DeleteNamedTab,
-        offers: (tab, loaded, preferences) => tab.Placement == TabPlacement.Saved && !loaded && !preferences.UnloadedSavedTabsStay,
-        showsButton: _ => true, takesMiddleClick: false,
         intent: (space, window, tab) => new DeleteTab(space.WorkspaceId, window, space.Space.Id, tab.Id));
 
     public static IReadOnlyList<SidebarTabAction> All { get; } = [Close, Unload, Delete];
@@ -45,9 +43,6 @@ public sealed class SidebarTabAction {
     /// The command that does the same to the tab the window shows, or null for one no command does.
     public BrowserCommand? Command { get; }
 
-    private readonly Func<TabState, bool, AppPreferences, bool> offers;
-    private readonly Func<TabState, bool> showsButton;
-    private readonly bool takesMiddleClick;
     private readonly Func<MenuSpace, Guid, TabState, SessionIntent> intent;
 
     #endregion
@@ -55,16 +50,12 @@ public sealed class SidebarTabAction {
     #region Constructors
 
     private SidebarTabAction(string name, string symbol, MenuLabel tooltip, SidebarChromeLabel accessibleLabel,
-        Func<TabState, bool, AppPreferences, bool> offers, Func<TabState, bool> showsButton, bool takesMiddleClick,
         Func<MenuSpace, Guid, TabState, SessionIntent> intent,
         BrowserCommand? command = null) {
         Name = name;
         Symbol = symbol;
         Tooltip = tooltip;
         AccessibleLabel = accessibleLabel;
-        this.offers = offers;
-        this.showsButton = showsButton;
-        this.takesMiddleClick = takesMiddleClick;
         this.intent = intent;
         Command = command;
     }
@@ -73,18 +64,11 @@ public sealed class SidebarTabAction {
 
     #region Actions - Offering
 
-    /// The action a tab offers given its residency and the app's preferences.
-    internal static SidebarTabAction? Offered(TabState tab, bool loaded, AppPreferences preferences) =>
-        All.FirstOrDefault(action => action.offers(tab, loaded, preferences));
-
-    internal SidebarTabAction? Button(TabState tab) => showsButton(tab) ? this : null;
-
-    internal SidebarTabAction? MiddleClick() => takesMiddleClick ? this : null;
-
     /// Rechecks the action against the current tab before applying it.
     internal void Run(CommandTurn turn, MenuSpace space, Guid windowId, TabState tab, bool loaded, bool middleClick) {
-        if (!(middleClick ? takesMiddleClick : showsButton(tab))
-            || !offers(tab, loaded, space.Workspace.Preferences(space.Session))) return;
+        var offered = middleClick ? tab.Placement.MiddleClick(loaded)
+            : tab.Placement.Button(loaded, space.Workspace.Preferences(space.Session).UnloadedSavedTabsStay);
+        if (offered != this) return;
         turn.TryCommit(intent(space, windowId, tab), announces: false);
     }
 

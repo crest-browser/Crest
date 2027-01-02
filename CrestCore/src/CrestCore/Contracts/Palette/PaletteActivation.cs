@@ -11,7 +11,7 @@ internal sealed class PaletteActivation {
 
     /// Shows a live tab.
     public static readonly PaletteActivation SwitchesToTab = new((projection, row, remember) =>
-            PaletteProjection.Primary(new PaletteCommitMove(projection.Commit(new PaletteTabTarget(row.TabId!.Value), remember))));
+            PaletteProjection.Primary(projection.Tab(row, remember)));
 
     /// Opens an address.
     public static readonly PaletteActivation OpensAddress = new((projection, row, remember) =>
@@ -35,7 +35,7 @@ internal sealed class PaletteActivation {
 
     /// Restores an archived tab.
     public static readonly PaletteActivation ReopensArchivedTab = new((projection, row, remember) =>
-            PaletteProjection.Primary(new PaletteCommitMove(projection.Commit(new PaletteArchiveTarget(row.SubjectId!.Value), remember))));
+            PaletteProjection.Primary(projection.Archive(row, remember)));
 
     /// Copies a literal calculation result.
     public static readonly PaletteActivation CopiesAnswer = new((projection, row, remember) =>
@@ -43,7 +43,7 @@ internal sealed class PaletteActivation {
 
     /// Narrows to the row’s scope.
     public static readonly PaletteActivation EntersScope = new((projection, row, remember) =>
-            PaletteProjection.Primary(PaletteProjection.Enter(row.Scope!, "")));
+            PaletteProjection.Primary(PaletteProjection.Enter(row.Scope!)));
 
     /// Asks the host to confirm an external application handoff.
     public static readonly PaletteActivation OpensExternalApplication = new((projection, row, _) =>

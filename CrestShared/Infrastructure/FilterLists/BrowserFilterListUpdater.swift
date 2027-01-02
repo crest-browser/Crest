@@ -1,15 +1,9 @@
 import Foundation
 import Synchronization
 
-/// Downloads the filter lists the core says are due, the catalog's and the ones
-/// the person added, and hands each one back to the core, which keeps it,
-/// converts it and decides when it is due again. The
-/// updater only fetches, with the validators the core gives, so a list that has
-/// not changed costs a conditional request. It asks when the app starts, every
-/// hour while it runs, and whenever the lists change, so a list the person adds
-/// or turns on arrives at once. It sends no cookies or stored credentials,
-/// follows redirects to https addresses alone, and stops a download that
-/// grows past what the core keeps.
+/// Downloads the lists the core schedules, using the validators the core
+/// provides, and reports each result. It sends no cookies or credentials,
+/// follows only HTTPS redirects and stops oversized downloads.
 @MainActor
 final class BrowserFilterListUpdater {
     // MARK: - Types
@@ -155,7 +149,6 @@ final class BrowserFilterListUpdater {
 
     // MARK: - Static Variables
 
-    private static let interval: Duration = .seconds(60 * 60)
     /// How long a list's server may go silent before the update gives up.
     private static let requestTimeout: TimeInterval = 60
     /// The most a list may hold, as the core keeps it.
@@ -164,7 +157,17 @@ final class BrowserFilterListUpdater {
     // MARK: - Variables
 
     private let core: CrestCore
-    private let session: URLSession
+    /// A launch with current copies needs no network session.
+    private lazy var session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = Self.requestTimeout
+        return URLSession(configuration: configuration)
+    }()
     private var schedule: Task<Void, Never>?
     private var isChecking = false
     /// Whether a check came in while one ran.
@@ -174,50 +177,21 @@ final class BrowserFilterListUpdater {
 
     init(core: CrestCore) {
         self.core = core
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpCookieAcceptPolicy = .never
-        configuration.httpShouldSetCookies = false
-        configuration.urlCredentialStorage = nil
-        configuration.urlCache = nil
-        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = Self.requestTimeout
-        session = URLSession(configuration: configuration)
     }
 
     // MARK: - Actions - Scheduling
 
-    /// Checks now, then every hour and whenever the lists or Super Copy
-    /// change, until the updater goes away.
+    /// Follows the schedule without claiming any of the downloads.
     func start() {
         guard schedule == nil else { return }
-        schedule = Task { [weak self] in
-            while !Task.isCancelled {
-                await self?.check()
-                try? await Task.sleep(for: Self.interval)
-            }
+        core.follow(NextFilterCheck(), owner: self) { [weak self] in
+            Task { @MainActor [weak self] in await self?.check() }
         }
-        checkWhenListsChange()
+        schedule = Task { [weak self] in await self?.check() }
     }
 
-    /// Checks again once the core's lists change, or Super Copy, which keeps
-    /// a list of its own, watching again first so a change during the check
-    /// is not missed. The core answers only what is due, so a change a
-    /// download made asks for nothing more.
-    private func checkWhenListsChange() {
-        withObservationTracking {
-            _ = core.state.filterLists
-            _ = core.state.linkPreferences?.cleansCopiedLinks
-        } onChange: { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self, self.schedule?.isCancelled == false else { return }
-                self.checkWhenListsChange()
-                await self.check()
-            }
-        }
-    }
-
-    /// Downloads each list due now, one at a time, and asks again when a check
-    /// came in meanwhile.
+    /// Downloads each list due now, one at a time, and checks for work
+    /// that came due while downloading before sleeping again.
     func check() async {
         guard !isChecking else {
             checksAgain = true
@@ -225,12 +199,27 @@ final class BrowserFilterListUpdater {
         }
         isChecking = true
         defer { isChecking = false }
+        var delay = FilterList.checkIntervalMilliseconds
         repeat {
             checksAgain = false
+            guard let next = try? core.query(NextFilterCheck()) else { break }
+            delay = next.delayMilliseconds
+            guard next.dueCount > 0 else { break }
             for fetch in (try? core.query(DueFilterDownloads())) ?? [] {
                 await download(fetch)
             }
         } while checksAgain
+
+        guard schedule != nil else { return }
+        schedule?.cancel()
+        schedule = Task { [weak self, delay] in
+            do {
+                try await Task.sleep(for: .milliseconds(delay))
+            } catch {
+                return
+            }
+            await self?.check()
+        }
     }
 
     // MARK: - Actions - Downloading

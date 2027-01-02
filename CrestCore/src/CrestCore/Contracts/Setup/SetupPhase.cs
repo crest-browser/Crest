@@ -8,7 +8,7 @@ public sealed class SetupPhase {
 
     /// Waiting on the person.
     public static readonly SetupPhase Idle = new(name: "idle", isBusy: false, holdsWalk: false);
-    /// Reading the current browser of the import queue, which the platform does.
+    /// The platform is reading the chosen browser.
     public static readonly SetupPhase Reading = new(name: "reading", isBusy: true, holdsWalk: false);
     /// Reviewing what a browser brought before importing it.
     public static readonly SetupPhase Reviewing = new(name: "reviewing", isBusy: false, holdsWalk: false);

@@ -15,9 +15,6 @@ internal sealed record StoragePart(string Name) {
 
     #region Variables
 
-    /// Whether this part holds one Space's history.
-    public bool IsHistory => Name.StartsWith(HistoryPrefix, StringComparison.Ordinal);
-
     #endregion
 
     #region Actions - Naming

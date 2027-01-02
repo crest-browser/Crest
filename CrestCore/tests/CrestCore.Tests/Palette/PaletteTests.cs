@@ -49,9 +49,9 @@ public sealed class PaletteTests {
             Assert.Null(locked.Continuation);
             Assert.Null(locked.SuggestionAddress);
         }
-        Assert.Null(Asked("$yt cats").Entry);
+        Assert.Null(Asked("$yt cats").Search);
         Assert.Empty(Asked("yt").ProviderChips);
-        Assert.IsType<PaletteScopeMove>(Asked("@spaces work").Entry);
+        Assert.Equal(PaletteScope.Spaces, Asked("@spaces work").Search?.Scope);
 
         Unlock(device.Send, device.Workspace, identity.Space);
         Assert.Contains(Asked("reading").Groups, group => group.Section == PaletteSection.Saved);

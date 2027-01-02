@@ -22,8 +22,8 @@ import { SpaceAccess } from "../spaces/SpaceAccess";
 import type { Choice } from "./controls";
 import { SettingsScrollPosition } from "./controls/SettingsScrollPosition";
 import type { SettingsNavigation } from "./SettingsNavigation.svelte";
-import { SettingsPageModel } from "./SettingsPageModel.svelte";
 import { WindowSettings } from "./WindowSettings";
+import { WindowSettingsPage } from "./WindowSettingsPage.svelte";
 
 // #region Types
 
@@ -187,7 +187,7 @@ export class SpacePageModel {
     );
 
     /** Identifies the currently drawn scrolling page. */
-    public readonly scrollKey = $derived(`${this.space.id}:${this.tab.name}`);
+    public readonly scrollKey = $derived(`${this.space.id}:${this.space.profileId}:${this.tab.name}`);
 
     /** Associates the current scrolling page with its remembered position. */
     public readonly scroll: ReturnType<typeof SettingsScrollPosition.binding> = $derived.by(() =>
@@ -201,7 +201,7 @@ export class SpacePageModel {
     public readonly column = $derived(this.showsAppearance ? "settings-column wide" : "settings-column");
 
     /** The core question for the selected tab when it has a described page. */
-    public readonly question = $derived(SettingsPageModel.spaceTabQuestion(this.session, this.tab, this.space.id));
+    public readonly question = $derived(WindowSettingsPage.spaceTabQuestion(this.session, this.tab, this.space.id));
 
     // #endregion
 

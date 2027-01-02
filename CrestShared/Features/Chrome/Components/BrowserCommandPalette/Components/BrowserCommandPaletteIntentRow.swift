@@ -5,7 +5,7 @@ import SwiftUI
 /// address. It shows larger, and its end says where Return opens it.
 struct BrowserCommandPaletteIntentRow: View, Equatable {
     let model: BrowserCommandPaletteModel
-    let item: BrowserCommandPaletteItem
+    let item: PaletteRankedRow
     var isSelected = false
     var selectedOpening: PaletteOpening = .here
 

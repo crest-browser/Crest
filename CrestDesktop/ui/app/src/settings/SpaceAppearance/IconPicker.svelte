@@ -48,13 +48,13 @@
                 <div class="forge-starter-group">
                     <h4 class="forge-caps">{style.title}</h4>
                     <div class="forge-gallery">
-                        {#each picker.houses(style) as tile (tile.house.name)}
+                        {#each picker.crests(style) as tile (tile.house.name)}
                             <ChoiceTile
                                 title={tile.house.title}
-                                selected={picker.wears(tile.house)}
-                                onChoose={() => picker.apply(tile.house)}
+                                selected={tile.isWorn}
+                                onChoose={() => picker.apply(tile)}
                             >
-                                <SpaceCrestIcon branding={tile.house.look} paint={tile.paint} size={56} />
+                                <SpaceCrestIcon branding={tile.preview.look} paint={tile.preview.paint} size={56} />
                             </ChoiceTile>
                         {/each}
                     </div>

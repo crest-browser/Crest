@@ -41,6 +41,12 @@ export class DesignStylesheet {
 
     // #region Actions - Formatting
 
+    /** Installs the same generated palette and metrics in a window or an embedded page. */
+    public install(): void {
+        for (const [name, value] of Object.entries(this.variables()))
+            document.documentElement.style.setProperty(name, value);
+    }
+
     /** Every token as a CSS custom property, for styles that do not read the values in script. */
     public variables(): Record<string, string> {
         const result: Record<string, string> = {};

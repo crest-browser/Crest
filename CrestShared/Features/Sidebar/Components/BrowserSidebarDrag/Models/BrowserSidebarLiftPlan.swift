@@ -9,6 +9,8 @@ import Foundation
 struct BrowserSidebarLiftPlan: Equatable, Sendable {
     // MARK: - Variables
 
+    let source: SidebarLiftSource
+    let rows: Set<BrowserSidebarReorderItemID>
     let selection: TabSelection
     let selectionRevision: Int?
     /// Every list, Space and open tab the lift may reach, and whether it may
@@ -24,10 +26,12 @@ struct BrowserSidebarLiftPlan: Equatable, Sendable {
 
     /// The plan for a lift in `browser`'s window.
     @MainActor
-    init(selection: TabSelection, targets: DropTargetList, selectionRevision: Int?, browser: BrowserStore) {
-        self.selection = selection
+    init(source: SidebarLiftSource, prepared: PreparedSidebarLift, selectionRevision: Int?, browser: BrowserStore) {
+        self.source = source
+        rows = Set(prepared.rows.map(BrowserSidebarReorderItemID.init))
+        selection = prepared.picks.selection
         self.selectionRevision = selectionRevision
-        self.targets = targets
+        targets = prepared.targets
         core = browser.core
         workspaceID = browser.family.workspaceID
         windowID = browser.windowID
@@ -42,7 +46,7 @@ struct BrowserSidebarLiftPlan: Equatable, Sendable {
         arrangement: CarryArrangement? = nil
     ) -> CarryLift {
         CarryLift(
-            item: item.carried, spaceID: item.spaceAssignment.spaceID, section: section.carrySection, holder: holder,
+            item: source.item, spaceID: item.spaceAssignment.spaceID, section: section.carrySection, holder: holder,
             arrangement: arrangement ?? section.arrangement, picks: item.selection?.selected, selection: selection,
             targets: targets)
     }
@@ -64,6 +68,6 @@ struct BrowserSidebarLiftPlan: Equatable, Sendable {
     // MARK: - Actions - Equality
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.selection == rhs.selection && lhs.targets == rhs.targets
+        lhs.source == rhs.source && lhs.selection == rhs.selection && lhs.targets == rhs.targets
     }
 }

@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { ArtworkEditorLabel, Catalog, SetupButton } from "@crest/contracts";
+
     import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { symbolNames } from "../../symbols";
@@ -20,6 +22,7 @@
         inline?: boolean;
     } = $props();
 
+    const searchTitle = Catalog.text("Search symbols");
     let query = $state("");
     const words = $derived(
         query
@@ -33,15 +36,15 @@
 <div class={`symbol-picker${inline ? " inline" : ""}`}>
     {#if !inline}
         <div class="picker-header">
-            <span class="picker-title">SF Symbols</span>
-            <button type="button" class="symbol-picker-done" onclick={onDone}>Done</button>
+            <span class="picker-title">{ArtworkEditorLabel.systemSymbols.text}</span>
+            <button type="button" class="symbol-picker-done" onclick={onDone}>{SetupButton.done.title}</button>
         </div>
     {/if}
     <!-- svelte-ignore a11y_autofocus -->
     <input
         class={inline ? "settings-text-field symbol-picker-search" : "emoji-field"}
-        placeholder="Search symbols"
-        aria-label="Search symbols"
+        placeholder={searchTitle}
+        aria-label={searchTitle}
         bind:value={query}
         autofocus={!inline}
     />
@@ -59,5 +62,5 @@
             </button>
         {/each}
     </div>
-    <span class="symbol-count">{shown.length} symbols</span>
+    <span class="symbol-count">{Catalog.text("%lld symbols", shown.length)}</span>
 </div>

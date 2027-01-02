@@ -123,7 +123,7 @@ struct SpaceSidebarBrowsingContent: View {
     private func part(_ piece: LayoutPiece, _ listContext: BrowserSidebarListContext, hasPinnedTabs: Bool)
         -> some View
     {
-        switch BrowserLayoutRole(piece.kind.role) {
+        switch piece.kind.role.member {
         case .pinnedTiles:
             // The pins stand in the sidebar's rows, as many as the piece's
             // rows hold, or every pin while it grows; the layout editor
@@ -231,7 +231,7 @@ struct SpaceSidebarBrowsingContent: View {
         BrowserTabSelectionMonitor(
             browser: browser, spaceAccess: spaceAccess,
             assignment: BrowserSpaceRuntimeAssignment(space: space), activate: activate,
-            auxiliaryClick: { BrowserTabMiddleClickAction.perform(on: $0, in: listContext) }, actsAsShown: actsAsShown,
+            auxiliaryClick: listContext.middleClick, actsAsShown: actsAsShown,
             ownsFocus: browser.tabMultiSelection.isEngaged && browser.tabMultiSelection.ownsKeyboardFocus)
     }
 
@@ -239,11 +239,13 @@ struct SpaceSidebarBrowsingContent: View {
     /// rows act through.
     private var listContext: BrowserSidebarListContext? {
         guard let window = browser.windowModel else { return nil }
+        let assignment = BrowserSpaceRuntimeAssignment(space: space)
         return BrowserSidebarListContext(
             space: space, window: window, favicons: browser.core.state.favicons, browser: browser,
             spaceAccess: spaceAccess, pageAccess: pageAccess, tabActions: tabActions, capabilities: capabilities,
             promotionNamespaces: [.current: tabPromotionNamespace], select: activate,
-            restoreSavedLocation: restoreSavedLocation, actsAsShown: actsAsShown, alwaysShowsSavedTabs: !showsTitle,
+            restoreSavedLocation: { browser.showSavedAddress($0, in: assignment) },
+            actsAsShown: actsAsShown, alwaysShowsSavedTabs: !showsTitle,
             offersTitleMenu: !showsTitle)
     }
 
@@ -281,23 +283,5 @@ struct SpaceSidebarBrowsingContent: View {
         guard actsAsShown, browser.selectedSpaceID != space.id else { return true }
         browser.selectSpace(space.id)
         return browser.selectedSpaceID == space.id
-    }
-
-    private func restoreSavedLocation(_ tabID: UUID) {
-        BrowserSavedLocationRestoreAction(
-            browser: browser, pages: pages, spaceAccess: spaceAccess,
-            show: { assignment in
-                guard bringUpSpace() else { return nil }
-                browser.selectTab(assignment.tabID)
-                pages.select()
-                return pages.activePage(matching: assignment)
-            }
-        ).perform(
-            BrowserTabRuntimeAssignment(
-                tabID: tabID,
-                spaceID: space.id,
-                profileID: space.profileID
-            )
-        )
     }
 }

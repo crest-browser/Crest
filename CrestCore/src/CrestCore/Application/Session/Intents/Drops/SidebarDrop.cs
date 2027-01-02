@@ -34,8 +34,11 @@ public abstract record SidebarDrop(Guid WorkspaceId, Guid WindowId, Guid SpaceId
     #region Actions - Session
 
     /// A drop commits the edit it decides, from the same basis.
-    internal sealed override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
-        var edit = Committed(workspace.Lifting(turn.Basis, WindowId, SpaceId, Selection), turn.Ids).Edit(workspace, turn);
+    internal sealed override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) =>
+        Edit(workspace, turn, workspace.Lifting(turn.Basis, WindowId, SpaceId, Selection));
+
+    internal SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn, NativeSessionAuthority.Lift lift) {
+        var edit = Committed(lift, turn.Ids).Edit(workspace, turn);
         return edit is not null && DropStaging is { } staging ? edit with { Staging = staging } : edit;
     }
 

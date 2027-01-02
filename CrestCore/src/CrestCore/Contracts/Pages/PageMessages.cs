@@ -4,10 +4,6 @@ namespace CrestCore.Contracts;
 
 #region Queries
 
-/// Whether returning a tab to its saved address would take it or its page
-/// somewhere else.
-public sealed record SavedAddressReturn(bool ChangesPage);
-
 /// What a page surface shows.
 public sealed record PagePresented(PagePresentation Presentation);
 
@@ -29,6 +25,13 @@ public sealed record SiteZoomPreference(string? Host, double? Factor);
 #endregion
 
 #region Changes
+
+/// The page owner of this window can now let these views go. Their Peeks
+/// agreed to close and their tabs stay in the sidebar.
+public sealed record TabPagesUnloadRequested(Guid WorkspaceId, Guid WindowId, Guid SpaceId, IReadOnlyList<Guid> TabIds) : Change;
+
+/// The page owner of this window should restore this tab without selecting it.
+public sealed record TabPageLoadRequested(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId) : Change;
 
 /// The core recorded a page's finished navigation to `Url` in a Space: the
 /// tab that owns the page, when it has one, shows the address and the page's

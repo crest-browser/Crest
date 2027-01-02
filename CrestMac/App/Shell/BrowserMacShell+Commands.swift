@@ -73,11 +73,7 @@ extension BrowserMacShell {
             if stage.viewSeesFirst, application.shortcuts.yieldsToTextEditing(command) { return false }
             if stage.pageSeesFirst, !runsBeforePage(command, pressed: event, shortcut: shortcut) { return false }
             if event.isARepeat, !application.shortcuts.repeatsWhileHeld(command) { return true }
-            if let direction = command.recentTabDirection,
-                recentTabSwitcher.begin(direction: RecentTabSwitchDirection(direction))
-            {
-                return true
-            }
+            if command.recentTabDirection != nil, recentTabSwitcher.begin(command) { return true }
             perform(command, fromKeys: true)
             return true
         }

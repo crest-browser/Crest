@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import { type HouseTilePaint, type SpaceHouse, type SpaceHouseStyle, SpaceIconStyle } from "@crest/contracts";
+import { type SpaceHouseStyle, SpaceIconStyle, type StarterCrestTile } from "@crest/contracts";
 
 import { EmojiIcon } from "../../appearance/EmojiIcon";
 import type { Choice } from "../controls";
@@ -106,19 +106,14 @@ export class SpaceIconPickerModel {
 
     // #region Actions - Houses
 
-    /** The core's gallery tiles for one style. */
-    public houses(style: SpaceHouseStyle): readonly HouseTilePaint[] {
-        return this.props.editor.tiles.houses.filter((tile) => tile.house.style === style);
+    /** The houses' crests of one style, each in the Space's colors. */
+    public crests(style: SpaceHouseStyle): readonly StarterCrestTile[] {
+        return this.props.editor.starterCrests.filter((tile) => tile.house.style === style);
     }
 
-    /** Whether the core says the look wears this house. */
-    public wears(house: SpaceHouse): boolean {
-        return this.props.editor.choices?.wornHouse === house;
-    }
-
-    /** Applies the starter house the person selected. */
-    public apply(house: SpaceHouse): void {
-        this.props.editor.applyHouse(house);
+    /** Gives the Space the chosen crest and leaves its colors alone. */
+    public apply(tile: StarterCrestTile): void {
+        this.props.editor.edit(tile.edit);
     }
 
     // #endregion

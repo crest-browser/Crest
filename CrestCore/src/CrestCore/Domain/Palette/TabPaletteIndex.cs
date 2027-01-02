@@ -47,10 +47,9 @@ internal sealed class TabPaletteIndex {
     private string?[] Places(Func<TabState, string?> address) =>
         [.. tabs.Select(tab => address(tab) is { } url ? PaletteMemory.Place(url) : null)];
 
-    public string? TabAddress(Guid tabId) {
-        tabsById ??= tabs.ToDictionary(tab => tab.Id);
-        return tabsById.TryGetValue(tabId, out var found) ? found.SavedAddress ?? found.Url : null;
-    }
+    internal TabState? Tab(Guid tabId) => (tabsById ??= tabs.ToDictionary(tab => tab.Id)).GetValueOrDefault(tabId);
+
+    public string? TabAddress(Guid tabId) => Tab(tabId) is { } tab ? tab.SavedAddress ?? tab.Url : null;
 
     #endregion
 

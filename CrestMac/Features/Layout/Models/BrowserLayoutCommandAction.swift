@@ -41,7 +41,7 @@ import SwiftUI
         self.init(
             command: reading?.runs ?? command, title: reading?.menuTitle ?? String(localized: part.title),
             symbol: reading?.runs?.symbol ?? context.plan.symbol(of: part),
-            isEnabled: Self.isReady(command, in: context, for: commands.actions), isOn: reading?.isMarked == true
+            isEnabled: Self.availability(command, reading: reading, in: context).canRun, isOn: reading?.isMarked == true
         ) {
             commands.actions.perform(command, from: origin)
         }
@@ -61,24 +61,27 @@ import SwiftUI
 
     // MARK: - Actions - Availability
 
-    /// Whether the button for `command` answers a press in the window
-    /// `context` draws. The Extensions button lists them itself, without the
-    /// page the command opens its list over, and Downloads needs the
-    /// sidebar's place to open in.
-    static func isReady(
-        _ command: BrowserCommand, in context: BrowserLayoutPieceContext, for actions: BrowserCommandActions
-    ) -> Bool {
-        guard command != .listExtensions else { return context.listsExtensions }
-        return actions.canPerform(command)
-            && (command != .showDownloads || context.model.showsUtilityPane(in: context.plan))
+    /// The core supplies readiness. Only the window can say whether its
+    /// native list or pane has somewhere to open.
+    private static func availability(
+        _ command: BrowserCommand, reading: CommandReading?, in context: BrowserLayoutPieceContext
+    ) -> CommandAvailability {
+        let view = command.button?.view
+        let state = reading?.availability ?? .waiting
+        if view?.listsExtensions == true {
+            if context.listsExtensions { return .ready }
+            return state.canRun ? .waiting : state
+        }
+        if state.canRun && view?.needsUtilityPane == true && !context.model.showsUtilityPane(in: context.plan) {
+            return .waiting
+        }
+        return state
     }
 
-    /// Whether the button for `command` can't run now but may in a moment,
-    /// where one set to hide leaves its row. One the page's engine never runs
-    /// stays, dimmed.
-    static func waits(
+    /// The same reading enables a button and decides whether it waits.
+    static func availability(
         _ command: BrowserCommand, in context: BrowserLayoutPieceContext, for actions: BrowserCommandActions
-    ) -> Bool {
-        !isReady(command, in: context, for: actions) && actions.reading(of: command)?.obstacleLasts != true
+    ) -> CommandAvailability {
+        availability(command, reading: actions.reading(of: command), in: context)
     }
 }

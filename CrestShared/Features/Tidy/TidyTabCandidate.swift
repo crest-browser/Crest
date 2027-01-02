@@ -28,12 +28,12 @@ struct TidyTabCandidate: Equatable, Sendable {
 
     // MARK: - Variables
 
-    let tabID: UUID
-    let pageTitle: String
+    /// The whole page for the core's check when Tidy finishes.
+    let page: TidyPage
     let host: String
     let path: String
-    /// The tab's whole address, which the model never reads.
-    private let address: String
+    var tabID: UUID { page.tabID }
+    var pageTitle: String { page.title }
 
     /// The one line the model reads for this tab: its title, host and path.
     var modelDescription: String { "\(pageTitle) — \(host)\(path)" }
@@ -83,14 +83,11 @@ struct TidyTabCandidate: Equatable, Sendable {
 
     // MARK: - Initializers
 
-    /// The candidate for a tab showing `address`, which the model reads for
-    /// its host and path only. Nil for an address with no host.
-    init?(tabID: UUID, pageTitle: String, address: URL) {
-        guard let host = address.host() else { return nil }
-        self.tabID = tabID
-        self.pageTitle = pageTitle
+    /// Read only the host and path of the address for the model.
+    init?(_ page: TidyPage) {
+        guard let address = URL(string: page.address), let host = address.host() else { return nil }
+        self.page = page
         self.host = host
         self.path = address.path()
-        self.address = address.absoluteString
     }
 }

@@ -30,10 +30,7 @@ final class BrowserSpaceSettingsPresentationState {
         _ destination: BrowserSettingsDestination,
         assignment: BrowserSpaceRuntimeAssignment
     ) {
-        let request: any BrowserSettingsRequest =
-            BrowserSpaceSettingsTab.holding(destination).map { BrowserSettingsSpaceRequest(tab: $0) }
-            ?? BrowserSettingsDestinationRequest(destination: destination)
-        present(request, assignment: assignment)
+        present(BrowserSettingsDestinationRequest(destination: destination), assignment: assignment)
     }
 
     func present(

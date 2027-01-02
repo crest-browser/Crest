@@ -36,12 +36,6 @@ export interface WindowLayoutSource {
     readonly spaceCount: number;
 }
 
-/** Everything the placement depends on but the two lengths it holds between. */
-interface PlacedBy {
-    readonly layout: DeviceLayout;
-    readonly facts: WindowFacts;
-}
-
 // #endregion
 
 /**
@@ -70,7 +64,7 @@ export class WindowLayout {
     private readonly source: WindowLayoutSource;
     private readonly description: CoreAnswer<DescribeLayout>;
     private readonly answer: FrameAnswer<PlaceWindow>;
-    private asked: PlacedBy | null = null;
+    private readonly next = $derived.by(() => this.placedBy());
 
     /** What the core says of the layout wherever it stands, or null before it has. */
     public get described(): LayoutDescription | null {
@@ -84,7 +78,7 @@ export class WindowLayout {
 
     /** What the core places the layout by, or null before the window has a size. */
     public get facts(): WindowFacts | null {
-        return this.placedBy()?.facts ?? null;
+        return this.next?.facts ?? null;
     }
 
     /** Where the core stands the layout in the window, or null before it first answers. */
@@ -180,10 +174,10 @@ export class WindowLayout {
         this.description = new CoreAnswer(session, () =>
             source.layout ? DescribeLayout({ layout: source.layout }) : null,
         );
-        this.answer = new FrameAnswer(session, () => this.question());
+        this.answer = new FrameAnswer(session, () => this.next, WindowLayout.holds);
         $effect(() => {
-            const next = this.placedBy();
-            untrack(() => this.follow(next));
+            void this.next;
+            untrack(() => this.answer.ask());
         });
         $effect(() => () => this.answer.end());
     }
@@ -209,30 +203,18 @@ export class WindowLayout {
         return side.form.isRail ? side.depth : chosen;
     }
 
-    /** Asks for the placement `next` needs, unless the one shown holds at its widths. */
-    private follow(next: PlacedBy | null): void {
-        if (next && this.holds(next)) return;
-        this.asked = next;
-        this.answer.ask();
-    }
-
-    private question(): PlaceWindow | null {
-        const { asked } = this;
-        return asked && PlaceWindow(asked);
-    }
-
     /** Whether only the window's and its sidebar's widths moved since the shown placement, and not past its hold. */
-    private holds(next: PlacedBy): boolean {
-        const { asked, placement } = this;
-        if (!asked || !placement || asked.layout !== next.layout) return false;
+    private static holds(placement: WindowPlacement, asked: PlaceWindow, next: PlaceWindow): boolean {
+        if (asked.layout !== next.layout) return false;
         const { hold } = placement;
         const { facts } = next;
         const kept = asked.facts;
+        // Each range holds with the other width fixed.
+        if (facts.width !== kept.width && facts.sidebarWidth !== kept.sidebarWidth) return false;
         return (
-            facts.width >= hold.leastWidth &&
-            facts.width <= hold.mostWidth &&
-            facts.sidebarWidth >= hold.leastSidebar &&
-            facts.sidebarWidth <= hold.mostSidebar &&
+            (facts.width === kept.width || (facts.width > hold.leastWidth && facts.width < hold.mostWidth)) &&
+            (facts.sidebarWidth === kept.sidebarWidth ||
+                (facts.sidebarWidth > hold.leastSidebar && facts.sidebarWidth < hold.mostSidebar)) &&
             facts.height === kept.height &&
             facts.sidebarShown === kept.sidebarShown &&
             facts.sidebarDocked === kept.sidebarDocked &&
@@ -244,11 +226,11 @@ export class WindowLayout {
         );
     }
 
-    private placedBy(): PlacedBy | null {
+    private placedBy(): PlaceWindow | null {
         const { source, drawn } = this;
         const { width, height } = source;
         if (!drawn || width <= 0 || height <= 0) return null;
-        return {
+        return PlaceWindow({
             layout: drawn,
             facts: {
                 width,
@@ -261,7 +243,7 @@ export class WindowLayout {
                 drawing: this.drawing(),
                 isFullScreen: source.isFullScreen,
             },
-        };
+        });
     }
 
     private drawing(): LayoutDrawingFacts {

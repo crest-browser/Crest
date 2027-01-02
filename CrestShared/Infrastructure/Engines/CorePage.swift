@@ -68,23 +68,13 @@ final class CorePage {
         return try? core?.query(SavedSiteZoom(pageID: id, url: url.absoluteString))
     }
 
-    /// Has the core keep `factor` as the zoom of `url`'s site in the page's
-    /// profile, or none when nil. False when it refused.
-    func setSiteZoom(_ factor: Double?, for url: URL) -> Bool {
-        guard !isReleased, let core else { return false }
-        do {
-            _ = try core.send(SetSiteZoom(pageID: id, url: url.absoluteString, factor: factor))
-            return true
-        } catch {
-            Self.logger.debug("The core refused the site zoom: \(String(describing: error))")
-            return false
-        }
-    }
+    var defaultZoom: CGFloat { CGFloat(core?.state.pagePreferences.defaultZoom ?? PagePreferences.standardZoom) }
 
-    /// Calls `handler` with each site zoom a profile keeps that changed, for
-    /// as long as `owner` lives.
-    func followSiteZoom(_ owner: AnyObject, _ handler: @escaping @MainActor (SiteZoomChanged) -> Void) {
-        core?.follow(SiteZoomChanged.self, owner: owner, handler)
+    func followZoom(_ session: BrowserPageZoomSession) {
+        core?.follow(SiteZoomChanged.self, owner: session) { [weak session] in session?.siteZoomChanged($0) }
+        core?.follow(PagePreferencesChanged.self, owner: session) { [weak session] in
+            session?.defaultZoomChanged(CGFloat($0.preferences.defaultZoom))
+        }
     }
 
     // MARK: - Actions - Engines
@@ -169,6 +159,13 @@ final class CorePage {
                 "The core loaded nothing in page \(self.id, privacy: .public): \(String(describing: error))")
             return false
         }
+    }
+
+    /// The native view is attached and did not take over navigation.
+    /// The core checks the current owner and whether the page still needs a load.
+    func start(for tabID: UUID) {
+        guard !isReleased, let core else { return }
+        _ = try? core.send(StartTabPage(pageID: id, tabID: tabID))
     }
 
     /// Asks the core to load `url`, an address Crest already holds such as

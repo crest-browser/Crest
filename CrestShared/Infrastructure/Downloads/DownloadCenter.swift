@@ -78,21 +78,13 @@ final class BrowserDownloadCenter: NSObject {
 
     // MARK: - Actions - Records
 
-    func items(for profileID: UUID) -> [DownloadState] {
-        items.filter { $0.profileID == profileID }
-    }
-
-    func unacknowledgedItems(for profileID: UUID) -> [DownloadState] {
-        items.filter { $0.profileID == profileID && !$0.isAcknowledged }
-    }
-
     func item(_ itemID: UUID) -> DownloadState? {
         row(itemID)?.download
     }
 
     /// The download `itemID` as its row shows it.
     func row(_ itemID: UUID) -> DownloadRowPresentation? {
-        core.state.downloadRows.first { $0.download.id == itemID }
+        core.state.downloadRow(itemID)
     }
 
     /// What the file of the download `itemID` is, or a plain document for a
@@ -150,11 +142,6 @@ final class BrowserDownloadCenter: NSObject {
         }
     }
 
-    @discardableResult
-    func acknowledgeItems(for profileID: UUID) -> Int {
-        (try? core.send(AcknowledgeDownloads(profileID: profileID)))?.count ?? 0
-    }
-
     /// Opening or dragging away one file from the Library button acknowledges
     /// that download alone.
     func acknowledge(_ itemID: UUID) {
@@ -164,7 +151,11 @@ final class BrowserDownloadCenter: NSObject {
     /// What the Library button shows of `profileID`'s downloads: the new
     /// files it stacks, newest on top, and the downloads its list shows.
     func badge(for profileID: UUID) -> DownloadBadgeState? {
-        try? core.query(DownloadBadge(profileID: profileID))
+        if let cached = core.state.downloadBadges[profileID] { return cached.value }
+        guard let answer = try? core.query(DownloadBadge(profileID: profileID)) else { return nil }
+        let snapshot = CoreState.DownloadBadgeSnapshot(answer)
+        core.state.downloadBadges[profileID] = snapshot
+        return snapshot.value
     }
 
     /// Deletes the records of the Space `deletion` names. The core cancels and

@@ -196,7 +196,11 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         let capabilities = BrowserInteractionCapabilities()
 
         var unloadedTabIDs: [UUID] = []
-        browser.core.follow(TabPagePutAway.self, owner: browser) { unloadedTabIDs.append($0.tabID) }
+        let unloaded = expectation(description: "The moved tab's page was put away")
+        browser.core.follow(TabPagePutAway.self, owner: browser) {
+            unloadedTabIDs.append($0.tabID)
+            unloaded.fulfill()
+        }
         let pageAccess = BrowserSidebarPageAccess(
             containsResidentPage: { id in
                 id == folderTabID || id == collapsedFolderTabID || id == unfiledSavedTabID || id == currentTabID
@@ -273,11 +277,13 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         XCTAssertEqual(state.geometry.auxiliaryClickTabID(at: movedMid, in: assignment), unfiledSavedTabID)
         XCTAssertEqual(state.geometry.selectionItem(at: movedMid, in: assignment), .tab(unfiledSavedTabID))
 
-        // Running the middle-click action unloads the moved saved tab inside the folder.
-        let movedTab = try XCTUnwrap(liveSpace.tabs.model(unfiledSavedTabID))
-        let movedConfig = BrowserSidebarTabRowConfiguration(
-            tab: movedTab, context: listContext, isSelected: false, isLoaded: true, isSplitGroupMember: false)
-        BrowserTabMiddleClickAction(for: movedTab.placement).perform(on: movedConfig)
+        // The row's snapshot alone cannot authorize unloading a web page.
+        listContext.middleClick(unfiledSavedTabID)
+        XCTAssertTrue(unloadedTabIDs.isEmpty)
+        let page = try XCTUnwrap(browser.openWebKitPage(in: space.id, for: unfiledSavedTabID))
+        defer { page.core.release(keepingState: false) }
+        listContext.middleClick(unfiledSavedTabID)
+        wait(for: [unloaded], timeout: 5)
         XCTAssertEqual(unloadedTabIDs, [unfiledSavedTabID])
 
         // Expanding a collapsed folder resolves its tabs for auxiliary clicks.

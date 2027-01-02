@@ -68,7 +68,7 @@ extension BrowserMacAgents {
             sessionID: call.sessionID, tabID: tabID, command: command, context: context(of: page, in: browser),
             personAgreed: agreed)
         do {
-            try browser.commitCopying(running)
+            try browser.family.commit(running, from: browser)
         } catch {
             throw .rejected(error)
         }

@@ -16,7 +16,6 @@ struct BrowserLookAndFeelSidebarCrop: View {
 
     var space: BrowserSpaceAppearance?
 
-    private var pageZoom = BrowserDefaultPageZoomStore.shared
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -132,7 +131,9 @@ struct BrowserLookAndFeelSidebarCrop: View {
             showsBoundary: !appearance.borderless
         ) {
             VStack(spacing: 0) {
-                BrowserSettingsPagePreview(zoom: BrowserLookAndFeelPreviewMetrics.pageZoom * pageZoom.defaultZoom)
+                BrowserSettingsPagePreview(
+                    zoom: BrowserLookAndFeelPreviewMetrics.pageZoom
+                        * BrowserDeviceAppearanceStore.shared.defaultPageZoom)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

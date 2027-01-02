@@ -7,7 +7,13 @@ namespace CrestCore.Contracts;
 
 /// A topic Tidy found among a Space's loose open tabs: its name, in the app's
 /// language, and its tabs in sidebar order.
-public sealed record TidyTopic(string Title, IReadOnlyList<Guid> TabIds);
+public sealed record TidyTopic(string Title, IReadOnlyList<Guid> TabIds) {
+    #region Variables
+
+    internal bool HasEnoughTabs => TabIds.Count >= 2;
+
+    #endregion
+}
 
 #endregion
 
@@ -18,15 +24,20 @@ public sealed record TidyTopic(string Title, IReadOnlyList<Guid> TabIds);
 /// open tab outside every folder, group and split may be filed, each in one
 /// topic: refused with `TabCannotBeTidied` for any other tab and
 /// `TidyTopicNeedsTwoTabs` for a topic of fewer than two, and then nothing
-/// changes.
-public sealed record TidyTabs(Guid WorkspaceId, Guid SpaceId, IReadOnlyList<TidyTopic> Topics) : SessionIntent(WorkspaceId) {
+/// changes. A model that ran asynchronously sends its `Snapshot` so the edit
+/// first sets aside any pages that changed meanwhile.
+public sealed record TidyTabs(Guid WorkspaceId, Guid SpaceId, IReadOnlyList<TidyTopic> Topics, TidySnapshot? Snapshot = null)
+    : SessionIntent(WorkspaceId) {
     #region Actions - Session
 
-    internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) =>
-        workspace.Organizing(turn.Basis, SpaceId, SyncStaging.Creation, edited => {
-            RequireTidyableTabs(edited);
+    internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
+        if (workspace.IsPrivateBrowsing) throw new Rejected(new UnavailableWhilePrivate());
+        var topics = Snapshot?.Unchanged(Topics, workspace.Editable(turn.Basis, SpaceId)) ?? Topics;
+        if (topics.Count == 0) return null;
+        return workspace.Organizing(turn.Basis, SpaceId, SyncStaging.Creation, edited => {
+            RequireTidyableTabs(edited, topics);
             var groupsByName = new Dictionary<string, Guid>();
-            foreach (var topic in Topics) {
+            foreach (var topic in topics) {
                 var title = NativeSessionAuthority.FolderTitle(topic.Title);
                 var name = FolderState.MatchKey(title);
                 var isNew = false;
@@ -45,16 +56,15 @@ public sealed record TidyTabs(Guid WorkspaceId, Guid SpaceId, IReadOnlyList<Tidy
                 edited.FileTabs(topic.TabIds, TabPlacement.Current, groupId, turn.Now, isNew: isNew);
             }
         });
+    }
 
     /// Checks every topic before anything changes.
-    private void RequireTidyableTabs(BrowserTabCollection edited) {
+    private static void RequireTidyableTabs(BrowserTabCollection edited, IReadOnlyList<TidyTopic> topics) {
         var filedTabIds = new HashSet<Guid>();
-        foreach (var topic in Topics) {
-            if (topic.TabIds.Count < 2) throw new Rejected(new TidyTopicNeedsTwoTabs(topic.Title));
+        foreach (var topic in topics) {
+            if (!topic.HasEnoughTabs) throw new Rejected(new TidyTopicNeedsTwoTabs(topic.Title));
             foreach (var tabId in topic.TabIds) {
-                if (!filedTabIds.Add(tabId)) throw new Rejected(new TabCannotBeTidied(tabId));
-                var tab = edited.Tab(tabId);
-                if (tab.Placement != TabPlacement.Current || tab.FolderId is not null || tab.SplitGroupId is not null)
+                if (!filedTabIds.Add(tabId) || !edited.Tab(tabId).State.IsLooseWebPage)
                     throw new Rejected(new TabCannotBeTidied(tabId));
             }
         }

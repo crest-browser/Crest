@@ -14,7 +14,6 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../Session";
-import { SettingsRequests } from "../settings/SettingsRequests.svelte";
 import type { WindowSettings } from "../settings/WindowSettings";
 import type { HeldModifiers } from "../shell/HeldModifiers.svelte";
 import { HostWindow } from "../shell/HostWindow";
@@ -65,7 +64,6 @@ export class WindowPalette implements PaletteHost {
     private readonly clipboard: WindowClipboard;
     private readonly modifiers: HeldModifiers;
     private readonly window: HostWindow;
-    private opensNewTab: boolean;
     private startPageTabId: string | null = null;
 
     /** The handoff shared by the overlay and its address fields. */
@@ -124,7 +122,6 @@ export class WindowPalette implements PaletteHost {
         this.clipboard = clipboard;
         this.modifiers = modifiers;
         this.window = new HostWindow(session);
-        this.opensNewTab = false;
         this.morph = new PaletteMorph(session.appearance);
         $effect(() => this.dismissWhenMoved());
         $effect(() => this.dismissWhenLocked());
@@ -135,32 +132,25 @@ export class WindowPalette implements PaletteHost {
 
     // #region Actions - Opening
 
-    /** Opens the palette for a new tab, or puts away one open for a new tab, as New Tab does. */
-    public toggleNewTab(): void {
-        if (this.startPageTakesNewTab()) return;
-        if (this.model && this.opensNewTab) {
-            this.dismiss();
-            return;
-        }
-        this.openNewTab();
-    }
-
     /** Opens the palette on `address`, or selects everything in one already open on a location, as Open Location does. */
     public editLocation(address: string | null): void {
-        if (this.model && !this.opensNewTab && !this.morph.edit?.closing) this.model.selectForEditing();
+        if (this.model && !this.model.origin.surface.startsNewTab && !this.morph.edit?.closing)
+            this.model.selectForEditing();
         else this.openLocation(address);
     }
 
     /** Opens the palette with nothing typed, or gives a Start Page's own palette the keyboard. */
-    public openNewTab(): void {
-        if (this.startPageTakesNewTab()) return;
-        this.open(true, "");
+    public openNewTab(startPageId: string | null): void {
+        if (startPageId === null) return this.open(PaletteSurface.newTab, "");
+        if (this.contents.tabId !== startPageId) return;
+        this.dismiss();
+        this.startPageFocus = { tabId: startPageId, count: this.startPageFocus.count + 1 };
     }
 
     /** Opens the palette on the given address or that of the shown tab, or with nothing typed while the Space is locked. */
     public openLocation(address: string | null): void {
         const shown = address ?? this.contents.tab?.url ?? this.contents.page?.live.url ?? "";
-        this.open(false, this.isLocked ? "" : shown);
+        this.open(PaletteSurface.location, this.isLocked ? "" : shown);
     }
 
     /** Whether `active` gets the keyboard back: not a button that has it only from being pressed, as the address. */
@@ -171,14 +161,13 @@ export class WindowPalette implements PaletteHost {
     }
 
     /** A question already up is answered first, as a sheet holds the Mac's window. */
-    private open(opensNewTab: boolean, text: string): void {
+    private open(surface: PaletteSurface, text: string): void {
         const space = this.contents.space;
         if (!space || WindowQuestions.of(this.session)?.current) return;
         const active = document.activeElement;
         if (!this.model) this.returnFocus = WindowPalette.keepsKeyboard(active) ? active : null;
         this.morph.cancelEdit();
         this.model?.close();
-        this.opensNewTab = opensNewTab;
         this.model = new PaletteInteraction(
             this,
             {
@@ -186,12 +175,16 @@ export class WindowPalette implements PaletteHost {
                 spaceId: space.id,
                 tabId: this.contents.tabId,
                 pageId: null,
-                surface: opensNewTab ? PaletteSurface.newTab : PaletteSurface.location,
+                surface,
             },
             text,
-            true,
         );
-        if (!opensNewTab && this.standsAtField && !this.isLocked && this.contents.tab?.surface !== TabSurface.startPage)
+        if (
+            !surface.startsNewTab &&
+            this.standsAtField &&
+            !this.isLocked &&
+            this.contents.tab?.surface !== TabSurface.startPage
+        )
             this.morph.editLocation(this.model);
         this.offerPasteboard(this.model);
     }
@@ -221,7 +214,7 @@ export class WindowPalette implements PaletteHost {
             pageId: null,
             surface: standIn ? PaletteSurface.preview : PaletteSurface.embedded,
         };
-        return new PaletteInteraction(this, origin, "", !standIn);
+        return new PaletteInteraction(this, origin, "");
     }
 
     private promoteStartPage(): void {
@@ -229,15 +222,6 @@ export class WindowPalette implements PaletteHost {
         if (tab?.surface === TabSurface.webPage && tab.id === this.startPageTabId)
             void this.morph.promoteStartPage(tab.id);
         this.startPageTabId = tab?.surface === TabSurface.startPage ? tab.id : null;
-    }
-
-    /** On a Start Page, New Tab puts the overlay away and gives the page's own palette the keyboard, starting over. */
-    private startPageTakesNewTab(): boolean {
-        const tab = this.contents.tab;
-        if (tab?.surface !== TabSurface.startPage) return false;
-        this.dismiss();
-        this.startPageFocus = { tabId: tab.id, count: this.startPageFocus.count + 1 };
-        return true;
     }
 
     // #endregion
@@ -286,11 +270,11 @@ export class WindowPalette implements PaletteHost {
     public hasOrigin(model: PaletteInteraction): boolean {
         const origin = model.origin;
         const state = this.session.core.state;
-        if (origin.surface === PaletteSurface.preview) {
+        if (origin.surface.usesRememberedTabAsStandIn) {
             const window = state.windows.get(origin.windowId);
             return window?.shownTabs.find((tab) => tab.spaceId === origin.spaceId)?.tabId === origin.tabId;
         }
-        if (origin.surface === PaletteSurface.embedded) {
+        if (origin.surface.requiresStartPage) {
             const space = state.workspaces.get(this.session.workspaceId)?.spaces.get(origin.spaceId);
             return space?.tabs.some((tab) => tab.id === origin.tabId && tab.surface === TabSurface.startPage) ?? false;
         }
@@ -299,7 +283,7 @@ export class WindowPalette implements PaletteHost {
 
     /** Checks the window still shows the origin that will perform a move. */
     public canAct(model: PaletteInteraction): boolean {
-        if (model.origin.surface === PaletteSurface.embedded) {
+        if (model.origin.surface.requiresStartPage) {
             return !this.model && this.showsOrigin(model.origin) && this.hasOrigin(model);
         }
         return this.model === model && this.showsOrigin(model.origin);
@@ -324,10 +308,8 @@ export class WindowPalette implements PaletteHost {
     }
 
     /** Requests the named page and reports whether the Settings presenter accepted it. */
-    public openSettings(destination: SettingsDestination): boolean {
-        const previous = SettingsRequests.shared.current;
-        this.settings.openPage(destination);
-        return SettingsRequests.shared.current !== previous;
+    public openSettings(destination: SettingsDestination): Promise<boolean> {
+        return this.settings.openPage(destination);
     }
 
     /** Commits a Space selection once at the pager handoff. */
@@ -349,7 +331,7 @@ export class WindowPalette implements PaletteHost {
     private dismissWhenLocked(): void {
         const locked = this.isLocked;
         untrack(() => {
-            if (!locked || this.opensNewTab) return;
+            if (!locked || this.model?.origin.surface.startsNewTab) return;
             this.morph.cancelEdit();
             this.dismiss();
         });

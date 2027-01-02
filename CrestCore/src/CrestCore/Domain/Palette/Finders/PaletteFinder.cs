@@ -21,7 +21,7 @@ internal abstract class PaletteFinder {
 
     /// The signals that score this kind's rows, in the order they name a
     /// row's reason.
-    protected virtual IReadOnlyList<PaletteSignal> Signals => [PaletteSignal.Learned, PaletteSignal.Match];
+    protected virtual IReadOnlyList<PaletteSignal> Signals { get; } = [PaletteSignal.Learned, PaletteSignal.Match];
 
     /// What every row of this kind starts from.
     protected virtual int Bias => 0;
@@ -55,11 +55,18 @@ internal abstract class PaletteFinder {
     /// the first reason a signal names, else `fallback`.
     protected PaletteCandidate Scored(PaletteContext context, PaletteSource source, PaletteRow row, PaletteEvidence evidence, string? place,
         PaletteReason? fallback) {
-        int score = Bias + Signals.Sum(signal => signal.Points(evidence, context));
-        var reason = Signals.Select(signal => signal.Names(evidence, context)).FirstOrDefault(named => named is not null) ?? fallback;
+        int score = Bias;
+        PaletteReason? reason = null;
         bool named = MayLead && (evidence.Prefixes || evidence.PrefixesName);
-        bool leads = named && Signals.Any(signal => signal.Leads(evidence, context));
-        return new(row with { Reason = reason }, source, score, place, leads, named);
+        bool leads = false;
+        var signals = Signals;
+        for (int i = 0; i < signals.Count; i++) {
+            var signal = signals[i].Score(evidence, context);
+            score = checked(score + signal.Points);
+            reason ??= signal.Reason;
+            leads |= signal.Leads;
+        }
+        return new(row, source, score, place, named && leads, named, Reason: reason ?? fallback);
     }
 
     /// The reason a place gives when no signal names one: that the text

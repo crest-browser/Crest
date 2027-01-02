@@ -7,6 +7,10 @@ namespace CrestCore.Contracts;
 public sealed class CurrentTabCleanup {
     #region Static Variables
 
+    /// How often an active window asks for tab cleanup and record retention.
+    /// The policies are hour-granular, so a quarter-hour sweep keeps up with them.
+    public const int SweepIntervalMilliseconds = 15 * 60 * 1000;
+
     public static readonly CurrentTabCleanup After12Hours = new(name: "after12Hours", title: "After 12 Hours",
         lifetime: TimeSpan.FromHours(12));
     public static readonly CurrentTabCleanup After24Hours = new(name: "after24Hours", title: "After 24 Hours",

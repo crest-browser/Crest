@@ -5,7 +5,7 @@
 
     import { Select } from "./controls";
     import { SettingsMenuChoice } from "./SettingsMenuChoice.svelte";
-    import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import type { SettingsPageModel } from "./SettingsPageModel";
     import SettingsRowFrame from "./SettingsRowFrame.svelte";
 
     /** A row that chooses one of several options from a menu (`SettingsMenuControl`). */

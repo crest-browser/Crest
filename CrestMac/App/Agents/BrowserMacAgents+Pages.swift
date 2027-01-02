@@ -503,7 +503,7 @@ extension BrowserMacAgents {
     /// opens is kept from its first load.
     func page(for tabID: UUID, _ call: BrowserAgentCall) throws(BrowserAgentFailure) -> BrowserPage {
         let (space, tab) = try claim(tabID, call)
-        guard let page = application.pages.agentPage(for: tab, in: space) else { throw .noPage }
+        guard let page = application.pages.backgroundPage(for: tab, in: space) else { throw .noPage }
         guard Self.showsWebPage(page.live.url) else { throw .notWebPage }
         if call.link.observedPages[tabID] != page.enginePage.id, page.enginePage.observeActivity(true) {
             call.link.observedPages[tabID] = page.enginePage.id

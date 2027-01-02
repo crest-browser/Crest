@@ -1,20 +1,15 @@
 <script lang="ts">
-    import { DefaultBrowserLabel } from "@crest/contracts";
+    import { DefaultBrowserLabel, type SettingsRow } from "@crest/contracts";
 
     import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Button, Row } from "./controls";
-    import { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
+    import type { DefaultBrowserStatus } from "./DefaultBrowserCheck.svelte";
 
-    /**
-     * BrowserDefaultBrowserSection's row, as Windows offers it:
-     * DefaultBrowserCheck's status, the way to make Crest the default the core
-     * offers while it would help, and Check Again.
-     */
-    let { check, title }: { check: DefaultBrowserCheck; title: string } = $props();
+    let { check, row }: { check: DefaultBrowserStatus; row?: SettingsRow } = $props();
 </script>
 
-<Row {title}>
+<Row title={row?.title ?? DefaultBrowserLabel.defaultBrowser.text}>
     <span class="settings-buttons default-browser-control">
         {#if check.isChecking}
             <span class="default-browser-status quiet" data-testid="default-browser-status">
@@ -34,7 +29,7 @@
             type="button"
             class="settings-icon-button"
             aria-label={DefaultBrowserLabel.checkAgain.text}
-            data-testid={DefaultBrowserCheck.checkAgainIdentifier}
+            data-testid="check-default-browser-status"
             disabled={check.isChecking}
             onclick={() => void check.refresh()}
             {@attach CommandTooltip.of(() => ({ title: DefaultBrowserLabel.checkAgain.text }))}

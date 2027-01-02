@@ -86,7 +86,7 @@ internal sealed class FilterCopies {
     /// The pinned resources, when the device holds them. Read under the lock,
     /// as every member below that answers an input is.
     internal FilterInput? PinnedResources =>
-        DigestOf(ResourcesName) is { } digest && IsPinned(digest) ? new(ResourcesName, digest) : null;
+        DigestOf(ResourcesName) is { } digest && digest == resourcesDigest ? new(ResourcesName, digest) : null;
 
     /// Whether a download handed out moments ago is still to report. The
     /// link-tracking list feeds no rules, so a download of it does not count.
@@ -133,9 +133,7 @@ internal sealed class FilterCopies {
 
     internal static string Digest(string text) => Digest(Encoding.UTF8.GetBytes(text));
 
-    private static string Digest(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
-
-    internal bool IsPinned(string digest) => digest == resourcesDigest;
+    internal static string Digest(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
     #endregion
 
@@ -171,6 +169,8 @@ internal sealed class FilterCopies {
 
     internal string? DigestOf(string name) => Named(name)?.Digest;
 
+    internal bool ExpectsLists(FilterPreferences chosen) => Lists(chosen).Any();
+
     /// The lists in force that the device holds a copy of, and the person's
     /// own filters.
     internal List<FilterInput> Subscribed(FilterPreferences chosen) {
@@ -196,6 +196,39 @@ internal sealed class FilterCopies {
     /// The desktop host takes the downloads from now on.
     internal void TakeNative() => takesNative = true;
 
+    /// The first outstanding lease or refresh to wake for, capped so a
+    /// sleeping device or a clock adjustment never defers checks indefinitely.
+    internal FilterUpdateSchedule Schedule() {
+        var chosen = preferences();
+        var now = clock.Now;
+        lock (gate) {
+            int due = 0;
+            var delay = TimeSpan.FromMilliseconds(FilterList.CheckIntervalMilliseconds);
+            foreach (var source in Downloads(chosen)) {
+                var (wait, _) = Download(source, now);
+                if (wait <= TimeSpan.Zero) due++;
+                else if (wait < delay) delay = wait;
+            }
+            return new(due, (int)Math.Ceiling(delay.TotalMilliseconds));
+        }
+    }
+
+    /// How long until `source` is due and which copy can supply its validators.
+    /// The caller holds the lock. Reading this never takes a lease.
+    private (TimeSpan Wait, FilterCopy? Held) Download(FilterSource source, DateTimeOffset now) {
+        copies.TryGetValue(source.Name, out var copy);
+        // Replace formerly pinned resources immediately. The native lane
+        // never sends validators for a catalog copy the interface could have written.
+        bool stale = source == resourcesSource && copy?.Digest is { } held && held != resourcesDigest && copy.Failures == 0;
+        bool needsNative = takesNative && IsCatalog(source.Name) && copy is { Native: false, Digest: not null };
+        var wait = copy is null || stale || needsNative && copy.Failures == 0 ? TimeSpan.Zero : copy.DueAt - now;
+        if (leases.TryGetValue(source.Name, out var leased)) {
+            var remaining = FetchLease - (now - leased);
+            if (remaining > wait) wait = remaining;
+        }
+        return (wait, copy?.Digest is not null && !stale && !needsNative ? copy : null);
+    }
+
     /// The downloads due now, as `FilterLibrary.Due` hands them out to the
     /// lane, native or not, that takes them on this host.
     internal IReadOnlyList<FilterDownload> Due(bool native) {
@@ -205,18 +238,10 @@ internal sealed class FilterCopies {
         lock (gate) {
             var due = new List<FilterDownload>();
             foreach (var source in Downloads(chosen)) {
-                copies.TryGetValue(source.Name, out var copy);
-                // Resources other than the pinned ones, as an earlier release
-                // pinned, are replaced at once.
-                bool stale = source == resourcesSource && copy?.Digest is { } held && held != resourcesDigest
-                    && copy.Failures == 0;
-                // Do not send validators for a catalog copy the interface could have written.
-                bool needsNative = native && IsCatalog(source.Name) && copy is { Native: false, Digest: not null };
-                if (copy is not null && copy.DueAt > now && !stale && !(needsNative && copy.Failures == 0)) continue;
-                if (leases.TryGetValue(source.Name, out var leased) && now - leased < FetchLease) continue;
+                var (wait, held) = Download(source, now);
+                if (wait > TimeSpan.Zero) continue;
                 leases[source.Name] = now;
-                bool holdsText = copy?.Digest is not null && !stale && !needsNative;
-                due.Add(new(source.Id, source.Url, holdsText ? copy!.EntityTag : null, holdsText ? copy!.LastModified : null));
+                due.Add(new(source.Id, source.Url, held?.EntityTag, held?.LastModified));
             }
             return due;
         }

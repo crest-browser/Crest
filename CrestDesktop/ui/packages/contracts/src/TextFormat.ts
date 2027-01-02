@@ -8,8 +8,9 @@ import type {
 
 // #region Types
 
-/** English plural templates extracted from the string catalog, keyed by CLDR plural category. */
+/** Plural templates extracted from the string catalog, keyed by CLDR plural category. */
 export interface PluralForms {
+    readonly locale?: string;
     readonly zero?: string;
     readonly one?: string;
     readonly two?: string;
@@ -61,9 +62,11 @@ export class TextFormat {
     // #region Variables
 
     private readonly locale: string | undefined;
-    private pluralRules?: Intl.PluralRules;
+    private readonly pluralRules = new Map<string, Intl.PluralRules>();
     private readonly integerFormatter: Intl.NumberFormat;
     private listFormatter?: Intl.ListFormat;
+    /** Only the localized clock labels, shared by all days. */
+    private readonly clockLabels: string[] = [];
     private readonly dateFormatters = new Map<number, Intl.DateTimeFormat>();
     private readonly byteFormatters = new Map<string, Intl.NumberFormat>();
     private readonly durationFormatters = new Map<number, DurationFormatter>();
@@ -73,7 +76,7 @@ export class TextFormat {
 
     // #region Constructors
 
-    /** Creates a formatter for `locale` (or the host locale when omitted), using English plural rules for catalog forms. */
+    /** Creates a formatter for `locale` (or the host locale when omitted). */
     public constructor(locale?: string) {
         this.locale = locale;
         this.integerFormatter = new Intl.NumberFormat(this.locale, { maximumFractionDigits: 0 });
@@ -85,6 +88,13 @@ export class TextFormat {
 
     /** Substitutes `%@`, `%lld`, and positional `%N$@`/`%N$lld` placeholders in `template` with `args`. */
     public format(template: string, args: readonly (string | number)[]): string {
+        // Single labels and pairs are the common case in long lists.
+        if (template.endsWith("%@") && typeof args[0] === "string") {
+            const end = template.length - 2;
+            if (template.indexOf("%") === end) return template.slice(0, end) + args[0];
+            if (template.startsWith("%@") && template.indexOf("%", 2) === end && typeof args[1] === "string")
+                return args[0] + template.slice(2, end) + args[1];
+        }
         let sequentialIndex = 0;
         return template.replace(
             TextFormat.placeholderPattern,
@@ -102,9 +112,14 @@ export class TextFormat {
         );
     }
 
-    /** Selects the English plural template in `forms` for `count` and formats it with `args`. */
+    /** Selects the plural template in `forms` for `count` and formats it with `args`. */
     public plural(forms: PluralForms, count: number, args: readonly (string | number)[]): string {
-        const rules = (this.pluralRules ??= new Intl.PluralRules("en"));
+        const locale = forms.locale ?? "en";
+        let rules = this.pluralRules.get(locale);
+        if (!rules) {
+            rules = new Intl.PluralRules(locale);
+            this.pluralRules.set(locale, rules);
+        }
         const category = rules.select(count);
         const template = forms[category] ?? forms.other;
         return this.format(template, args);
@@ -133,8 +148,13 @@ export class TextFormat {
             if (style.jsWeekday !== null) {
                 options.weekday = style.jsWeekday as Intl.DateTimeFormatOptions["weekday"];
             }
+            if (style.isTimeOnly) options.timeZone = "UTC";
             formatter = new Intl.DateTimeFormat(this.locale, options);
             this.dateFormatters.set(style.tag, formatter);
+        }
+        if (style.isTimeOnly) {
+            const minute = value.getHours() * 60 + value.getMinutes();
+            return (this.clockLabels[minute] ??= formatter.format(minute * 60_000));
         }
         return formatter.format(value);
     }

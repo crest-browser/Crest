@@ -7,7 +7,7 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../Session";
-import { type AppearanceCard, AppearanceCards } from "./AppearanceCards";
+import { type AppearanceCard, AppearanceCards } from "./AppearanceCards.svelte";
 import type { LookAndFeelPreview } from "./LookAndFeelPreview.svelte";
 import WindowLayoutPicture from "./WindowLayoutPicture.svelte";
 

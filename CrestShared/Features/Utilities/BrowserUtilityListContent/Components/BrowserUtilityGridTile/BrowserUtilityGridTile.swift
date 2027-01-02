@@ -4,67 +4,32 @@ import SwiftUI
 /// download, each opening as its row does. A finished file shows itself and
 /// drags out to wherever it is dropped.
 struct BrowserUtilityGridTile: View {
-    // MARK: - Static Variables
-
-    private static let pageIconSize: CGFloat = 32
-
     // MARK: - Variables
 
     let item: BrowserUtilityListItem
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
 
+    @Environment(\.libraryRowActions) private var library
+    @Environment(\.libraryDownloadSource) private var downloads
     @Environment(\.browserFavicons) private var favicons
 
     var body: some View {
         switch item {
-        case .archive(let archived, _, let visit, _):
-            Button {
-                actions.restoreArchivedTab(archived.tab.id, assignment)
-            } label: {
-                BrowserUtilityGridTileLabel(
-                    title: archived.tab.shownTitle,
-                    subtitle: subtitle(
-                        Text(archived.reason.title),
-                        at: max(archived.archivedAt, visit?.lastVisitedAt ?? archived.archivedAt))
-                ) {
-                    favicon(of: archived.tab, size: Self.pageIconSize)
-                        .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize)
-                } badge: {
-                    favicon(of: archived.tab, size: TabFaviconMetrics.defaultSize)
-                }
+        case .archive(let row):
+            page(
+                title: row.archivedTab.tab.shownTitle, subtitle: row.tileSubtitle,
+                favicon: BrowserTabFaviconSubject(tab: row.archivedTab.tab, image: favicons?.icon(of: row.id)),
+                label: row.accessibilityLabel, id: BrowserTabAccessibilityID.archivedRow(row.id))
+        case .history(let row):
+            page(
+                title: row.title, subtitle: row.tileSubtitle, favicon: BrowserTabFaviconSubject(visit: row),
+                label: row.accessibilityLabel, id: BrowserUtilityAccessibilityID.historyRow(row.id))
+        case .download(let entry):
+            if let row = downloads?.downloadRow(entry.id) {
+                BrowserUtilityDownloadTile(item: item, row: row, assignment: assignment, actions: actions)
+                    .modifier(BrowserLibraryRowMenu(item: item))
             }
-            .buttonStyle(Self.tileStyle)
-            .accessibilityLabel("Restore \(archived.tab.shownTitle)")
-            .accessibilityValue(visit == nil ? Text("") : Text(BrowserUtilitySurface.history.title))
-            .accessibilityIdentifier(BrowserTabAccessibilityID.archivedRow(archived.tab.id))
-            .modifier(BrowserLibraryRowMenu(item: item))
-
-        case .history(let entry):
-            Button {
-                actions.openHistoryEntry(entry, assignment)
-            } label: {
-                BrowserUtilityGridTileLabel(
-                    title: entry.title,
-                    subtitle: subtitle(Text(verbatim: host(of: entry)), at: entry.lastVisitedAt)
-                ) {
-                    TabFaviconView(
-                        subject: BrowserTabFaviconSubject(visit: entry), profileID: assignment.profileID,
-                        size: Self.pageIconSize
-                    )
-                    .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize)
-                } badge: {
-                    TabFaviconView(subject: BrowserTabFaviconSubject(visit: entry), profileID: assignment.profileID)
-                }
-            }
-            .buttonStyle(Self.tileStyle)
-            .accessibilityLabel("Open \(entry.title)")
-            .accessibilityIdentifier(BrowserUtilityAccessibilityID.historyRow(entry.id))
-            .modifier(BrowserLibraryRowMenu(item: item))
-
-        case .download(let row):
-            BrowserUtilityDownloadTile(row: row, assignment: assignment, actions: actions)
-                .modifier(BrowserLibraryRowMenu(item: item))
         }
     }
 
@@ -76,26 +41,30 @@ struct BrowserUtilityGridTile: View {
 
     // MARK: - Actions - Drawing
 
-    private func favicon(of tab: TabState, size: CGFloat) -> some View {
-        TabFaviconView(
-            subject: BrowserTabFaviconSubject(tab: tab, image: favicons?.icon(of: tab.id)),
-            profileID: assignment.profileID,
-            size: size
-        )
-    }
-
-    private func subtitle(_ lead: Text, at date: Date) -> Text {
-        Text("\(lead) · \(date.formatted(date: .omitted, time: .shortened))")
-    }
-
-    private func host(of entry: HistoryEntryState) -> String {
-        URL(string: entry.url)?.host() ?? entry.url
+    private func page(
+        title: String, subtitle: String, favicon: BrowserTabFaviconSubject, label: String, id: String
+    ) -> some View {
+        Button {
+            library?.open(item, then: actions.didOpenPage)
+        } label: {
+            BrowserUtilityGridTileLabel(title: title, subtitle: Text(verbatim: subtitle)) {
+                TabFaviconView(subject: favicon, profileID: assignment.profileID, size: DesignGlyph.libraryTile.size)
+                    .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize)
+            } badge: {
+                TabFaviconView(subject: favicon, profileID: assignment.profileID)
+            }
+        }
+        .buttonStyle(Self.tileStyle)
+        .accessibilityLabel(Text(verbatim: label))
+        .accessibilityIdentifier(id)
+        .modifier(BrowserLibraryRowMenu(item: item))
     }
 }
 
 /// A download's tile: the file as it looks once finished, its progress while
 /// it arrives, and the control that pauses, resumes or retries it.
 private struct BrowserUtilityDownloadTile: View {
+    let item: BrowserUtilityListItem
     let row: DownloadRowPresentation
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
@@ -134,7 +103,7 @@ private struct BrowserUtilityDownloadTile: View {
     private var label: some View {
         BrowserUtilityGridTileLabel(title: download.filename, subtitle: Text(verbatim: row.tileSubtitle)) {
             BrowserDownloadThumbnail(row: row, style: .tile)
-                .browserLibraryBadge(.download(row), size: BrowserLibraryBadge.tileSize, staysInside: true)
+                .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize, staysInside: true)
                 .browserDownloadPickUpPicture()
         } badge: {
             EmptyView()

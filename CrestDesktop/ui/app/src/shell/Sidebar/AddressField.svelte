@@ -15,7 +15,7 @@
     import { GlyphReplacement } from "../../palette/CommandPalette/GlyphReplacement";
     import RowIcon from "../../palette/CommandPalette/RowIcon.svelte";
     import SearchField from "../../palette/CommandPalette/SearchField.svelte";
-    import { PaletteMorph } from "../../palette/PaletteMorph.svelte";
+    import { PaletteContext } from "../../palette/PaletteContext";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { TabIconInput } from "../../TabIconPresentation.svelte";
     import ChromeButton from "../ChromeButton.svelte";
@@ -93,7 +93,7 @@
         renderHeld?: Snippet<[BrowserCommand]>;
     } = $props();
 
-    const morph = PaletteMorph.withinWindow();
+    const morph = PaletteContext.current;
     let field = $state<HTMLDivElement>();
     const edit = $derived(morph?.edit && morph.edit.field === field ? morph.edit : null);
     const editingIcon = $derived(edit && !edit.closing && secure && !site?.connection?.isHazardous ? icon : undefined);

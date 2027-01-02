@@ -58,9 +58,9 @@ export class ShortcutKeys {
         return this.holds(ShortcutModifiers.Option);
     }
 
-    /** Whether the keys hold a modifier at all, which a held-key switcher needs to know when they are let go. */
+    /** Whether letting go of the keys can end a hold, which Shift alone can't, since it only turns a step around. */
     public get holdsModifier(): boolean {
-        return this.control || this.shift || this.alt;
+        return this.control || this.alt;
     }
 
     // #endregion
@@ -146,13 +146,17 @@ export class ShortcutKeys {
      */
     public static pressed(event: KeyboardEvent): KeyCombination | null {
         const key = ShortcutKeys.keyOf(event);
-        if (key === null) return null;
+        return key === null ? null : { ...key, modifiers: ShortcutKeys.modifiersOf(event) };
+    }
+
+    /** The modifiers down as `event` happened, as the core keeps them. */
+    public static modifiersOf(event: KeyboardEvent | PointerEvent): ShortcutModifiers {
         let modifiers = 0;
         if (event.ctrlKey) modifiers |= ShortcutModifiers.Command;
         if (event.altKey) modifiers |= ShortcutModifiers.Option;
         if (event.shiftKey) modifiers |= ShortcutModifiers.Shift;
         if (event.metaKey) modifiers |= ShortcutModifiers.Control;
-        return { ...key, modifiers };
+        return modifiers;
     }
 
     private holds(modifier: ShortcutModifiers): boolean {

@@ -2,18 +2,14 @@ import SwiftUI
 
 /// The sites that keep data in a Space, with Remove for one and Remove All.
 struct BrowserWebsiteDataSection: View {
-    /// The Space's sites, or nil until the pane asks for them.
-    let list: BrowserWebsiteDataList?
-    let spaceName: String
-    /// Whether the Space's whole group shares this website data.
-    var isSharedByGroup = false
+    let list: BrowserSpaceBrowsingData
 
     @State private var query = ""
-    @State private var confirmsRemoveAll = false
+    @State private var confirmation: BrowserSettingsConfirmation?
 
     var body: some View {
         Section("Website data") {
-            if let list, let sites = list.sites {
+            if let sites = list.sites {
                 if sites.isEmpty, list.isComplete {
                     Text("No website data")
                         .foregroundStyle(.secondary)
@@ -24,7 +20,7 @@ struct BrowserWebsiteDataSection: View {
                             .accessibilityIdentifier("website-data-search")
                         CrestFormRows(list.sites(matching: query), id: \.site) { site in
                             BrowserWebsiteDataRow(site: site, list: list) {
-                                Task { await list.remove([site]) }
+                                Task { await list.remove(site) }
                             }
                         }
                     }
@@ -35,8 +31,10 @@ struct BrowserWebsiteDataSection: View {
                                 .foregroundStyle(CrestColor.textSecondary)
                         }
                         Spacer()
-                        Button("Remove All…", role: .destructive) { confirmsRemoveAll = true }
-                            .disabled(list.isRemoving)
+                        Button("Remove All…", role: .destructive) {
+                            confirmation = BrowserSettingsConfirmation(list.removal(), clearing: list.removeAll)
+                        }
+                        .disabled(list.isRemoving)
                     }
                     .crestFormRowButtons()
                 }
@@ -51,22 +49,7 @@ struct BrowserWebsiteDataSection: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .confirmationDialog(
-            "Remove all website data in “\(spaceName)”?",
-            isPresented: $confirmsRemoveAll,
-            titleVisibility: .visible
-        ) {
-            Button("Remove All", role: .destructive) {
-                guard let list else { return }
-                Task { await list.removeAll() }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            if isSharedByGroup {
-                Text("You’ll be signed out of every site in this Space and the others of its group.")
-            } else {
-                Text("You’ll be signed out of every site in this Space.")
-            }
-        }
+        .task { await list.read() }
+        .browserSettingsConfirmation($confirmation, titleVisibility: .visible)
     }
 }

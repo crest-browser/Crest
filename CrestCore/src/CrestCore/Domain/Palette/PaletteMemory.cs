@@ -99,10 +99,6 @@ public sealed class PaletteMemory {
         return Math.Max(1, entry.VisitCount) * Math.Pow(2, -(Day(now) - Day(entry.LastVisitedAt)) / HalfLifeDays);
     }
 
-    /// Whether a person typed or picked a page on `host` within the lifetime.
-    public bool WasTyped(string host, DateTimeOffset now) =>
-        WasTypedFolded(host.ToLowerInvariant(), now);
-
     /// Whether a person typed or picked a page on `foldedHost` (already
     /// lower-case) within the lifetime.
     internal bool WasTypedFolded(string foldedHost, DateTimeOffset now) {

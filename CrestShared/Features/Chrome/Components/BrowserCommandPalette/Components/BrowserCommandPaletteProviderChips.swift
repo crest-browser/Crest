@@ -14,10 +14,10 @@ struct BrowserCommandPaletteProviderChips: View {
             HStack(spacing: CrestSpacing.small) {
                 ForEach(Array(model.providerChips.enumerated()), id: \.element.provider.name) { _, chip in
                     BrowserCommandPaletteProviderChip(
-                        provider: chip.provider, isOffered: model.providerOffer?.provider.name == chip.provider.name,
+                        provider: chip.provider, isOffered: model.searchOffer?.provider?.name == chip.provider.name,
                         profileID: model.space?.profileID
                     ) {
-                        model.takeOffer(.paletteProviderMove(chip.enter))
+                        model.takeOffer(.paletteNarrowMove(chip.enter))
                     }
                 }
             }

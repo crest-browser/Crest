@@ -13,8 +13,8 @@
 
     /**
      * One download's row in the sidebar's Downloads list, drawn by DownloadRow
-     * as the download's latest change shows it, while the window has its
-     * downloads: a finished file's picture whole at 32, as the Mac's row
+     * as the download's latest change shows it. The shell can supply a
+     * finished file's picture whole at 32, as the Mac's row
      * style, which the hand lifts as it picks the file up (DownloadPickUp).
      */
     let {
@@ -24,13 +24,13 @@
         menus,
     }: { row: DownloadUtilityRow; session: Session; downloads: Downloads | null; menus: DownloadRowMenus } = $props();
 
-    /** The download as its latest change shows it, or as the list answered it. */
-    const presentation = $derived(session.state.downloadRows.get(row.id) ?? row.presentation);
+    /** Progress comes from this download’s live row, including while a list is held. */
+    const presentation = $derived(session.transfers.downloadRows.get(row.id));
 
     let lifted = $state<HTMLElement>();
     const pickUp = new DownloadPickUp({
         get downloadId() {
-            return DownloadPickUp.finished(presentation.download);
+            return presentation ? DownloadPickUp.finished(presentation.download) : null;
         },
         get downloads() {
             return downloads;
@@ -42,7 +42,7 @@
     });
 </script>
 
-{#if downloads}
+{#if presentation}
     <div class="utility-row-download">
         <DownloadRow {presentation} {menus} pickUp={(element) => pickUp.attach(element)}>
             {#snippet picture()}<span class="library-mark">

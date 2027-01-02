@@ -20,6 +20,8 @@ const searchLogos = fileURLToPath(
 const guideLogos = fileURLToPath(
     new URL("../../../CrestShared/Resources/GettingStartedLogos.xcassets", import.meta.url),
 );
+/** The marks of the sites About's links open, shared with the Mac. */
+const aboutLogos = fileURLToPath(new URL("../../../CrestShared/Resources/AboutBrandIcons.xcassets", import.meta.url));
 /** Who drew the heraldic artwork the crest studio offers, which a Space page credits. */
 const artworkCredits = fileURLToPath(
     new URL("../../../CrestShared/Resources/HeraldicArtworkCredits.txt", import.meta.url),
@@ -47,7 +49,7 @@ export default defineConfig(({ mode }) => ({
     ],
     define: {
         __CREST_VERSION__: JSON.stringify(version),
-        __CREST_PRODUCT__: JSON.stringify(mode === "production"),
+        __CREST_PRODUCT__: JSON.stringify(mode === "production" || mode === "pages"),
     },
     server: {
         port: 5173,
@@ -62,9 +64,30 @@ export default defineConfig(({ mode }) => ({
                 heraldry,
                 searchLogos,
                 guideLogos,
+                aboutLogos,
                 artworkCredits,
             ],
         },
     },
-    build: { target: "chrome130", sourcemap: true, license: { fileName: "licenses/dependencies.md" } },
+    // Escaping localized literals lets WebKit carry the injected script as a one-byte string.
+    esbuild: mode === "pages" ? { charset: "ascii" } : {},
+    build:
+        mode === "pages"
+            ? {
+                  target: "safari18",
+                  rollupOptions: {
+                      treeshake: {
+                          moduleSideEffects: (id) => !id.endsWith("/index.ts") || id.includes("/node_modules/"),
+                      },
+                  },
+                  lib: {
+                      entry: "src/pages/CrestPages.ts",
+                      name: "CrestPages",
+                      formats: ["iife"],
+                      fileName: () => "CrestPages.js",
+                      cssFileName: "CrestPages",
+                  },
+                  license: { fileName: "licenses/dependencies.md" },
+              }
+            : { target: "chrome130", sourcemap: true, license: { fileName: "licenses/dependencies.md" } },
 }));

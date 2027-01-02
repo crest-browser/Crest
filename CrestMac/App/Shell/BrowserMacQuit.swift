@@ -25,6 +25,9 @@ final class BrowserMacQuit {
     init(application: BrowserMacApplication, windows: BrowserMacWindows) {
         self.application = application
         self.windows = windows
+        application.browser.core.follow(QuitConfirmationAsked.self, owner: self) { [weak self] question in
+            self?.ask(question)
+        }
     }
 
     // MARK: - Actions - Quitting
@@ -42,11 +45,15 @@ final class BrowserMacQuit {
             return
         }
         guard !isQuitting, confirmation == nil else { return }
-        let preferences = BrowserAppPreferenceStore.shared
-        guard preferences.confirmsQuit else {
-            NSApp.terminate(nil)
-            return
+        let browser = application.browser
+        browser.core.prepareToClose(ConfirmQuit(requestID: UUID(), workspaceID: browser.family.workspaceID)) {
+            [weak self] allowed in
+            self?.dismissConfirmation()
+            if allowed { NSApp.terminate(nil) }
         }
+    }
+
+    private func ask(_ question: QuitConfirmationAsked) {
         let alert = NSAlert()
         alert.messageText = String(localized: "Quit Crest?")
         alert.addButton(withTitle: String(localized: "Quit"))
@@ -55,10 +62,17 @@ final class BrowserMacQuit {
         alert.suppressionButton?.title = String(localized: "Don’t ask again")
         confirmation = alert
         let answer: @MainActor (NSApplication.ModalResponse) -> Void = { [weak self] response in
-            self?.confirmation = nil
-            guard response == .alertFirstButtonReturn else { return }
-            if alert.suppressionButton?.state == .on { preferences.confirmsQuit = false }
-            NSApp.terminate(nil)
+            guard let self, self.confirmation === alert else { return }
+            self.confirmation = nil
+            let core = self.application.browser.core
+            do {
+                try core.send(
+                    AnswerQuitConfirmation(
+                        promptID: question.promptID, quits: response == .alertFirstButtonReturn,
+                        stopsAsking: alert.suppressionButton?.state == .on))
+            } catch {
+                _ = try? core.send(CancelQuitPreparation(requestID: question.requestID))
+            }
         }
         guard let window = NSApp.keyWindow ?? NSApp.mainWindow else {
             answer(alert.runModal())
@@ -66,6 +80,17 @@ final class BrowserMacQuit {
         }
         alert.beginSheetModal(for: window) { response in
             MainActor.assumeIsolated { answer(response) }
+        }
+    }
+
+    /// A system quit can supersede a sheet that still waits for the person.
+    private func dismissConfirmation() {
+        guard let alert = confirmation else { return }
+        confirmation = nil
+        if let parent = alert.window.sheetParent {
+            parent.endSheet(alert.window)
+        } else if NSApp.modalWindow === alert.window {
+            NSApp.abortModal()
         }
     }
 

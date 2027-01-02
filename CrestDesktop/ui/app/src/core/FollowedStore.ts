@@ -1,16 +1,7 @@
 import { createSubscriber } from "svelte/reactivity";
 
-/**
- * A store that lives outside Svelte, such as the core's read model or the
- * Space pager, followed by Svelte: reading `current` inside a `$derived`, an
- * `$effect` or a template expression reads the store and runs that
- * expression again whenever the store tells its listeners. Read anywhere
- * else, it answers the value without following it.
- *
- * A store that changes in place keeps its identity, so derive the values
- * read from it, not the store itself: `$derived(store.current.pages.get(id))`
- * follows a page, `$derived(store.current)` never moves.
- */
+/** Reads subscribe only in a tracked expression. For in-place stores, derive
+ * the item being read so Svelte can compare it across updates. */
 export class FollowedStore<T> {
     // #region Variables
 
@@ -27,13 +18,8 @@ export class FollowedStore<T> {
 
     // #region Constructors
 
-    /**
-     * Follows the store `subscribe` listens to, which tells a listener it
-     * changed until the function `subscribe` answers removes it, and whose
-     * value `read` answers.
-     */
     public constructor(subscribe: (listener: () => void) => () => void, read: () => T) {
-        this.track = createSubscriber((update) => subscribe(update));
+        this.track = createSubscriber(subscribe);
         this.read = read;
     }
 

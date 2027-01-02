@@ -3,12 +3,12 @@
 
     import type { SettingsRow } from "@crest/contracts";
 
-    import type { Session } from "../Session";
     import { Button, Row } from "./controls";
+    import type { FilterSettingsSource } from "./FilterListsModel";
     import { FilterListUpdatesModel } from "./FilterListUpdatesModel.svelte";
 
     /** When filter lists were last updated and the Update Now button (`SettingsSurface.filterListUpdates`). */
-    let { row, session }: { row: SettingsRow; session: Session } = $props();
+    let { row, session }: { row: SettingsRow; session: FilterSettingsSource } = $props();
 
     const updates = new FilterListUpdatesModel(untrack(() => session));
 </script>

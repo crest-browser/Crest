@@ -50,8 +50,11 @@ export class SidebarWidgetsModel {
 
     public readonly deckLabel = SidebarChromeLabel.sidebarWidgets.text;
     public readonly stepperLabel = SidebarChromeLabel.chooseSidebarWidget.text;
-    public readonly selected = $derived(this.deck?.cards.find((card) => card.id === this.deck?.selectedId));
-    public readonly cards = $derived(this.deck?.cards ?? []);
+    /** A lock or navigation withdraws the card even while the next deck is in flight. */
+    public readonly cards = $derived(
+        this.deck?.cards.filter((card) => !card.media || SidebarWidgetCommands.current(this.session, card.media)) ?? [],
+    );
+    public readonly selected = $derived(this.cards.find((card) => card.id === this.deck?.selectedId));
     /** The cards behind the front one. A compact face stands alone. */
     public readonly undercards = $derived(this.look.showsCards ? this.rearCards() : []);
     public readonly hasChoices = $derived(this.cards.length > 1);
@@ -61,8 +64,7 @@ export class SidebarWidgetsModel {
 
     private readonly artwork = $derived.by(() => {
         const media = this.selected?.media;
-        const publication = media ? this.sessions.session(media.pageId) : null;
-        return publication && publication.document === media?.document ? publication.artwork : null;
+        return media ? this.sessions.artwork(media.pageId, media.document) : null;
     });
     public artworkUrl = $state<string | null>(null);
 
@@ -283,26 +285,24 @@ export class SidebarWidgetsModel {
     private media(): SidebarWidgetMedia[] {
         const { state, workspaceId } = this.session;
         const sessions: SidebarWidgetMedia[] = [];
-        for (const page of state.pages.values()) {
-            if (page.workspaceId !== workspaceId || !page.tabId || !page.phase.holdsEnginePage) continue;
+        for (const media of state.mediaSessions.values()) {
+            const page = state.pages.get(media.pageId);
+            if (
+                page?.workspaceId !== workspaceId ||
+                !page.tabId ||
+                !page.phase.holdsEnginePage ||
+                page.mediaDocument !== media.document
+            )
+                continue;
             const space = state.workspaces.get(workspaceId)?.spaces.get(page.spaceId);
             const tab = space?.tabs.find((entry) => entry.id === page.tabId);
-            const media = this.sessions.session(page.id);
-            if (tab && media) {
+            if (tab)
                 sessions.push({
-                    pageId: page.id,
-                    document: media.document,
-                    ordinal: media.ordinal,
+                    ...media,
+                    ordinal: BigInt(sessions.length),
                     ownerTitle: tab.displayTitle,
-                    title: media.title,
-                    artist: media.artist,
-                    album: media.album,
-                    playback: media.playback,
-                    muted: media.muted,
-                    actions: media.actions,
-                    dismissed: media.dismissed,
+                    dismissed: media.isHidden,
                 });
-            }
         }
         return sessions;
     }

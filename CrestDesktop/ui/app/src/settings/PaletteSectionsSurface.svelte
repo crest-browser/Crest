@@ -1,16 +1,25 @@
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import type { SettingsRow } from "@crest/contracts";
 
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Row, Switch } from "./controls";
-    import type { PaletteSections } from "./PaletteSections";
+    import { PaletteSections, type PaletteSectionSource } from "./PaletteSections.svelte";
 
     /** The palette's sections, which the core leaves to the platform (`SettingsSurface.paletteSections`), inside the Sections group. */
-    let { sections }: { row: SettingsRow; sections: PaletteSections } = $props();
+    let source: PaletteSectionSource & { row: SettingsRow } = $props();
+    const sections = new PaletteSections(untrack(() => source));
 </script>
 
 {#each sections.choices as choice (choice.source.name)}
-    <Row title={choice.source.title}>
+    {#snippet title()}
+        <span class="handle" role="presentation" onpointerdown={(event) => sections.begin(event, choice)}>
+            <SymbolIcon name="line.3.horizontal" size={12} />
+            {choice.source.title}
+        </span>
+    {/snippet}
+    <Row {title}>
         <span class="settings-order">
             <button
                 type="button"
@@ -32,6 +41,7 @@
         <span class="settings-select compact">
             <select
                 aria-label={sections.limitLabel(choice)}
+                disabled={!choice.isEnabled}
                 value={sections.limitOf(choice)}
                 onchange={(event) => sections.pickLimit(choice, event.currentTarget)}
             >
@@ -48,3 +58,14 @@
         />
     </Row>
 {/each}
+
+<style>
+    .handle {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--crest-space-small);
+        cursor: grab;
+        user-select: none;
+        touch-action: none;
+    }
+</style>

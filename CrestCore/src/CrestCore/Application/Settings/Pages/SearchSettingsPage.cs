@@ -2,13 +2,9 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// Search settings, as the Mac's `BrowserSearchSettingsPane` shows them: the
-/// default search and the one private windows follow, suggestions and how
-/// Tab and Space reach a provider; how the command palette arranges and ranks
-/// its results, its sections, the kinds that join them, and how it treats
-/// typing and what it learned; then every search provider, the longest list,
-/// last.
-internal sealed class SearchSettingsPage() : SettingsPageDescription(Sections) {
+/// Search defaults, command palette preferences and the provider editor.
+internal sealed class SearchSettingsPage() : SettingsPageDescription(Sections,
+    typeof(SearchCatalogChanged), typeof(AppPreferencesChanged), typeof(WorkspaceOpened)) {
     #region Static Variables
 
     /// Whether the palette's sections stand in an order of the person's own.
@@ -18,18 +14,8 @@ internal sealed class SearchSettingsPage() : SettingsPageDescription(Sections) {
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
         new(SettingsSection.Search, [
-            new MenuChoiceRowDescription<SearchProvider>(SettingsItem.DefaultSearch,
-                options: context => [.. context.Search.DefaultChoices],
-                isSelected: (context, provider) => provider.Name == context.Search.Default.Name,
-                title: provider => new SettingsLiteralText(provider.Title),
-                choosing: (_, provider) => new ChooseDefaultSearch(provider.Name),
-                provider: (_, provider) => provider),
-            new MenuChoiceRowDescription<SearchProvider>(SettingsItem.PrivateSearch,
-                options: context => [.. context.Search.DefaultChoices],
-                isSelected: (context, provider) => provider.Name == context.Search.PrivateDefault.Name,
-                title: provider => new SettingsLiteralText(provider.Title),
-                choosing: (_, provider) => new ChoosePrivateSearch(provider.Name),
-                provider: (_, provider) => provider),
+            SearchMenu(SettingsItem.DefaultSearch, context => context.DefaultSearch, name => new ChooseDefaultSearch(name)),
+            SearchMenu(SettingsItem.PrivateSearch, context => context.PrivateSearch, name => new ChoosePrivateSearch(name)),
             new SwitchRowDescription(SettingsItem.SearchSuggestions,
                 isOn: context => context.Search.SuggestionsEnabled,
                 setting: (_, on) => new SetSearchSuggestions(on)),
@@ -79,6 +65,14 @@ internal sealed class SearchSettingsPage() : SettingsPageDescription(Sections) {
     #endregion
 
     #region Actions - Rows
+
+    private static MenuChoiceRowDescription<SearchProvider> SearchMenu(SettingsItem item, Func<SettingsPageContext, SearchProvider> selected,
+        Func<string, SearchCatalogIntent> choose) =>
+        new(item, options: context => context.DefaultSearchChoices,
+            isSelected: (context, provider) => provider.Name == selected(context).Name,
+            title: provider => new SettingsLiteralText(provider.Title),
+            choosing: (_, provider) => choose(provider.Name),
+            provider: (_, provider) => provider);
 
     /// The switch that has the palette offer results of `source` or not.
     private static SwitchRowDescription Offering(SettingsItem item, PaletteSource source,

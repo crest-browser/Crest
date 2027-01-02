@@ -28,8 +28,10 @@ public sealed record DownloadRiskVerdict(DownloadRiskAssessment Assessment, bool
 public sealed record DownloadStarted(Guid DownloadId, Guid PageId) : Change;
 
 /// A download record changed or began, as its row now shows it. `Position` is
-/// its place in the newest-first list after the change.
-public sealed record DownloadUpdated(DownloadRowPresentation Row, int Position) : Change;
+/// its place in the newest-first list after the change. When the change
+/// cannot affect membership, grouping, search or filters, the Library
+/// can update just this row in place.
+public sealed record DownloadUpdated(DownloadRowPresentation Row, int Position, bool RefreshesLibrary) : Change;
 
 /// One download record owned by a browsing profile. `Failure` says why a
 /// failed record stopped, when that is known; `Message` explains a canceled or
@@ -37,10 +39,13 @@ public sealed record DownloadUpdated(DownloadRowPresentation Row, int Position) 
 /// other phase.
 public sealed record DownloadState(Guid Id, Guid ProfileId, DateTimeOffset CreatedAt, string Filename, string? Destination,
     double Progress, DownloadTelemetry Telemetry, DownloadPhase Phase, DownloadFailure? Failure, string? Message,
-    DownloadRiskAssessment? Risk, bool IsAcknowledged, bool CanPause = false, bool CanResume = false, string? SourceHost = null);
+    DownloadRiskAssessment? Risk, bool CanPause = false, bool CanResume = false, string? SourceHost = null);
+
+/// Only the badge and Site Controls count unseen files. No download row changed.
+public sealed record DownloadsAcknowledged(Guid ProfileId) : Change;
 
 /// Download records that were cleared, expired or removed with their profile.
-public sealed record DownloadsRemoved(IReadOnlyList<Guid> DownloadIds) : Change;
+public sealed record DownloadsRemoved(IReadOnlyList<Guid> DownloadIds, IReadOnlyList<Guid> ProfileIds) : Change;
 
 #endregion
 

@@ -7,6 +7,24 @@ import XCTest
 @MainActor
 final class BrowserPagePoolTests: XCTestCase {
 
+    func testResidentPageFollowsCoreZoomUnlessItsSiteHasAnOverride() throws {
+        let browser = BrowserStore.hostingPages(.preview)
+        let pool = BrowserPagePool(browser: browser)
+        pool.select()
+        let page = try XCTUnwrap(pool.activePage)
+        let url = try XCTUnwrap(URL(string: "https://example.test"))
+        page.zoomSession.committed(url)
+        _ = try browser.core.send(SetDefaultPageZoom(zoom: 1.25))
+        XCTAssertEqual(page.pageZoom, 1.25)
+
+        let id = page.corePage.id
+        _ = try browser.core.send(SetSiteZoom(pageID: id, url: url.absoluteString, factor: 1.5))
+        _ = try browser.core.send(SetDefaultPageZoom(zoom: 0.8))
+        XCTAssertEqual(page.pageZoom, 1.5)
+        _ = try browser.core.send(SetSiteZoom(pageID: id, url: url.absoluteString, factor: nil))
+        XCTAssertEqual(page.pageZoom, 0.8)
+    }
+
     func testCredentialAccessReconcilesAcrossAnExistingSpacePage() throws {
         let browser = BrowserStore.hostingPages(.preview)
         let pool = BrowserPagePool(browser: browser)

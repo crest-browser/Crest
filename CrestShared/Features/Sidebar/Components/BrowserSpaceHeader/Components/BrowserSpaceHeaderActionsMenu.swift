@@ -54,7 +54,7 @@ struct BrowserSpaceHeaderActionsMenu: View {
         CoreMenu(browser: browser, assignment: tabActions.assignment, surface: surface, follow: follow) { context in
             SpaceHeaderMenu(
                 workspaceID: browser.family.workspaceID, spaceID: tabActions.assignment.spaceID, context: context,
-                tidyIsReady: TabTidying.shared.isReady, canTidy: tabActions.canTidy, surface: surface)
+                tidyIsReady: TabTidying.shared.isReady, surface: surface)
         } face: {
             label
         }
@@ -80,7 +80,7 @@ struct BrowserSpaceHeaderActionsMenu: View {
     // MARK: - Actions - Following
 
     /// Does what only this sidebar can of what a row asks for.
-    private func follow(_ action: PlatformAction) {
+    private func follow(_ action: MenuReply) {
         switch action {
         case .beginFolderRename(let made):
             guard let space = browser.spaceModel(made.spaceID) else { return }

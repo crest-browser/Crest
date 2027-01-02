@@ -58,22 +58,23 @@ final class BrowserMacWindowController: NSObject {
     /// frame of the screen the person is using; one of a kind that keeps no
     /// frame, or with no source, opens centered.
     func place(cascadingFrom source: NSWindow?) {
-        guard kind.savesFrame else {
-            if kind.fillsScreen, let screen = source?.screen ?? NSScreen.main {
-                window.setFrame(screen.visibleFrame, display: false)
-            } else {
-                window.center()
+        if kind.savesFrame {
+            if restoreFrame() { return }
+            if let source, source !== window, !source.styleMask.contains(.fullScreen) {
+                window.setFrame(source.frame, display: false)
+                let sourceTopLeft = NSPoint(x: source.frame.minX, y: source.frame.maxY)
+                window.cascadeTopLeft(from: window.cascadeTopLeft(from: sourceTopLeft))
+                return
             }
-            return
         }
-        if restoreFrame() { return }
-        guard let source, source !== window, !source.styleMask.contains(.fullScreen) else {
+        if kind.fillsScreen, let screen = source?.screen ?? NSScreen.main {
+            window.setFrame(screen.visibleFrame, display: false)
+        } else {
+            // The hosting controller can leave a new window at its minimum.
+            // Set the default only when no saved or cascaded frame sized it.
+            window.setContentSize(kind.contentSize)
             window.center()
-            return
         }
-        window.setFrame(source.frame, display: false)
-        let sourceTopLeft = NSPoint(x: source.frame.minX, y: source.frame.maxY)
-        window.cascadeTopLeft(from: window.cascadeTopLeft(from: sourceTopLeft))
     }
 
     /// Brings the window forward as `activation` says, restoring it when it

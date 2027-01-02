@@ -66,5 +66,13 @@ public sealed partial class NativeSessionAuthority {
     internal SavedTabClosePolicy? ClosePolicy(SessionState basis, TabPlacement placement) =>
         placement.ClosePolicy(Preferences(basis));
 
+    /// One saved or pinned tab closed by itself or as part of a selection.
+    /// The tab keeps its place even when another window keeps its page.
+    internal TabPagePutAway PutAway(SessionTurn turn, Guid windowId, Guid spaceId, TabState tab) {
+        var returns = ClosePolicy(turn.Basis, tab.Placement)?.ReturnsToSavedUrl == true && (tab.SavedUrl ?? tab.Url) is not null;
+        return new(WorkspaceId, windowId, spaceId, tab.Id, KeepsState: !returns,
+            ReleasesPage: turn.Pages?.ReleasesPage(WorkspaceId, windowId, tab.Id) ?? true);
+    }
+
     #endregion
 }

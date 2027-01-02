@@ -5,7 +5,7 @@ import {
     EngineKind,
     type EnginePresentation,
     EnginePresentationResponder,
-    ExtensionChange,
+    type ExtensionChange,
     type ExtensionDownloadProgressed,
     type Intent,
     ListExtensions,
@@ -22,7 +22,7 @@ import {
 import { CoreRejection, type CrestCore } from "@crest/core-client";
 
 import { Listeners } from "./core/Listeners";
-import { ExtensionRemovalRequest } from "./ExtensionRemovalRequest";
+import { ExtensionRemovalRequest, type ExtensionRemovalSource } from "./ExtensionRemovalRequest";
 import type { Session } from "./Session";
 import { WindowNotices } from "./WindowNotices";
 
@@ -43,13 +43,6 @@ export interface ExtensionReview {
     /** How much of the package arrived, from 0 through 1, or null before the download reports. */
     readonly downloaded: number | null;
     readonly copySpaceIds: readonly string[];
-}
-
-/** A listing's request to remove the extension it is about, which asks first. */
-export interface ExtensionRemoval {
-    readonly spaceId: string;
-    readonly extensionId: string;
-    readonly pageId: string | null;
 }
 
 // #endregion
@@ -74,9 +67,6 @@ export class ExtensionStore extends EnginePresentationResponder<Session> {
     /** The active install review, if any. */
     public review: ExtensionReview | null;
 
-    /** The listing removal recognized by the existing prompt presenter. */
-    public removal: ExtensionRemoval | null;
-
     /** Advances whenever an engine says a profile's extensions changed, so lists ask again. */
     public revision: number;
 
@@ -87,12 +77,11 @@ export class ExtensionStore extends EnginePresentationResponder<Session> {
 
     // #region Constructors
 
-    /** Starts with no active install or removal. */
+    /** Starts with no active install. */
     public constructor() {
         super();
         this.listeners = new Listeners();
         this.review = null;
-        this.removal = null;
         this.revision = 0;
         this.version = 0;
     }
@@ -101,7 +90,7 @@ export class ExtensionStore extends EnginePresentationResponder<Session> {
 
     // #region Actions - Presentations
 
-    /** Follows changes to the install and removal, until the returned call stops listening. */
+    /** Follows changes to the install and registry, until the returned call stops listening. */
     public subscribe(listener: () => void): () => void {
         return this.listeners.subscribe(listener);
     }
@@ -127,7 +116,7 @@ export class ExtensionStore extends EnginePresentationResponder<Session> {
     public override storeRemovalRequested(request: StoreRemovalRequested, session: Session): void {
         const page = session.core.state.pages.get(request.pageId);
         if (page?.workspaceId !== session.workspaceId) return;
-        this.askRemoval(session, page.spaceId, request.extensionId, request.pageId);
+        this.askRemoval(session, page.spaceId, request.extensionId, { pageId: request.pageId });
     }
 
     /** Updates the active review with the amount of its package received. */
@@ -199,26 +188,19 @@ export class ExtensionStore extends EnginePresentationResponder<Session> {
     // #region Actions - Registry
 
     /** Asks whether to remove an extension from a Space, as its menu's Remove does. */
-    public askRemoval(session: Session, spaceId: string, extensionId: string, pageId: string | null = null): void {
-        void new ExtensionRemovalRequest(session, { spaceId, extensionId, pageId }, this).ask();
+    public askRemoval(
+        session: Session,
+        spaceId: string,
+        extensionId: string,
+        source: ExtensionRemovalSource = {},
+    ): void {
+        void new ExtensionRemovalRequest(session, { spaceId, extensionId, ...source }, this).ask();
     }
 
     /** Lists every extension again after a change this window made, such as a pin. */
     public changedHere(): void {
         this.revision++;
         this.changed();
-    }
-
-    /** Removes the extension a removal asked about, or leaves it, and restates the listing's button. */
-    public settleRemoval(session: Session, removes: boolean): void {
-        const removal = this.removal;
-        if (!removal) return;
-        this.removal = null;
-        this.changed();
-        const done = removes
-            ? this.change(session, removal.spaceId, removal.extensionId, ExtensionChange.Remove)
-            : Promise.resolve(false);
-        void done.then(() => removal.pageId && this.refreshListing(session.core, removal.pageId));
     }
 
     /** Enables, disables, removes, pins or unpins an extension in the Space. */

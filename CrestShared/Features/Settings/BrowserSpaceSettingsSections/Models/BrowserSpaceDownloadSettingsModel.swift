@@ -1,11 +1,7 @@
+import Foundation
 import Observation
-import SwiftUI
 
-/// One Space's download folder, and what changing it did. Until the person
-/// picks a folder, files go to the platform's own, which each shell names
-/// beside its folder picker. ``BrowserSpaceDownloadsSection`` draws whatever
-/// the shell's `settings` hands back, which is the only thing the shared pane
-/// knows about downloads.
+/// Tracks the chosen folder for one Space while the native picker is open.
 @Observable
 @MainActor
 final class BrowserSpaceDownloadSettingsModel {
@@ -14,7 +10,6 @@ final class BrowserSpaceDownloadSettingsModel {
     /// The folder the person chose, or nil while files go to the platform's own.
     private(set) var chosenDirectoryName: String?
     private(set) var errorMessage: String?
-    private(set) var asksWhereToSave = false
 
     /// The Space the section last showed, whose error another Space's section
     /// does not show.
@@ -34,16 +29,10 @@ final class BrowserSpaceDownloadSettingsModel {
             shownSpaceID = spaceID
             errorMessage = nil
         }
-        asksWhereToSave = preferences.asksWhereToSave(for: spaceID)
         chosenDirectoryName = preferences.directoryDisplayName(for: spaceID)
     }
 
     // MARK: - Mutators
-
-    func setAsksWhereToSave(_ enabled: Bool, for spaceID: UUID) {
-        asksWhereToSave = enabled
-        preferences.setAsksWhereToSave(enabled, for: spaceID)
-    }
 
     /// Keeps the folder a picker opened for the Space it was chosen for,
     /// which the section may no longer show by then.

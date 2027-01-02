@@ -7,13 +7,11 @@ import {
     DevicePlatform,
     FilterListsChanged,
     GetFilterLists,
-    GetSiteContentBlocking,
     LookTiles,
     NativeView,
     OpenWindow,
     ReportLayoutDirection,
     RestoreSearchCatalog,
-    SiteContentBlockingChanged,
     WindowChromeLabel,
 } from "@crest/contracts";
 import { type CrestCore, ShellTransport } from "@crest/core-client";
@@ -184,12 +182,11 @@ export class BrowserBoot {
      */
     private async catchUp(host: BootHost, core: CrestCore): Promise<void> {
         const privateWorkspaceId = host.quick?.isPrivate ? host.quick.workspaceId : null;
-        const [, lists, sites] = await Promise.all([
+        const [, lists] = await Promise.all([
             core.query(CatchUp({ privateWorkspaceId })).then(({ changes }) => core.state.apply(changes)),
             core.query(GetFilterLists()),
-            core.query(GetSiteContentBlocking()),
         ]);
-        core.state.apply([FilterListsChanged({ lists }), SiteContentBlockingChanged({ sites })]);
+        core.state.apply([FilterListsChanged({ lists })]);
     }
 
     /**

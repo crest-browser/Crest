@@ -12,7 +12,6 @@ struct BrowserSettingsView: View {
     let cloudSync: BrowserCloudSyncController
     let spaceAccess: BrowserSpaceAccessController
     let dataDeleter: any BrowserSpaceDataDeleting
-    let shortcuts: BrowserShortcutStore
     let spaceSettingsPresentation: BrowserSpaceSettingsPresentationState
     let usesLiveSidebar: Bool
 
@@ -26,7 +25,6 @@ struct BrowserSettingsView: View {
         cloudSync: BrowserCloudSyncController,
         spaceAccess: BrowserSpaceAccessController = BrowserSpaceAccessController(),
         dataDeleter: (any BrowserSpaceDataDeleting)? = nil,
-        shortcuts: BrowserShortcutStore,
         spaceSettingsPresentation: BrowserSpaceSettingsPresentationState =
             BrowserSpaceSettingsPresentationState(),
         usesLiveSidebar: Bool = true,
@@ -41,7 +39,6 @@ struct BrowserSettingsView: View {
         self.cloudSync = cloudSync
         self.spaceAccess = spaceAccess
         self.dataDeleter = dataDeleter ?? pages
-        self.shortcuts = shortcuts
         self.spaceSettingsPresentation = spaceSettingsPresentation
         self.usesLiveSidebar = usesLiveSidebar
     }
@@ -64,32 +61,38 @@ struct BrowserSettingsView: View {
         .environment(\.browserSettingsUsesLiveSidebar, usesLiveSidebar)
         .environment(\.browserSettingsOpenSpace, openSpaceAction)
         // Every Mac browser window draws tab previews beside its sidebar.
-        .environment(\.browserTabPreviewHosting, .hover)
         .environment(\.browserCodeScanning, codeScanning)
         .onChange(of: scenePhase) { previousPhase, phase in
             lockPrivateSettings(previousPhase, phase)
         }
-        .onChange(of: spaceSettingsPresentation.revision, initial: true) {
-            _, revision in
-            if let tabAssignment,
-                spaceSettingsPresentation.requestedAssignment
-                    != BrowserSpaceRuntimeAssignment(
-                        spaceID: tabAssignment.spaceID, profileID: tabAssignment.profileID)
+        .onChange(of: browser.core.state.settingsCatalog, initial: true) { _, catalog in
+            guard let catalog else { return }
+            if case .destination(let page) = tabState.navigation.selection,
+                let path = catalog.path(to: page), path.page != page
             {
-                return
+                tabState.navigation.selection = .destination(path.page)
+                tabState.requestedSection = nil
+                tabState.pictureInPicturePreviewSpace = nil
             }
-            tabState.applyExternalRoute(
-                spaceSettingsPresentation.request,
-                spaceID: spaceSettingsPresentation.requestedSpaceID(in: browser),
-                searchText: spaceSettingsPresentation.searchText,
-                revision: revision
-            )
+            let tab = catalog.available(tabState.spaceTab)
+            if tab != tabState.spaceTab { tabState.spaceTab = tab }
+            takeRequest(catalog)
         }
-        .onChange(of: browser.spaceModels.map(\.id)) { _, ids in
-            if case .space(let id) = tabState.navigation.selection, !ids.contains(id) {
-                tabState.navigation.selection = .destination(.general)
-            }
+        .onChange(of: spaceSettingsPresentation.revision) {
+            if let catalog = browser.core.state.settingsCatalog { takeRequest(catalog) }
         }
+        .onChange(of: missingSpaceFallback, initial: true) { _, home in
+            if let home { tabState.navigation.selection = .destination(home) }
+        }
+    }
+
+    private var missingSpaceFallback: SettingsDestination? {
+        guard case .space(let id) = tabState.navigation.selection, browser.spaceModel(id) == nil else { return nil }
+        return browser.core.state.settingsCatalog?.home
+    }
+
+    private func takeRequest(_ catalog: SettingsCatalogAnswer) {
+        tabState.takeRequest(spaceSettingsPresentation, in: browser, tabAssignment: tabAssignment, catalog: catalog)
     }
 
     /// The list of pages beside the one picked.
@@ -103,10 +106,16 @@ struct BrowserSettingsView: View {
             // The page stays built while its Space is off screen, as a webpage
             // does, so switching to this Space doesn't rebuild the form.
             page
-                .id(tabState.navigation.selection)
+                .id(pageIdentity)
                 .frame(minWidth: BrowserSettingsLayout.minimumPageWidth, maxWidth: .infinity, maxHeight: .infinity)
                 .background(BrowserSettingsFocusReveal())
         }
+    }
+
+    private var pageIdentity: BrowserSettingsSidebarItem? {
+        let selection = tabState.navigation.selection
+        if case .destination(let destination) = selection, destination.usesDesktopFormOnMac { return nil }
+        return selection
     }
 
     @ViewBuilder
@@ -120,8 +129,6 @@ struct BrowserSettingsView: View {
                 pages: pages,
                 cloudSync: cloudSync,
                 spaceAccess: spaceAccess,
-                dataDeleter: dataDeleter,
-                shortcuts: shortcuts,
                 spaceSettingsPresentation: spaceSettingsPresentation,
                 select: { tabState.navigation.selection = .destination($0) }
             )
@@ -238,7 +245,6 @@ struct BrowserSettingsView: View {
         browser: browser,
         window: browser,
         pages: BrowserPagePool(browser: browser),
-        cloudSync: BrowserCloudSyncController(core: browser.core, configuration: nil),
-        shortcuts: BrowserShortcutStore()
+        cloudSync: BrowserCloudSyncController(core: browser.core, configuration: nil)
     )
 }

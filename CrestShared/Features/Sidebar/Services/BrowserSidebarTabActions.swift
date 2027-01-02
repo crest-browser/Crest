@@ -91,7 +91,7 @@ struct BrowserSidebarTabActions {
         guard TabTidying.shared.isReady,
             let space = actingSpace
         else { return false }
-        return TabTidying.candidateCount(in: space, of: browser) >= TabTidying.minimumLooseTabCount
+        return TabTidying.selection(in: space, of: browser)?.canTidy == true
     }
 
     /// Starts a Tidy of the Space's loose open tabs, unless one is under way.
@@ -111,14 +111,12 @@ struct BrowserSidebarTabActions {
         }
         let tidying = TabTidying.shared
         let generation = tidying.generation
-        let candidates = TabTidying.candidates(in: space, of: browser)
+        let candidates = TabTidying.candidates(in: space, of: browser, forSorting: true)
+        guard !candidates.isEmpty else { return }
         let topics = try await tidying.topics(for: candidates)
-        guard let shown = actingSpace else {
-            throw TidySpaceNoLongerShown()
-        }
-        let unchanged = TabTidying.topics(topics, unchangedSince: candidates, in: shown, of: browser)
-        guard tidying.isReady, tidying.generation == generation, !unchanged.isEmpty else { return }
-        try browser.tidySessionTabs(into: unchanged, in: assignment.spaceID)
+        guard actingSpace != nil else { throw TidySpaceNoLongerShown() }
+        guard tidying.isReady, tidying.generation == generation, !topics.isEmpty else { return }
+        try browser.tidySessionTabs(into: topics, from: candidates, matching: assignment)
         syncPagesAfterMutation()
     }
 

@@ -20,6 +20,8 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
     /// so nothing brings the shown tab forward over it.
     private var presentedItself = false
 
+    var shownPage: MobileBrowserPage? { content?.model.selectedPage }
+
     // MARK: - Initializers
 
     init(browser: BrowserStore, pages: MobileBrowserPageStore) {
@@ -51,34 +53,27 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
         return presentedItself
     }
 
-    // MARK: - Actions - Lookup
-
-    func page(_ id: UUID) -> MobileBrowserPage? {
-        pages.host.livePages.first { $0.corePage.id == id }
-    }
-
     // MARK: - Actions - Windows
+
+    /// Setup belongs to the application, which owns its presentation across all scenes.
+    func presentSetup(_ value: PresentSetup) { neverAsked(value) }
 
     func openNormalWindow(_ value: OpenNormalWindow) {
         content?.openWindow(value: MobileWindowRequest())
     }
 
-    /// Opens the address as a new tab in the Space, unlocking it first, since
-    /// Quick Windows are the Mac's.
-    func openQuickWindow(_ value: OpenQuickWindow) {
-        guard let spaceID = value.spaceID, let url = value.initialURL.flatMap(URL.init(string:)) else { return }
-        content?.model.openPage(url, inSpace: spaceID)
+    /// Links to another Space open in a tab there on an iPhone or iPad.
+    func presentQuickWindow(_ url: URL?, in space: SpaceModel) {
+        if let url { content?.model.openPage(url, in: space) }
     }
 
-    /// Takes the window into private browsing and back, or opens the page
-    /// there.
-    func openPrivateWindow(_ value: OpenPrivateWindow) {
-        if let url = value.initialURL.flatMap(URL.init(string:)) {
-            guard ExternalWebLink.accepts(url) else { return }
-            content?.openInPrivateBrowsing?(url)
-        } else {
-            content?.togglePrivateBrowsing()
-        }
+    func beginPrivateBrowsing() {
+        content?.togglePrivateBrowsing()
+    }
+
+    func openPrivately(_ url: URL) {
+        guard ExternalWebLink.accepts(url) else { return }
+        content?.openInPrivateBrowsing?(url)
     }
 
     func closePrivateBrowsing(_ value: ClosePrivateBrowsing) {
@@ -106,23 +101,12 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
         content?.dismissCommandPalette()
     }
 
-    /// Opens the documents the person picks in Files as tabs in the Space on
-    /// screen.
-    func openLocalFile(_ value: OpenLocalFile) {
-        guard let space = browser.shownSpace else { return }
-        let assignment = BrowserSpaceRuntimeAssignment(space: space)
-        let picker = MobileLocalFilePickerController(
-            contentTypes: BrowserPageArchiveFormat.registered.openableContentTypes
-        ) { [weak self] urls in self?.openLocalDocuments(urls, in: assignment) }
-        pages.dialogPresenter.present(picker, from: origin, fallback: {})
-    }
-
-    private func openLocalDocuments(_ urls: [URL], in assignment: BrowserSpaceRuntimeAssignment) {
-        let opened = urls.filter { url in
-            ExternalLocalDocument.accepts(url) && browser.openNewTab(url: url, matching: assignment) != nil
+    func chooseLocalDocuments(in assignment: BrowserSpaceRuntimeAssignment, format: BrowserPageArchiveFormat) {
+        let picker = MobileLocalFilePickerController(contentTypes: format.openableContentTypes) { [weak self] urls in
+            guard let self, browser.openLocalDocuments(urls, in: assignment) else { return }
+            content?.model.activateSelectedTab()
         }
-        guard !opened.isEmpty else { return }
-        content?.model.activateSelectedTab()
+        pages.dialogPresenter.present(picker, from: origin, fallback: {})
     }
 
     // MARK: - Actions - In front of the tab
@@ -143,18 +127,15 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
         content?.toggleSidebar()
     }
 
-    func toggleLibrary(_ value: ToggleLibrary) {
-        content?.toggleList(.library)
-    }
-
-    func toggleUtility(_ value: ToggleUtility) {
-        guard let surface = BrowserUtilitySurface.of(value.surface) else { return }
-        content?.toggleList(surface)
-    }
-
-    func presentUtility(_ value: PresentUtility) {
-        guard let content, let surface = BrowserUtilitySurface.of(value.surface) else { return }
-        content.presentation.presentList(surface, in: content)
+    func setLibraryView(_ value: SetLibraryView) {
+        guard let content else { return }
+        if value.isOpen {
+            content.presentation.presentList(value.surface, in: content)
+        } else if content.presentedListSheet != nil {
+            content.presentedListSheet = nil
+        } else {
+            content.navigation.utilityPresentation.dismiss()
+        }
     }
 
     func hideCompactToolbar(_ value: HideCompactToolbar) {
@@ -168,66 +149,21 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
 
     // MARK: - Actions - Library
 
-    func showRestoredTab(_ value: ShowRestoredTab) {
-        guard browser.selectedSpaceID == value.spaceID else { return }
-        content?.selectTab(value.tabID)
-    }
-
     func openDownload(_ id: UUID, in destination: DownloadDestination) {
         pages.openDownload(id, in: destination)
     }
 
     // MARK: - Actions - Page
 
-    /// Shows the tab again, whose page comes back at where it was.
-    func reloadHostTab(_ value: ReloadHostTab) {
-        guard browser.shownTab?.id == value.tabID, browser.selectedSpaceID == value.spaceID else { return }
+    func reloadShownTab() {
         content?.model.activateSelectedTab()
     }
 
-    /// Sends the pinned or saved tab back to the address it was saved at,
-    /// showing it.
-    func returnHostTabToSavedAddress(_ value: ReturnHostTabToSavedAddress) {
-        guard let content, let space = browser.spaceModel(value.spaceID) else { return }
-        let spaceAccess = content.spaceAccess
-        BrowserSavedLocationRestoreAction(
-            browser: browser, pages: pages, spaceAccess: spaceAccess,
-            show: { [browser, pages] shown in
-                content.selectTab(shown.tabID)
-                return MobileSelectedPageActionPort(
-                    browser: browser, pages: pages, spaceAccess: spaceAccess, expectedAssignment: shown
-                ).activePage
-            }
-        ).perform(BrowserTabRuntimeAssignment(tabID: value.tabID, in: BrowserSpaceRuntimeAssignment(space: space)))
-    }
-
-    func presentFindInPage(_ value: PresentFindInPage) {
-        value.pageID.flatMap { page($0) }?.presentFind()
-    }
-
-    func findNextInPage(_ value: FindNextInPage) {
-        value.pageID.flatMap { page($0) }?.findAgain(.forward)
-    }
-
-    func findPreviousInPage(_ value: FindPreviousInPage) {
-        value.pageID.flatMap { page($0) }?.findAgain(.backward)
-    }
-
-    func toggleTranslationToolbar(_ value: ToggleTranslationToolbar) {
-        guard let page = content?.model.selectedPage, !page.readerModeState.isActive else { return }
-        page.translation.toggleToolbarVisibility()
-    }
-
-    func exportPageAsPdf(_ value: ExportPageAsPdf) {
-        page(value.pageID)?.exportPDF(to: .files)
-    }
-
-    func savePageAsWebArchive(_ value: SavePageAsWebArchive) {
-        page(value.pageID)?.exportWebArchive(to: .files)
-    }
-
-    func printHostPage(_ value: PrintHostPage) {
-        page(value.pageID)?.printPage()
+    func presentSelectedTab() {
+        guard let content else { return }
+        content.windowAnchor?.putKeyboardAway()
+        content.showSelectedTab()
+        presentedItself = true
     }
 
     func shareHostPage(_ value: ShareHostPage) {
@@ -240,16 +176,7 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
 
     // MARK: - Actions - Site Controls
 
-    func presentSiteControls(_ value: PresentSiteControls) {
-        showSiteControls(nil, of: value.pageID)
-    }
-
-    func showPageQrCode(_ value: ShowPageQrCode) {
-        showSiteControls(.qrCode, of: value.pageID)
-    }
-
-    private func showSiteControls(_ destination: SiteControlsPage?, of pageID: UUID) {
-        guard let page = page(pageID) else { return }
+    func presentSiteControls(_ destination: SiteControlsPage?, for page: MobileBrowserPage) {
         content?.presentedSiteControls = MobileSiteControlsRequest(page: page, destination: destination)
     }
 
@@ -263,20 +190,4 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
     func show(_ notice: BrowserNotice) {
         pages.notices.show(notice)
     }
-}
-
-// MARK: - Actions - Never asked of an iPhone or iPad
-
-// The Mac has these.
-extension MobileActionPerformer {
-    func closeSidebarSelection(_ value: CloseSidebarSelection) { neverAsked(value) }
-    func openBlankWindow(_ value: OpenBlankWindow) { neverAsked(value) }
-    func openNextExtension(_ value: OpenNextExtension) { neverAsked(value) }
-    func presentExtensions(_ value: PresentExtensions) { neverAsked(value) }
-    func presentLayoutEditor(_ value: PresentLayoutEditor) { neverAsked(value) }
-    func showSpaceForShortcut(_ value: ShowSpaceForShortcut) { neverAsked(value) }
-    func showWebInspector(_ value: ShowWebInspector) { neverAsked(value) }
-    func toggleDeveloperToolbar(_ value: ToggleDeveloperToolbar) { neverAsked(value) }
-    func togglePageCapture(_ value: TogglePageCapture) { neverAsked(value) }
-    func togglePageOnly(_ value: TogglePageOnly) { neverAsked(value) }
 }

@@ -18,6 +18,11 @@ import type { Session } from "../Session";
 /** What the check reads from the shell: Windows' answer, and the way to its Settings. */
 export type DefaultBrowserSystem = Pick<ShellTransport, "defaultBrowser" | "openDefaultApps">;
 
+export type DefaultBrowserStatus = Pick<
+    DefaultBrowserCheck,
+    "reading" | "tone" | "request" | "detail" | "canRequest" | "isChecking" | "requestDefault" | "refresh"
+>;
+
 // #endregion
 
 /**
@@ -33,9 +38,6 @@ export type DefaultBrowserSystem = Pick<ShellTransport, "defaultBrowser" | "open
  */
 export class DefaultBrowserCheck implements DefaultBrowserRequestVisitor<void> {
     // #region Static Variables
-
-    /** Check Again's handle for tests, as the Mac's button ships with it (BrowserDefaultBrowserSection.swift:92). */
-    public static readonly checkAgainIdentifier = "check-default-browser-status";
 
     /** The status's style where its reading has no tone. */
     private static readonly quietTone = "quiet";

@@ -45,6 +45,7 @@ import { type ShellUpdateInstall, ShellUpdateOutcome } from "./ShellUpdateOutcom
 import { type ShellWindowAction, ShellWindowCommand } from "./ShellWindowCommand";
 import { ShellWindowKind } from "./ShellWindowKind";
 import type { ShellWindowMaterial } from "./ShellWindowMaterial";
+import { WireBase64 } from "./WireBase64";
 
 // #region Types
 
@@ -326,14 +327,14 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public create(fingerprint: Uint8Array, configuration: Uint8Array): Promise<CoreReply> {
         return this.channel.callTwo(
             ShellRequest.create,
-            this.channel.encodeBytes(fingerprint),
-            this.channel.encodeBytes(configuration),
+            WireBase64.encode(fingerprint),
+            WireBase64.encode(configuration),
         );
     }
 
     /** Dispatches an encoded intent to the browser-process core. */
     public dispatch(intent: Uint8Array, signal?: AbortSignal): Promise<CoreReply> {
-        return this.channel.callOne(ShellRequest.dispatch, this.channel.encodeBytes(intent), signal);
+        return this.channel.callOne(ShellRequest.dispatch, WireBase64.encode(intent), signal);
     }
 
     /** Moves a shown page and publishes its core placement in the same host call. */
@@ -343,7 +344,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
 
     /** Sends an encoded query to the browser-process core. */
     public query(query: Uint8Array, signal?: AbortSignal): Promise<CoreReply> {
-        return this.channel.callOne(ShellRequest.query, this.channel.encodeBytes(query), signal);
+        return this.channel.callOne(ShellRequest.query, WireBase64.encode(query), signal);
     }
 
     /** The shell drains the core itself on every wake and sends the batch. */
@@ -360,8 +361,8 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public registerEngine(fingerprint: Uint8Array, registration: Uint8Array): Promise<CoreReply> {
         return this.channel.callTwo(
             ShellRequest.registerEngine,
-            this.channel.encodeBytes(fingerprint),
-            this.channel.encodeBytes(registration),
+            WireBase64.encode(fingerprint),
+            WireBase64.encode(registration),
         );
     }
 
@@ -377,7 +378,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
 
     /** A page request, answered by the page's binding at once. */
     public request(request: Uint8Array, signal?: AbortSignal): Promise<CoreReply> {
-        return this.channel.callOne(ShellRequest.request, this.channel.encodeBytes(request), signal);
+        return this.channel.callOne(ShellRequest.request, WireBase64.encode(request), signal);
     }
 
     /** Installs an embedded bridge the host allows for the named page. */
@@ -631,7 +632,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
             suggestedName,
             description,
             extension,
-            this.channel.encodeBytes(bytes),
+            WireBase64.encode(bytes),
         ]);
         if (!ReplyStatus.from(reply.status).isOk) return { saved: false, path: null };
         const answer = this.channel.decodeJson<SaveFilePayload>(reply.bytes);
@@ -843,10 +844,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      * (`PageCertificates`), in the system's own certificate dialog.
      */
     public certificate(chain: readonly Uint8Array[]): Promise<CoreReply> {
-        return this.channel.callMany(
-            ShellRequest.certificate,
-            chain.map((entry) => this.channel.encodeBytes(entry)),
-        );
+        return this.channel.callMany(ShellRequest.certificate, chain.map(WireBase64.encode));
     }
 
     /** Hands a title, text, an address and files to the system's share sheet over this window. */
@@ -1255,8 +1253,8 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     ): Promise<CoreReply> {
         return this.channel.callTwo(
             ShellRequest.restoreSession,
-            this.channel.encodeBytes(fingerprint),
-            this.channel.encodeBytes(configuration),
+            WireBase64.encode(fingerprint),
+            WireBase64.encode(configuration),
             signal,
         );
     }

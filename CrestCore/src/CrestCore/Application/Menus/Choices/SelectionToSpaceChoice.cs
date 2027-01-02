@@ -17,8 +17,7 @@ public sealed record SelectionToSpaceChoice(Guid WorkspaceId, Guid SpaceId, TabS
 
     /// The row that moves `subject`'s picks to `destination`, named and drawn
     /// as the Space, dimmed while the session would refuse it.
-    private static MenuRow Row(SelectionMenuSubject subject, SpaceState destination) => new MenuActionRow(
-        new MenuLiteralTitle(destination.Settings.Name), destination.MenuIcon,
+    private static MenuRow Row(SelectionMenuSubject subject, SpaceState destination) => destination.MenuRow(
         new SelectionToSpaceChoice(subject.WorkspaceId, subject.SpaceId, subject.Selection, destination.Id),
         subject.Scope.Allows(Moving(subject, destination.Id)));
 

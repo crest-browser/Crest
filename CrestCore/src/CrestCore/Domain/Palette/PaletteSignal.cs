@@ -68,16 +68,11 @@ internal sealed class PaletteSignal {
 
     #region Actions - Scoring
 
-    /// The points the signal adds for `evidence` in `context`.
-    public int Points(PaletteEvidence evidence, PaletteContext context) => points(evidence, context);
-
-    /// The reason the signal names for `evidence`, or null when it adds too
-    /// little or names none.
-    public PaletteReason? Names(PaletteEvidence evidence, PaletteContext context) =>
-        namesAt is { } needed && Points(evidence, context) >= needed ? reason : null;
-
-    /// Whether the signal adds enough for the row to lead the palette.
-    public bool Leads(PaletteEvidence evidence, PaletteContext context) => leadsAt is { } needed && Points(evidence, context) >= needed;
+    /// Score once. The same points decide both the reason and eligibility to lead.
+    internal (int Points, PaletteReason? Reason, bool Leads) Score(PaletteEvidence evidence, PaletteContext context) {
+        int value = points(evidence, context);
+        return (value, value >= namesAt ? reason : null, value >= leadsAt);
+    }
 
     private static int RecencyPoints(DateTimeOffset? used, DateTimeOffset now) {
         if (used is not { } last) return 0;

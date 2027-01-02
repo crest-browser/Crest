@@ -76,11 +76,7 @@ struct BrowserPageContextMenu {
     }
 
     private func items(for rows: [MenuRow]) -> [NSMenuItem] {
-        let browser = page.host?.browser
-        return CoreAppKitMenu(
-            rows: rows, space: { $0.destinationSpaceID.flatMap { browser?.spaceModel($0)?.identity } },
-            choose: chooser()
-        ).items()
+        CoreAppKitMenu(rows: rows, choose: chooser()).items()
     }
 
     /// Hands a row to the core on the main queue's next turn, once the engine's
