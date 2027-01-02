@@ -155,13 +155,13 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
             || !Uri.TryCreate(WebScheme.Http.Address(value), UriKind.Absolute, out var typed) || typed.Host.Length == 0)
             return null;
         if (IsLocal(typed, value)) return new(WebScheme.Http.Address(value), null);
-        // Uri expands even a single number into dotted IPv4. Check where
-        // the first dot was typed before using the parsed host.
         int dot = value.IndexOf('.');
         if (dot < 0) return null;
-        // Keep dotted addresses with credentials out of the default search.
-        if (typed.UserInfo.Length == 0 && (value.AsSpan(0, dot).ContainsAny('/', '?', '#')
-            || WebAddress.CanonicalDomain(typed.Host) is null)) return null;
+        // Text such as c#.net names no host, and neither does GLM-5.2: a name that ends in a
+        // number has to spell an IPv4 address. A dot after a slash can belong to a page of this
+        // network, as in wiki/page.html. With a user name, all of them stay out of searches.
+        int end = value.AsSpan(0, dot).IndexOfAny('/', '?', '#');
+        if (typed.UserInfo.Length == 0 && (end >= 0 && value[end] != '/' || WebAddress.CanonicalDomain(typed.Host) is null)) return null;
         return new(WebScheme.Https.Address(value), null, HttpFallback: WebScheme.Http.Address(value));
     }
 
