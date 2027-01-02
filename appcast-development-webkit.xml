@@ -6,28 +6,28 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.14.161</title>
-            <pubDate>Sat, 02 Jan 2027 17:07:32 +0000</pubDate>
+            <title>0.14.162</title>
+            <pubDate>Sat, 02 Jan 2027 17:26:51 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>2226</sparkle:version>
-            <sparkle:shortVersionString>0.14.161</sparkle:shortVersionString>
+            <sparkle:version>2227</sparkle:version>
+            <sparkle:shortVersionString>0.14.162</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
 ### Fixed
 
-- The address bar now searches for names such as GLM-5.2 and c#.net instead of opening them as web addresses. Thanks to Alex Bondarevskyi (@Alex-Bond).
+- Search shortcuts used without a query now open the correct home page for Google Maps, Google Images, Google AI Mode, Figma Community, Duck.ai, Copilot Search and Kagi Assistant. Thanks to Alex Bondarevskyi (@Alex-Bond).
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.14.161/) · [View all changes](https://github.com/crest-browser/Crest/compare/88a6d2aeb7c7aab6ab2ce44a0dd741a1d32b995a...820e5b48b4055a13d4e8ff58824cbef28c5a1797) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.14.161-2027-01-02-2226-r1226.1/Installer-Crest-0.14.161-development-2027-01-02-820e5b4.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.14.162/) · [View all changes](https://github.com/crest-browser/Crest/compare/820e5b48b4055a13d4e8ff58824cbef28c5a1797...143f186092ee92064439dfb04fd05beadde3be34) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.14.162-2027-01-02-2227-r1227.1/Installer-Crest-0.14.162-development-2027-01-02-143f186.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.14.161-2027-01-02-2226-r1226.1/Installer-Crest-0.14.161-development-2027-01-02-820e5b4.dmg" length="445846518" type="application/octet-stream" sparkle:edSignature="TlGntsBbTaPy6CTweyr314QfbH3S8VL1UTY7X/qGDH0lKqSDAB5okO7YxEj7Ol0wrUZhVgD1Nah4dXTqjYpqAw=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.14.162-2027-01-02-2227-r1227.1/Installer-Crest-0.14.162-development-2027-01-02-143f186.dmg" length="445812726" type="application/octet-stream" sparkle:edSignature="1sK71jdgwl3syoV7Q1znSALQHL0Nvlf/UFkpMbEdBKMkljIeLRorxnQPKnBYl6occjCJYIwdz+YWZzu53EvaDg=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -89,6 +89,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 2UzxQqilVwUn76KbceMeYx5eyk3EopVvg62gVTux4CP4W9Af8oL4JWsM3LA3+6elWv6472iR2MP1Kphe8KpGBw==
-length: 6885
+edSignature: rkEtMFAOe/r/+QfXeSZvrsdshj9RxnnCwmK7SVDpqN3O9lSCsiGgATCzAx9fRPn2pH4KHfpIfar1DTnnjxN/Cw==
+length: 6955
 -->

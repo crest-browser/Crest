@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "reopen-tabs-off-by-default",
-    "development": "search-version-names",
+    "development": "search-shortcut-home-pages",
     "nightly": "tab-card-zoom-corners"
   }
 }
