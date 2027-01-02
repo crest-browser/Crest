@@ -9,8 +9,8 @@ namespace CrestCore.Contracts;
 /// developer toolbar's panels.
 ///
 /// The device store keeps the four by `Name`, so a name never changes. `All`
-/// is append-only, and its order is the order More Actions lists the actions
-/// within their group.
+/// is append-only. More Actions lists the actions within their group in
+/// `Listed` order: `All`'s, but for an action that names the one it follows.
 public sealed class SiteControlAction {
     #region Static Variables
 
@@ -120,12 +120,26 @@ public sealed class SiteControlAction {
             if (turn.Place.PageAllows(facts => facts.CanHideToolbar)) turn.Request(new HideCompactToolbar());
         });
 
+    // A page that is local by itself, or a private window's, has no site to
+    // name, so More Actions lists it only where it can run.
+    public static readonly SiteControlAction TreatAsLocalSite = new(name: "treatAsLocalSite",
+        SiteControlActionGroup.Developer, title: "Treat as Local Site", shortTitle: "Local Site",
+        symbol: "wrench.and.screwdriver", command: BrowserCommand.ToggleDevelopmentSite,
+        onTitle: "Stop Treating as Local Site", onSymbol: "wrench.and.screwdriver.fill", keepsSiteControlsOpen: true,
+        showsOnlyWhenAvailable: true, listedAfter: ShowDeveloperToolbar);
+
     public static IReadOnlyList<SiteControlAction> All { get; } = [
         CopyLink, CopyLinkAsMarkdown, CopyTitle, ShowQRCode, Share, CapturePage, Print, ExportPDF, SaveWebArchive, PinTab,
         SaveTab, DuplicateTab, SplitWithNextTab, OpenInPrivateWindow, ArchiveTab, FindInPage, ReloadPage, ReloadIgnoringCache,
         OpenInOtherEngine, ShowTranslationControls, Downloads, ShowHistory, BlockElement, ShowBlockedElements, ClearCookies, ClearCache,
         ShowDeveloperToolbar, InspectElement, ToggleConsole, ToggleNetworkPanel, ClearCookiesAndReload, AddToHomeScreen,
-        HideToolbar
+        HideToolbar, TreatAsLocalSite
+    ];
+
+    /// The actions in the order More Actions and its editor list them.
+    internal static IReadOnlyList<SiteControlAction> Listed { get; } = [
+        .. All.Where(action => action.listedAfter is null)
+            .SelectMany(action => All.Where(follower => follower.listedAfter == action).Prepend(action))
     ];
 
     #endregion
@@ -194,6 +208,8 @@ public sealed class SiteControlAction {
     /// Whether the action is offered only while another engine is registered
     /// to move the page to.
     private readonly bool needsAnotherEngine;
+    /// The action this one is listed after, or null where it keeps its place in `All`.
+    private readonly SiteControlAction? listedAfter;
     /// A control can narrow where its command appears, as Split does on a phone.
     private readonly Func<DevicePlatform, bool>? supportedOn;
     private readonly Action<CommandTurn> perform;
@@ -208,7 +224,7 @@ public sealed class SiteControlAction {
         TabPlacement? onWhileTabIs = null, EngineCapability? requiredCapability = null,
         Func<DevicePlatform, bool>? supportedOn = null, Action<CommandTurn>? perform = null,
         bool keepsSiteControlsOpen = false, bool showsOnlyWhenAvailable = false, Func<CommandPlace, bool>? isAvailable = null,
-        InspectorPanel? inspectorPanel = null, bool needsAnotherEngine = false) {
+        InspectorPanel? inspectorPanel = null, bool needsAnotherEngine = false, SiteControlAction? listedAfter = null) {
         Name = name;
         Group = group;
         Title = title;
@@ -226,6 +242,7 @@ public sealed class SiteControlAction {
         KeepsSiteControlsOpen = keepsSiteControlsOpen;
         ShowsOnlyWhenAvailable = showsOnlyWhenAvailable;
         this.needsAnotherEngine = needsAnotherEngine;
+        this.listedAfter = listedAfter;
         this.isAvailable = isAvailable ?? (place => place.CommandPage is { HasDocument: true });
         this.perform = perform ?? (command is not null ? turn => turn.Perform(new CommandCall(command))
             : inspectorPanel is { } panel ? turn => ShowInspector(turn, panel)

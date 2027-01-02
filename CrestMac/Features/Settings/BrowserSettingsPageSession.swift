@@ -146,7 +146,7 @@ final class BrowserSettingsPageSession: BrowserPageSession {
             .blockingSites, .shortcuts, .engineFeatureFlags, .lookAndFeelPreview, .addressBarPlacement,
             .spaceIconDisplay, .appIcon, .downloadLocation, .spaceLock, .systemPermissions, .chosenSpacePrivacy,
             .spaceExtensions, .savedSitePermissions, .websiteData, .clearBrowsingData, .windowLayout, .touchLayout,
-            .openTabsLook:
+            .openTabsLook, .developmentSites:
             return nil
         }
     }

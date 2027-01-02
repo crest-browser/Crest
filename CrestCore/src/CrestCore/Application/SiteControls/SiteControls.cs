@@ -9,7 +9,7 @@ namespace CrestCore.Contracts;
     typeof(WorkspaceChanged), typeof(SpaceSettingsChanged), typeof(SpaceLockChanged), typeof(SitePermissionsChanged),
     typeof(FilterListsChanged), typeof(SiteContentBlockingChanged), typeof(EnginesChanged), typeof(ShortcutsChanged),
     typeof(SiteControlTopActionsChanged), typeof(DownloadUpdated), typeof(DownloadsAcknowledged), typeof(DownloadsRemoved), typeof(PagePreferencesChanged),
-    typeof(SiteZoomChanged))]
+    typeof(SiteZoomChanged), typeof(AppPreferencesChanged))]
 public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificate, CommandPageFacts? PageFacts = null) : Query<SiteControlsContent> {
     #region Actions - Answering
 

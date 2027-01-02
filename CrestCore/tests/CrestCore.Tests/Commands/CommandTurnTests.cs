@@ -89,6 +89,50 @@ public sealed class CommandTurnTests {
         Assert.Equal(canInspect ? [new ShowWebInspectorPanel(pageId, InspectorPanel.Network)] : [], actions);
     }
 
+    /// Naming a site keeps it in the app's preferences, so a private page's
+    /// site must not get there through a window of the persistent workspace,
+    /// and the site named is the one the page shows the person.
+    [Fact]
+    public void TreatAsLocalSiteNamesTheShownSiteAndNeverAPrivatePages() {
+        var (document, space, tab) = SavedSession();
+        using var device = new TestDevice(document["session"]!);
+        device.Register();
+        var window = device.Open(space, (space, tab));
+        var privateWorkspace = TestWorkspaces.Opened(device.Send(new OpenWorkspace(WorkspaceKind.Private, Seed: null)));
+        var privateSpace = device.Session(privateWorkspace).Current.Spaces[0].Id;
+        var privateWindow = device.OpenIn(privateWorkspace, privateSpace);
+        var privateTab = Guid.NewGuid();
+        device.Send(new OpenTab(privateWorkspace, privateWindow, privateSpace, privateTab,
+            new TabContent("https://private.example.com/", null, "Private"), TabPlacement.Current,
+            AfterTabId: null, Shows: true, TabOpening.Beside));
+        var privatePage = Guid.NewGuid();
+        device.Send(new OpenPage(privatePage, privateWorkspace, privateSpace, privateTab, privateWindow));
+        device.Report(new PageCreated(privatePage));
+        device.Report(new PageStateChanged(privatePage, Showing("https://private.example.com/")));
+        IReadOnlyList<string>? Named() => device.Authority.Current.AppPreferences?.DevelopmentHosts;
+
+        device.Send(new PerformCommand(BrowserCommand.ToggleDevelopmentSite, ContextFor(window, privatePage)));
+        Assert.Null(Named());
+        device.Send(new PerformCommand(BrowserCommand.ToggleDevelopmentSite, ContextFor(privateWindow, privatePage)));
+        Assert.Null(Named());
+
+        var page = device.ShowPage(window, space, tab, Showing("https://z.dev.example.com/"));
+        var command = new PerformCommand(BrowserCommand.ToggleDevelopmentSite, ContextFor(window, page));
+        device.Send(command);
+        Assert.Equal(["z.dev.example.com"], Named());
+        device.Send(command);
+        Assert.Null(Named());
+
+        // A navigation that failed leaves the old document, but the page shows where it was heading.
+        device.Report(new NavigationFailed(page,
+            new PageFailure(NavigationError.CannotFindServer, "https://staging.example.org/", ReplacedDocument: false, "net", -105)));
+        device.Send(command);
+        Assert.Equal(["staging.example.org"], Named());
+
+        static PageSnapshot Showing(string address) =>
+            new(address, null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None);
+    }
+
     [Fact]
     public void ExtensionsRequiresTheShownTabsSiteControlsDestination() {
         var (document, space, tab) = SavedSession();

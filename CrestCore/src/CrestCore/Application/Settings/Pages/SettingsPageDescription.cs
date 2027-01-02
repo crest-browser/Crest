@@ -25,9 +25,12 @@ internal abstract class SettingsPageDescription {
     #region Actions - Answering
 
     internal SettingsPageContentAnswer Content(SettingsText title, SettingsPageContext context) =>
-        new(title, [.. sections.Select(section => section.Section(context)).OfType<SettingsPageSection>()], Routing(context));
+        new(title, [.. sections.Select(section => section.Section(context)).OfType<SettingsPageSection>()], Routing(context),
+            DevelopmentSites(context));
 
     protected virtual SettingsLinkRoutes? Routing(SettingsPageContext context) => null;
+
+    protected virtual SettingsDevelopmentSites? DevelopmentSites(SettingsPageContext context) => null;
 
     /// Resolve against the live descriptions without constructing a second form on every edit.
     internal SettingsCommit? Offering(SettingsPageContext context, Intent edit) {

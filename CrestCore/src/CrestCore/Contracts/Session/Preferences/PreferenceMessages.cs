@@ -46,6 +46,9 @@ public sealed record TranslationDecision(TranslationRule? Rule, string? Target, 
 /// A language identifier is longer than `Limit` characters.
 public sealed record LanguageTooLong(int Limit) : Rejection;
 
+/// `Host` names no site to list as development work, or the list is full.
+public sealed record InvalidDevelopmentHost(string Host) : Rejection;
+
 /// Only the persistent workspace keeps the app-wide preferences and takes
 /// imported Spaces.
 public sealed record PersistentWorkspaceRequired(Guid WorkspaceId) : Rejection {

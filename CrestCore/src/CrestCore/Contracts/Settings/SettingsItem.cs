@@ -76,6 +76,9 @@ public sealed class SettingsItem {
     public static readonly SettingsItem AutomaticallyShowsDeveloperToolbar = new(name: "automaticallyShowsDeveloperToolbar",
         title: "Developer toolbar on local pages", accessibilityIdentifier: "automatic-developer-toolbar-toggle");
 
+    public static readonly SettingsItem DevelopmentSites = new(name: "developmentSites", title: "Local sites",
+        subtitle: "A site you add is local too, with its subdomains.");
+
     public static readonly SettingsItem ConfirmsQuit = new(name: "confirmsQuit", title: "Ask before quitting",
         accessibilityIdentifier: "ask-before-quitting");
 
@@ -641,7 +644,7 @@ public sealed class SettingsItem {
         ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection,
         LinkTabPosition, FillsClosedDisplay, ShowsClockOnClosedDisplay, HidesBarWhileScrolling, CardsTakeFoldedHalf,
         WindowLayout, HidesTitleBar, PausesVideoOnPictureInPictureClose, ReopensLoadedTabs,
-        OpensReleaseNotesAfterUpdate, OpenTabsLook
+        OpensReleaseNotesAfterUpdate, OpenTabsLook, DevelopmentSites
     ];
 
     #endregion

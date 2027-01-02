@@ -25,7 +25,7 @@ public sealed record CommandReading(CommandCall Call, bool? IsOn, Rejection? Obs
 [RefreshedBy(typeof(WindowChanged), typeof(WindowClosed), typeof(WorkspaceChanged), typeof(WorkspaceClosed), typeof(SpacesChanged),
     typeof(TabsChanged), typeof(FoldersChanged), typeof(ArchiveChanged), typeof(SpaceSettingsChanged), typeof(SpaceLockChanged),
     typeof(EnginesChanged), typeof(FilterListsChanged), typeof(SiteContentBlockingChanged), typeof(PagePreferencesChanged),
-    typeof(SiteZoomChanged), typeof(DeviceLayoutChanged), typeof(PageOpened), typeof(PageChanged), typeof(PageRemoved), typeof(TransientPagePromoted))]
+    typeof(SiteZoomChanged), typeof(DeviceLayoutChanged), typeof(AppPreferencesChanged), typeof(PageOpened), typeof(PageChanged), typeof(PageRemoved), typeof(TransientPagePromoted))]
 public sealed record CommandReadings(CommandContext Context, BrowserCommand? Only = null) : Query<IReadOnlyList<CommandReading>> {
     #region Actions - Answering
 

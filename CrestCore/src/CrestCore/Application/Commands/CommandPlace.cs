@@ -43,6 +43,18 @@ internal sealed class CommandPlace {
     /// act on the tab's page underneath it.
     internal CommandPage? ShownPage { get; }
 
+    /// The host of the shown page a person can name here as their own
+    /// development work, or null. A page of another workspace has none, so
+    /// a private page's site never reaches the preferences a window of the
+    /// persistent workspace keeps.
+    internal string? DevelopmentHost => ShownPage is { } page && Workspace is not null && page.Page.WorkspaceId == WorkspaceId
+        ? page.DevelopmentHost : null;
+
+    /// The development site among the preferences the workspace follows that
+    /// covers the shown page, or null.
+    internal string? ListedDevelopmentHost => DevelopmentHost is { } host && Workspace is { } workspace
+        ? DevelopmentHosts.Restore(workspace.Preferences(workspace.Current).DevelopmentHosts).Covering(host) : null;
+
     /// Whether the shown tab shows a page, which a locked Space's doesn't, with
     /// one loaded or not.
     internal bool ShowsTabsPage => !hidesPage && ShownTab?.Surface.ShowsPage == true;

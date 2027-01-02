@@ -40,6 +40,7 @@ internal static partial class StoredSessionCodec {
         public const string AutomaticallyEntersPictureInPicture = "automaticallyEntersPictureInPicture";
         public const string RedocksVideoOnFocus = "redocksVideoOnFocus";
         public const string AutomaticallyShowsDeveloperToolbar = "automaticallyShowsDeveloperToolbar";
+        public const string DevelopmentHosts = "developmentHosts";
         public const string AutomaticallyTranslates = "automaticallyTranslates";
         public const string Backplate = "backplate";
         public const string BackplateColorIndex = "backplateColorIndex";

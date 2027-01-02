@@ -83,11 +83,20 @@ internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections,
                 AppPreferenceSwitch.PausesVideoOnPictureInPictureClose, offered: CustomPictureInPicture)
         ], offered: context => context.Platform.Pages.SupportsAutomaticPictureInPicture),
         new(SettingsSection.Developer, [
-            new SwitchRowDescription(SettingsItem.AutomaticallyShowsDeveloperToolbar, AppPreferenceSwitch.AutomaticallyShowsDeveloperToolbar)
+            new SwitchRowDescription(SettingsItem.AutomaticallyShowsDeveloperToolbar, AppPreferenceSwitch.AutomaticallyShowsDeveloperToolbar),
+            new SurfaceRowDescription(SettingsItem.DevelopmentSites, SettingsSurface.DevelopmentSites)
         ], footnotes: [SettingsFootnote.LocalPages], offered: context => context.Platform.SupportsDeveloperToolbar),
         new(SettingsSection.Quitting, [new SwitchRowDescription(SettingsItem.ConfirmsQuit, AppPreferenceSwitch.ConfirmsQuit)],
             offered: context => context.Platform.SupportsQuitConfirmation)
     ];
+
+    #endregion
+
+    #region Actions - Development sites
+
+    protected override SettingsDevelopmentSites? DevelopmentSites(SettingsPageContext context) =>
+        context.Platform.SupportsDeveloperToolbar
+            ? new(context.PreferencesWorkspaceId, context.Preferences.DevelopmentHosts ?? []) : null;
 
     #endregion
 }

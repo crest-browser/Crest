@@ -253,11 +253,13 @@ The persistent session's `appPreferences` record holds the app-wide behavior
 preferences (`startupBehavior`, `offersTranslation`, `automaticallyTranslates`,
 `translationRules`, `checksSpelling`, `automaticallyEntersPictureInPicture`,
 `pinnedTabsAfterClosing`, `savedTabsAfterClosing`, `savedTabFaviconReturnsToSavedURL`,
-`splitFocusFollowsMouse`, `automaticallyShowsDeveloperToolbar`, `showsRecentTabs`), using the raw
+`splitFocusFollowsMouse`, `automaticallyShowsDeveloperToolbar`, `showsRecentTabs`,
+`developmentHosts`), using the raw
 values the native settings stored. A record that holds only the older shared
 `savedTabClosePolicy` gives its choice to both pinned and saved tabs.
 `SetAppPreferences` sets the record, `SetTranslationRule` edits one source
-language's rule, and `ImportAppPreferences` takes the old defaults values
+language's rule, `SetDevelopmentSite` lists one site as development work or
+takes it off, and `ImportAppPreferences` takes the old defaults values
 (translation rules as their stored JSON text), applied only while the session
 has no record. Private and borrowed workspaces refuse them with
 `PersistentWorkspaceRequired`. Value deltas and sync replacement never change

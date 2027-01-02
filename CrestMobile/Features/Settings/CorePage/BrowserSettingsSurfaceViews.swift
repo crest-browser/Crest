@@ -53,7 +53,7 @@ extension SettingsSurface {
         switch member {
         case .systemPermissions, .softwareUpdates, .pictureInPicturePreview, .engineFeatureFlags, .lookAndFeelPreview,
             .addressBarPlacement, .appIcon, .windowLayout, .chosenSpacePrivacy, .spaceExtensions,
-            .shortcuts, .downloadLocation, .touchLayout:
+            .shortcuts, .downloadLocation, .touchLayout, .developmentSites:
             EmptyView()
         case .openTabsLook: BrowserPlatformOpenTabsDrawings(paint: drawer.paint)
         case .spaceIconDisplay: BrowserSpaceIconsAppearanceCards()

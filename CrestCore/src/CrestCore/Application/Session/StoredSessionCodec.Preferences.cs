@@ -178,7 +178,8 @@ internal static partial class StoredSessionCodec {
             NewTabPosition.Named(TolerantText(value[Key.LinkTabPosition])),
             TolerantFlag(value[Key.PausesVideoOnPictureInPictureClose]) ?? defaults.PausesVideoOnPictureInPictureClose,
             TolerantFlag(value[Key.ReopensLoadedTabs]) ?? defaults.ReopensLoadedTabs,
-            TolerantFlag(value[Key.OpensReleaseNotesAfterUpdate]) ?? defaults.OpensReleaseNotesAfterUpdate);
+            TolerantFlag(value[Key.OpensReleaseNotesAfterUpdate]) ?? defaults.OpensReleaseNotesAfterUpdate,
+            DevelopmentHosts.Restore((value[Key.DevelopmentHosts] as JsonArray)?.Select(TolerantText).OfType<string>()).Hosts);
     }
 
     /// The app-wide preferences. Store newer optional preferences only when
@@ -213,6 +214,7 @@ internal static partial class StoredSessionCodec {
         if (!preferences.PausesVideoOnPictureInPictureClose) value[Key.PausesVideoOnPictureInPictureClose] = false;
         if (preferences.ReopensLoadedTabs) value[Key.ReopensLoadedTabs] = true;
         if (!preferences.OpensReleaseNotesAfterUpdate) value[Key.OpensReleaseNotesAfterUpdate] = false;
+        if (preferences.DevelopmentHosts is { } hosts) value[Key.DevelopmentHosts] = new JsonArray([.. hosts.Select(host => (JsonNode)host)]);
         return value;
     }
 

@@ -31,9 +31,14 @@ public sealed record SettingsWindowRow(string Identifier, BrowserCommand Command
 
 /// A Settings page as this device offers it now: its title and its groups of
 /// rows, in order. A row or group whose feature this device or its engines do
-/// not offer is absent rather than disabled.
+/// not offer is absent rather than disabled. `DevelopmentSites` are the sites
+/// the person names as development work and the workspace that keeps them,
+/// on the page that lists them.
 public sealed record SettingsPageContentAnswer(SettingsText Title, IReadOnlyList<SettingsPageSection> Sections,
-    SettingsLinkRoutes? Routing = null);
+    SettingsLinkRoutes? Routing = null, SettingsDevelopmentSites? DevelopmentSites = null);
+
+/// The development sites a page lists, in order, and the workspace an edit of them names.
+public sealed record SettingsDevelopmentSites(Guid WorkspaceId, IReadOnlyList<string> Hosts);
 
 /// Only the names and IDs needed for the picker. Routes stay private while
 /// any destination is locked.

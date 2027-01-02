@@ -9,13 +9,18 @@ namespace CrestCore.Contracts;
 /// Whether an address is the person's own development work, so developer mode
 /// turns on by itself: a local file, a single-label host, a loopback, private
 /// or link-local address, or a name reserved for one device or one local
-/// network (see `AddressResolution`). The address arrives as the scheme and
-/// host the platform's own parser reported. It reads no state, so a page asks
-/// it without an app.
-public sealed record LocalDevelopmentAddress(string? Scheme, string? Host) : StandaloneQuery<DevelopmentAddressVerdict> {
+/// network (see `AddressResolution`), or a site among `DevelopmentHosts`,
+/// the ones the person named in their app preferences, or under one. The
+/// address arrives as the scheme and host the platform's own parser reported.
+/// It reads no state, so a page asks it without an app.
+public sealed record LocalDevelopmentAddress(string? Scheme, string? Host, IReadOnlyList<string>? DevelopmentHosts = null)
+    : StandaloneQuery<DevelopmentAddressVerdict> {
     #region Variables
 
-    internal bool IsLocal {
+    internal bool IsLocal => IsLocalByItself || Domain.DevelopmentHosts.Restore(DevelopmentHosts).Covering(Host) is not null;
+
+    /// Whether the address is local whatever the person named.
+    internal bool IsLocalByItself {
         get {
             if (string.Equals(Scheme, "file", StringComparison.OrdinalIgnoreCase)) return true;
             string host = (Host ?? "").Trim('.');

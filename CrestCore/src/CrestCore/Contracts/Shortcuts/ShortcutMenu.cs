@@ -56,7 +56,7 @@ public sealed class ShortcutMenu {
         [BrowserCommand.ClearSiteCookies, BrowserCommand.ClearSiteCache]
     ]);
     public static readonly ShortcutMenu Develop = new(name: "develop", title: "Develop", symbol: "hammer", groups: [
-        [BrowserCommand.ToggleDeveloperToolbar],
+        [BrowserCommand.ToggleDeveloperToolbar, BrowserCommand.ToggleDevelopmentSite],
         [BrowserCommand.ShowWebInspector]
     ]);
 

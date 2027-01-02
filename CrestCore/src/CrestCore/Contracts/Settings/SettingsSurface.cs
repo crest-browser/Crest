@@ -172,13 +172,19 @@ public sealed class SettingsSurface {
     /// person chooses, Clear, and how the last clearing went.
     public static readonly SettingsSurface ClearBrowsingData = new(name: "clearBrowsingData");
 
+    /// The sites the person names as their own development work, each with
+    /// the button that takes it off, and the field that adds another.
+    public static readonly SettingsSurface DevelopmentSites = new(name: "developmentSites", permits: (context, edit) =>
+        edit is SetDevelopmentSite site && site.WorkspaceId == context.PreferencesWorkspaceId);
+
     public static IReadOnlyList<SettingsSurface> All { get; } = [
         DefaultBrowser, TranslationLanguages, PictureInPicturePreview, TabTidying, LinkRoutes,
         AppIdentity, SoftwareUpdates, ReleaseNotes, DataPortability, PaletteSections, SearchProviders,
         AdsAndTrackersFilterLists, RegionalFilterLists, AnnoyancesFilterLists, FilterListUpdates,
         CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, EngineFeatureFlags, LookAndFeelPreview,
         AddressBarPlacement, SpaceIconDisplay, AppearanceAccent, AppIcon, DownloadLocation, SpaceLock, SystemPermissions,
-        ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions, WebsiteData, ClearBrowsingData, WindowLayout, TouchLayout, OpenTabsLook
+        ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions, WebsiteData, ClearBrowsingData, WindowLayout, TouchLayout, OpenTabsLook,
+        DevelopmentSites
     ];
 
     #endregion

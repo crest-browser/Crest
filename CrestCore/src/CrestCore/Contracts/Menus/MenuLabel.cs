@@ -245,6 +245,8 @@ public sealed class MenuLabel {
     public static readonly MenuLabel HideReader = new(name: "hideReader", text: "Hide Reader");
     public static readonly MenuLabel ShowDeveloperToolbar = new(name: "showDeveloperToolbar", text: "Show Developer Toolbar");
     public static readonly MenuLabel HideDeveloperToolbar = new(name: "hideDeveloperToolbar", text: "Hide Developer Toolbar");
+    public static readonly MenuLabel TreatAsLocalSite = new(name: "treatAsLocalSite", text: "Treat as Local Site");
+    public static readonly MenuLabel StopTreatingAsLocalSite = new(name: "stopTreatingAsLocalSite", text: "Stop Treating as Local Site");
     public static readonly MenuLabel HideSidebar = new(name: "hideSidebar", text: "Hide Sidebar");
     public static readonly MenuLabel ShowSidebar = new(name: "showSidebar", text: "Show Sidebar");
     public static readonly MenuLabel DockSidebar = new(name: "dockSidebar", text: "Dock Sidebar");
@@ -318,7 +320,7 @@ public sealed class MenuLabel {
         ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn,
         StartSelectingTabs, RestoreSyncedTabs, CaptureWindow, ViewportWithSize,
         EditUrl, CloseSidePanel,
-        OpenInCurrentSpace, OpenInOtherSpace
+        OpenInCurrentSpace, OpenInOtherSpace, TreatAsLocalSite, StopTreatingAsLocalSite
     ];
 
     #endregion

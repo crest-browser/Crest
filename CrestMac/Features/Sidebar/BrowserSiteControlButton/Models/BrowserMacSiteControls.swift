@@ -64,7 +64,7 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
         if let control = BrowserMacSiteControlAction.of(action) { return control.state(self) }
         guard let command = action.command else { return .notOffered }
         let reading = actions.reading(of: command)
-        return SiteControlActionState(isAvailable: reading?.canPerform == true, isOn: reading?.isMarked == true)
+        return SiteControlActionState(isAvailable: reading?.canPerform == true, isOn: reading?.isOn == true)
     }
 
     func run(_ action: SiteControlAction) {

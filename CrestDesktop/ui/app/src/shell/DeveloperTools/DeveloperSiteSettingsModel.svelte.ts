@@ -20,7 +20,7 @@ export class DeveloperSiteSettingsModel {
     });
 
     public get mode(): string {
-        if (this.tools.automatic) return "On automatically for localhost";
+        if (this.tools.automatic) return "On automatically for local pages";
         return this.tools.visible ? "On" : "Off";
     }
 

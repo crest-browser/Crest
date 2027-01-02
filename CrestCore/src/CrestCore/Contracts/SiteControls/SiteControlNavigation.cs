@@ -53,7 +53,7 @@ public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlP
         var platform = app.Device.Platform;
         var top = app.Device.SiteControlTopActions.Actions;
         var shortcuts = app.Device.Shortcuts(Engines.OfferedCommands(app.RegisteredEngines(), app.Device)).Bindings;
-        var offered = SiteControlAction.All.Where(action => action.IsOffered(app, page))
+        var offered = SiteControlAction.Listed.Where(action => action.IsOffered(app, page))
             .Select(action => ReadAction(action, place, shortcuts)).ToArray();
         var more = offered.Where(row => !top.Contains(row.Action)).ToArray();
         var editor = Sections(offered);
@@ -90,7 +90,8 @@ public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlP
 
     private static SiteControlActionReading ReadAction(SiteControlAction action, CommandPlace place,
         IReadOnlyList<ShortcutBinding> shortcuts) {
-        bool on = action.OnWhileTabIs is { } placement && place.ShownTab?.Placement == placement;
+        bool on = action.OnWhileTabIs is { } placement ? place.ShownTab?.Placement == placement
+            : action.Command is { } command && command.FaceAt(place, command.ToggleAt(place))?.IsOn == true;
         return new(action, (on ? action.OnTitle : null) ?? action.Title,
             (on ? action.OnShortTitle : null) ?? action.ShortTitle, (on ? action.OnSymbol : null) ?? action.Symbol,
             place.Allows(action), on, shortcuts.FirstOrDefault(binding => binding.Command == action.Command)?.Keys);

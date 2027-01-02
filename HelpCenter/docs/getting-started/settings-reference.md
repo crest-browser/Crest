@@ -15,7 +15,7 @@ On Mac, the Settings sidebar lists General, Tabs, Search, Appearance, Links, Eng
 
 ## General
 
-Make Crest your default browser, choose what happens when Crest opens, and pick the default Space. General also holds automatic page translation and spell checking. On Mac, **Picture in Picture** has separate options for switching tabs, switching apps, and leaving the macOS desktop where Crest is playing video. General also includes **Developer toolbar on local pages**. On iPhone and iPad, **Start on new tab** opens Crest on a new tab in the default Space, and **Allow floating sidebar** lets the sidebar float over the page instead of filling the screen. On iPhone Duo, **When closed** decides whether pages fill the closed display and whether the clock shows there, and **Cards on their own half** turns your open tabs into cards while it is half folded.
+Make Crest your default browser, choose what happens when Crest opens, and pick the default Space. General also holds automatic page translation and spell checking. On Mac, **Picture in Picture** has separate options for switching tabs, switching apps, and leaving the macOS desktop where Crest is playing video. General also includes **Developer toolbar on local pages** and the list of your own sites that count as local. On iPhone and iPad, **Start on new tab** opens Crest on a new tab in the default Space, and **Allow floating sidebar** lets the sidebar float over the page instead of filling the screen. On iPhone Duo, **When closed** decides whether pages fill the closed display and whether the clock shows there, and **Cards on their own half** turns your open tabs into cards while it is half folded.
 
 ## Tabs
 

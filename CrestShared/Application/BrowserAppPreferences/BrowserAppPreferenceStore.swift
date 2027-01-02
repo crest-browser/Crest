@@ -54,6 +54,9 @@ final class BrowserAppPreferenceStore {
 
     var automaticallyShowsDeveloperToolbar: Bool { preferences.automaticallyShowsDeveloperToolbar }
 
+    /// The sites the person names as their own development work.
+    var developmentHosts: [String] { preferences.developmentHosts ?? [] }
+
     /// Whether holding a Most Recent Tab shortcut shows the recent tabs, on
     /// the Mac; off, the shortcut jumps at once.
     var showsRecentTabs: Bool { preferences.showsRecentTabs }

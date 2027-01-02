@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "local-sites-for-developer-toolbar",
+      "category": "new",
+      "message": "You can name your own development sites, such as dev.example.com, as local. The developer toolbar then opens by itself on them and their subdomains, as it does on localhost. Add a site under Developer in Settings > General, or choose Treat as Local Site in a page's More Actions. Thanks to Dmitriy Markovskiy (@Markovskiy).",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ]
+    }
+  ]
+}

@@ -43,6 +43,18 @@ internal sealed class CommandPage {
         }
     }
 
+    /// The host a person can name as their own development work: the one of
+    /// a web page whose address is not local by itself, or null. It reads the
+    /// address the page shows the person, as the developer toolbar does, so a
+    /// navigation under way or one that failed names where it was heading.
+    internal string? DevelopmentHost {
+        get {
+            if ((page.Live.Address ?? SiteAddress) is not { } address || !Uri.TryCreate(address, UriKind.Absolute, out var uri)) return null;
+            if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return null;
+            return DevelopmentHosts.Host(address) is { } host && !new LocalDevelopmentAddress(uri.Scheme, host).IsLocalByItself ? host : null;
+        }
+    }
+
     /// Whether the page currently displays a site with a non-empty DNS host.
     internal bool ShowsSite => SiteHost is not null;
 

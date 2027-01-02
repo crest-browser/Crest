@@ -16,7 +16,9 @@ namespace CrestCore.Contracts;
 /// and arranges what it offers, whether the sidebar offers Tidy or shows
 /// Now Playing, whether a launch loads again the tabs that were loaded when
 /// Crest ended and returns to the one the person was on, and whether a launch
-/// that follows an update opens the release's notes. Translation rules are in
+/// that follows an update opens the release's notes, and the sites a person
+/// names as their own development work, which are local pages as localhost is,
+/// null while they named none. Translation rules are in
 /// ordinal order of their source language. They stay on this device and never
 /// become sync records.
 public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslation, bool AutomaticallyTranslates,
@@ -29,7 +31,8 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
     NewTabPosition? LinkTabPosition = null,
     bool PausesVideoOnPictureInPictureClose = true,
     bool ReopensLoadedTabs = false,
-    bool OpensReleaseNotesAfterUpdate = true) {
+    bool OpensReleaseNotesAfterUpdate = true,
+    IReadOnlyList<string>? DevelopmentHosts = null) {
     #region Static Variables
 
     /// The documented defaults for a person who never chose, which a platform
@@ -53,6 +56,11 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         init => field = [.. value];
     } = [.. TranslationRules];
 
+    public IReadOnlyList<string>? DevelopmentHosts {
+        get;
+        init => field = value is { Count: > 0 } ? [.. value] : null;
+    } = DevelopmentHosts is { Count: > 0 } ? [.. DevelopmentHosts] : null;
+
     /// Where every tab opened from a link goes now, as the tab settings show
     /// it: where the person chose, or where new tabs open while they never did.
     internal NewTabPosition PositionForLinks => LinkTabPosition ?? NewTabPosition;
@@ -65,6 +73,16 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
     /// alias rules.
     internal AppPreferences WithTranslationRule(string source, string target, bool isEnabled) =>
         this with { TranslationRules = AutomaticTranslationRules.Restore(TranslationRules).Set(source, target, isEnabled).Rules };
+
+    #endregion
+
+    #region Actions - Development sites
+
+    /// Lists `host` among the person's development sites or takes it off, or
+    /// null when it names no host or the list is full.
+    internal AppPreferences? WithDevelopmentSite(string host, bool isListed) =>
+        Domain.DevelopmentHosts.Restore(DevelopmentHosts).Setting(host, isListed) is { } hosts
+            ? this with { DevelopmentHosts = hosts.Hosts } : null;
 
     #endregion
 
@@ -97,7 +115,8 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         && LinkTabPosition == other.LinkTabPosition
         && PausesVideoOnPictureInPictureClose == other.PausesVideoOnPictureInPictureClose
         && ReopensLoadedTabs == other.ReopensLoadedTabs
-        && OpensReleaseNotesAfterUpdate == other.OpensReleaseNotesAfterUpdate;
+        && OpensReleaseNotesAfterUpdate == other.OpensReleaseNotesAfterUpdate
+        && (DevelopmentHosts ?? []).SequenceEqual(other.DevelopmentHosts ?? []);
 
     public override int GetHashCode() => HashCode.Combine(Startup, OffersTranslation, AutomaticallyTranslates,
         TranslationRules.Count, ChecksSpelling, AutomaticallyEntersPictureInPicture,

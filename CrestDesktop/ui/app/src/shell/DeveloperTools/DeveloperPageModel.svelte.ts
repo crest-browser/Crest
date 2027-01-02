@@ -297,6 +297,7 @@ export class DeveloperPageModel implements MenuCommandContext {
             hasViewport: this.state.viewport !== null,
             scheme: address?.protocol.slice(0, -1) ?? null,
             host: address?.hostname ?? null,
+            developmentHosts: preferences.developmentHosts,
         });
     }
 

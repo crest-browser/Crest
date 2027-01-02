@@ -12,7 +12,7 @@ public sealed record SiteControlSlotMenu(SiteControlTarget Target, int Slot, Sit
         if (Target.Current(app) is not { SiteControlShowsError: false } page || top.ElementAtOrDefault(Slot) != Expected)
             return menu.Build();
         var replacements = new MenuBuilder();
-        var offered = SiteControlAction.All.Where(action => action.IsOffered(app, page));
+        var offered = SiteControlAction.Listed.Where(action => action.IsOffered(app, page));
         foreach (var group in offered.GroupBy(action => action.Group)) {
             replacements.Separator().Add(new MenuSectionHeaderRow(new MenuSiteControlGroupTitle(group.Key)));
             foreach (var action in group)

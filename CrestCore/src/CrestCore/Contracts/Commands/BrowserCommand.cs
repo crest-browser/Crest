@@ -116,7 +116,8 @@ public sealed partial class BrowserCommand {
         ShowSiteControls,
         ToggleLibrary,
         ListExtensions,
-        OpenSettings
+        OpenSettings,
+        ToggleDevelopmentSite
     }
 
     #endregion

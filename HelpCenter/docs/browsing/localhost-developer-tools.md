@@ -15,6 +15,8 @@ On Mac, Crest automatically shows its developer toolbar for local development ad
 
 Use **Shift-Command-I** to show or hide the toolbar on any website. To stop the toolbar opening by itself on local addresses, turn off **Developer toolbar on local pages** in **Settings > General**. The shortcut still shows it whenever you want it.
 
+Development often happens on a site that isn’t local, such as `dev.example.com`. To have Crest treat such a site as local, add it under **Developer** in **Settings > General**, or open Site Controls on the page and choose **Treat as Local Site** in **More Actions**. A site you add includes its subdomains, on any port. Choose **Stop Treating as Local Site**, or remove the site in Settings, to undo it.
+
 ## Preview a different viewport
 
 Choose a phone or desktop preset, or enter a custom size, in the developer toolbar. The live page renders within that viewport so you can review responsive layouts without resizing your whole browser window. Return to the normal viewport when finished.

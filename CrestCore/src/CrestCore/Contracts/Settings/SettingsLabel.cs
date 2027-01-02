@@ -594,6 +594,18 @@ public sealed class SettingsLabel {
     public static readonly SettingsLabel OpenSpaceManager = new(name: "openSpaceManager", text: "Open the Space manager");
     public static readonly SettingsLabel CustomizeWindow = new(name: "customizeWindow", text: "Customize the window’s layout");
 
+    /// Accessibility label for the field that names a development site.
+    public static readonly SettingsLabel DevelopmentSiteAddress = new(name: "developmentSiteAddress", text: "Site address");
+
+    /// Button that lists the entered site as development work.
+    public static readonly SettingsLabel AddDevelopmentSite = new(name: "addDevelopmentSite", text: "Add Site");
+
+    /// Accessibility label and tooltip for taking a development site off the list.
+    public static readonly SettingsLabel RemoveDevelopmentSite = new(name: "removeDevelopmentSite", text: "Remove %@");
+
+    /// Shown when the entered text names no site.
+    public static readonly SettingsLabel EnterSiteAddress = new(name: "enterSiteAddress", text: "Enter a site, such as dev.example.com.");
+
     public static IReadOnlyList<SettingsLabel> All { get; } = [
         Instant, Milliseconds, ClearLearnedChoicesQuestion, ClearLearnedChoicesMessage, ClearLearnedChoices,
         Customized, FilterListUpdateFailed, FilterListUpdating, FilterListNotYetUpdated, FilterListUpdateNow,
@@ -623,7 +635,7 @@ public sealed class SettingsLabel {
         SearchWordsPlaceholder, RemoveProvider, UnlockSpacesToExport,
         ImportedBrowserData, ImportedOneHistoryEntry, ImportedHistoryEntries, AppsAllowed, AppsBlocked,
         Auto, Centered, AtTheField, Left, UsableCommandKeys, UsableCommandNumbers, Layout, OpenSpaceManager, CustomizeWindow,
-        ClearGroupBrowsingDataMessage
+        ClearGroupBrowsingDataMessage, DevelopmentSiteAddress, AddDevelopmentSite, RemoveDevelopmentSite, EnterSiteAddress
     ];
 
     #endregion

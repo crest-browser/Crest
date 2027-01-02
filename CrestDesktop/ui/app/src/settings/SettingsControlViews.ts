@@ -25,6 +25,7 @@ import CustomFilterListsSurface from "./CustomFilterListsSurface.svelte";
 import CustomFiltersSurface from "./CustomFiltersSurface.svelte";
 import type { DefaultBrowserStatus } from "./DefaultBrowserCheck.svelte";
 import DefaultBrowserRow from "./DefaultBrowserRow.svelte";
+import DevelopmentSitesSurface from "./DevelopmentSitesSurface.svelte";
 import FilterListGroupSurface from "./FilterListGroupSurface.svelte";
 import type { FilterListsModel } from "./FilterListsModel";
 import FilterListUpdatesSurface from "./FilterListUpdatesSurface.svelte";
@@ -154,6 +155,10 @@ export abstract class SettingsControlViews
             page: this.page,
             routeID: () => this.identifier(),
         });
+    }
+
+    public developmentSites(): SettingsControlView {
+        return SettingsControlView.row(DevelopmentSitesSurface, { page: this.page });
     }
 
     public paletteSections(): SettingsControlView {

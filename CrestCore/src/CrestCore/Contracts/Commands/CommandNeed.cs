@@ -131,6 +131,11 @@ internal sealed class CommandNeed {
 
     internal static readonly CommandNeed ShownPage = AtPlace(place => place.ShownPage is not null, _ => new NoPageShown());
 
+    /// A site the person can name as their own development work: one that is
+    /// not local by itself, on a page of the window's own workspace.
+    internal static readonly CommandNeed DevelopmentSite = AtPlace(place => place.DevelopmentHost is not null,
+        _ => new NoSiteShown());
+
     /// A press meant for a page the window no longer shows must not open another tab's extensions.
     internal static readonly CommandNeed SiteExtensions = AtPlace(
         place => place.Window is { } window && (place.Context.PageId ?? place.ShownPage?.Id) is { } pageId
