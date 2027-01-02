@@ -12,9 +12,8 @@ extension View {
     /// past its own, such as a selected tab's glow, has its room in `outset`.
     /// The row keeps its place.
     ///
-    /// The page lands as a card with `cornerRadius`, which is how round the
-    /// source is with its outset. A source much wider than the page is only
-    /// faded into, so a row has no need of it.
+    /// The page shrinks into a shape with `cornerRadius`, so a card gives how
+    /// round it is with its outset, or its corners turn square on the way.
     @ViewBuilder
     func mobileTabTransitionSource(
         id: String,
