@@ -132,20 +132,22 @@ public sealed partial class Palette {
     /// completes nothing, so only a calculation may lead above the search,
     /// and Return does what the field shows.
     private PaletteAnswer Typed(PaletteQuery query, PaletteRankingInput question) {
-        // Even an incomplete source address can contain a private path or query.
-        if (AddressResolution.IsViewSource(query.Text)) {
-            var source = Intents(query);
-            return Answered(source.Count == 0 ? [] : [new(PaletteSection.Intent, source)]);
-        }
         // Only a registered handler gets this action. Never complete a deep
         // link, learn it, or send its contents to a suggestion provider.
         var name = question.ExternalApplicationName;
         if ((!string.IsNullOrWhiteSpace(name) || AddressResolution.HasLeadingScheme(query.Text))
             && AddressResolution.CanHandOff(query.Text)) {
-            var search = Searching(query.Text, context.Search.Search(query.Text));
-            if (string.IsNullOrWhiteSpace(name)) return Answered([new(PaletteSection.Intent, [search])]);
-            var external = PaletteRow.Of(PaletteRowKind.OpenExternalApplication, $"Open in {name}", query.Text, address: query.Text);
-            return Answered([new(PaletteSection.Intent, [external, search])]);
+            List<PaletteRow> actions = [];
+            if (!string.IsNullOrWhiteSpace(name))
+                actions.Add(PaletteRow.Of(PaletteRowKind.OpenExternalApplication, $"Open in {name}", query.Text, address: query.Text));
+            if (AddressResolution.CanSearchExternalAddress(query.Text))
+                actions.Add(Searching(query.Text, context.Search.Search(query.Text)));
+            return Answered(actions.Count == 0 ? [] : [new(PaletteSection.Intent, actions)]);
+        }
+        // Neither source addresses nor passwords belong in searches or completions.
+        if (AddressResolution.IsViewSource(query.Text) || AddressResolution.HasPassword(query.Text)) {
+            var addresses = Intents(query);
+            return Answered(addresses.Count == 0 ? [] : [new(PaletteSection.Intent, addresses)]);
         }
         var found = Intents(query);
         bool searches = found.FirstOrDefault()?.Kind == PaletteRowKind.Search;
