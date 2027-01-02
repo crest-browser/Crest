@@ -18,4 +18,4 @@ jobs:
           [ ${{ matrix.kind }} = ipad ] && t="iPad Pro 11-inch (M5)" || t="iPhone 17 Pro"
           dev=$(xcrun simctl create p "$t" "$runtime"); xcrun simctl boot $dev; xcrun simctl bootstatus $dev >/dev/null
           xcodebuild test -project Probe.xcodeproj -scheme Probe -destination "id=$dev" > x.log 2>&1 || { grep -E "error" x.log | head -20; tail -5 x.log; }
-          cat /tmp/field/*.txt
+          cat /tmp/field/*.txt; ls -t ~/Library/Logs/DiagnosticReports/Probe* 2>/dev/null | head -1 | xargs -I{} head -c 3000 "{}"

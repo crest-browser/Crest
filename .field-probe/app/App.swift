@@ -1,12 +1,12 @@
+import SwiftUI
 import UIKit
 import WebKit
 import ObjectiveC
 
-@main final class App: UIResponder, UIApplicationDelegate {
-    var window: UIWindow?
-    func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        let w = UIWindow(frame: UIScreen.main.bounds); w.rootViewController = Root(); w.makeKeyAndVisible(); window = w; return true
-    }
+@main struct ProbeApp: App { var body: some Scene { WindowGroup { Holder().ignoresSafeArea() } } }
+struct Holder: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Root { Root() }
+    func updateUIViewController(_ r: Root, context: Context) {}
 }
 final class Root: UIViewController {
     var web: WKWebView!; let label = UILabel(); var peak = 0.0; var timer: Timer?
@@ -40,6 +40,7 @@ final class Root: UIViewController {
                 for i in 0..<Int(k) { let s = NSStringFromSelector(method_getName(list[i]))
                     if s.range(of: "calab|zoom|iewport|focusedElement|FocusRect", options: [.regularExpression, .caseInsensitive]) != nil { out += "\(n) \(s) \(String(cString: method_getTypeEncoding(list[i])!))\n" } }
             }
+            try? out.write(toFile: "/tmp/field/dump.txt", atomically: true, encoding: .utf8)
             let f = (WKPreferences.self as AnyObject).perform(NSSelectorFromString("_features"))!.takeUnretainedValue() as! [NSObject]
             for x in f { let k = x.value(forKey: "key") as! String; if k.range(of: "zoom|scal|viewport|focus", options: [.regularExpression, .caseInsensitive]) != nil { out += "feature \(k)\n" } }
             try? out.write(toFile: "/tmp/field/dump.txt", atomically: true, encoding: .utf8)
