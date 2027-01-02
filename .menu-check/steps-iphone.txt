@@ -1,3 +1,3 @@
-grid launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:grid;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=5;shot=page;film=both;tap=Tabs;wait=12;shot=tabs;card=Harbor Notes;wait=12;film=;shot=end
-rows launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:rows;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=5;shot=page;film=both;tap=Tabs;wait=12;shot=tabs;card=Harbor Notes;wait=12;film=;shot=end
-stack launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:stack;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=5;shot=page;film=both;tap=Tabs;wait=12;shot=tabs;card=Harbor Notes;wait=12;film=;shot=end
+grid launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:grid;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=5;shot=page;film=both;tap=Tabs;wait=10;shot=tabs;at=0.25,0.55;wait=10;film=;shot=end
+ground launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:grid,CREST_TEST_BACK:ground;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=5;shot=page;film=both;tap=Tabs;wait=10;shot=tabs;at=0.25,0.55;wait=10;film=;shot=end
+blue launch=CREST_SHOWCASE_SESSION,CREST_TEST_LOOK:grid,CREST_TEST_BACK:blue;tap=new-tab;wait=2;type=http://127.0.0.1:8124/harbor@@;wait=5;shot=page;film=both;tap=Tabs;wait=10;shot=tabs;at=0.25,0.55;wait=10;film=;shot=end

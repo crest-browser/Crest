@@ -66,6 +66,9 @@ final class MenuCheck: XCTestCase {
                 for e in q { say("  card \(e.label) \(e.frame)") }
                 guard let e = q.max(by: { $0.frame.minY < $1.frame.minY }) else { say("MISSING card \(arg)"); continue }
                 e.tap(); sleep(1)
+            case "narrow":
+                let from = app.coordinate(withNormalizedOffset: .init(dx: 0.988, dy: 0.99)), to = app.coordinate(withNormalizedOffset: .init(dx: 0.45, dy: 0.97))
+                from.press(forDuration: 0.3, thenDragTo: to); sleep(4); say("  window \(app.frame)")
             case "home": XCUIDevice.shared.press(.home); sleep(5)
             case "key": app.typeKey(["return": XCUIKeyboardKey.return, "escape": .escape, "space": .space][arg]!, modifierFlags: []); sleep(2)
             case "commandshift": app.typeKey(arg, modifierFlags: [.command, .shift]); sleep(2)

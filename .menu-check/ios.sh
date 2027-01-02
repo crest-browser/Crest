@@ -33,5 +33,9 @@ check() {
   xcrun simctl shutdown "$dev"
 }
 check iphone "iPhone 17 Pro"; check ipad "iPad Pro 11-inch (M5)"
-duo=$(xcrun simctl list devicetypes | grep -iE "iphone.*(duo|fold)" | head -1 | sed 's/ (com.*//'); [ -n "$duo" ] && check duo "$duo"
+xcrun simctl list runtimes
+for r in $(xcrun simctl list runtimes -j | python3 -c 'import json,sys
+for x in json.load(sys.stdin)["runtimes"]:
+    if x["isAvailable"] and any(d["name"]=="iPhone Duo" for d in x.get("supportedDeviceTypes",[])): print(x["identifier"])'); do runtime=$r; done
+check duo "iPhone Duo"
 kill $site; exit 0
