@@ -21,7 +21,8 @@ public sealed class EngineKind {
     #region Static Variables
 
     public static readonly EngineKind Chromium = new(name: "chromium", title: "Chromium", mark: EngineMark.Globe,
-        pageDescription: "Runs in Chromium", supportsPagePerformanceSettings: false, appliesContentRules: false, supportsViewSource: true);
+        pageDescription: "Runs in Chromium", supportsPagePerformanceSettings: false, appliesContentRules: false, supportsViewSource: true,
+        shiftClickOutcome: LinkClickOutcome.QuickWindow);
     public static readonly EngineKind WebKit = new(name: "webkit", title: "WebKit", mark: EngineMark.StackedTile,
         pageDescription: "Runs in WebKit", supportsPagePerformanceSettings: true, appliesContentRules: true, supportsViewSource: false);
 
@@ -66,12 +67,17 @@ public sealed class EngineKind {
     /// Whether this engine can display a document in a view-source: tab.
     internal bool SupportsViewSource { get; }
 
+    /// What a Shift-click the core leaves to the engine opens. Chromium asks
+    /// for a window, which the core adopts as a Quick Window.
+    internal LinkClickOutcome? ShiftClickOutcome { get; }
+
     #endregion
 
     #region Constructors
 
     private EngineKind(string name, string title, EngineMark? mark, string pageDescription,
-        bool supportsPagePerformanceSettings, bool appliesContentRules, bool supportsViewSource) {
+        bool supportsPagePerformanceSettings, bool appliesContentRules, bool supportsViewSource,
+        LinkClickOutcome? shiftClickOutcome = null) {
         Name = name;
         Title = title;
         Mark = mark;
@@ -79,6 +85,7 @@ public sealed class EngineKind {
         SupportsPagePerformanceSettings = supportsPagePerformanceSettings;
         AppliesContentRules = appliesContentRules;
         SupportsViewSource = supportsViewSource;
+        ShiftClickOutcome = shiftClickOutcome;
     }
 
     #endregion
